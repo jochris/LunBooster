@@ -31,7 +31,8 @@ class AppUpdateManager(
 
     fun getGitHubRepo(): String {
         val saved = prefs.getString(KEY_GITHUB_REPO, "")?.trim().orEmpty()
-        return if (saved.isNotBlank()) saved else BuildConfig.DEFAULT_GITHUB_REPO
+        if (saved.isNotBlank()) return saved
+        return BuildConfig.DEFAULT_GITHUB_REPO.ifBlank { "jochris/LunBooster" }
     }
 
     fun setGitHubRepo(rawInput: String): String {
