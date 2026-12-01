@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Custom soft pastel sparkles SVG -->
+    <path
+        android:fillAlpha="0.32"
+        android:fillColor="#FFFFFF"
+        android:pathData="M10.5,3L12.6,8.4L18,10.5L12.6,12.6L10.5,18L8.4,12.6L3,10.5L8.4,8.4L10.5,3Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M10.5,4.8L12,8.8L16,10.3L12,11.8L10.5,15.8L9,11.8L5,10.3L9,8.8L10.5,4.8Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M17.8,14L18.8,16.4L21.2,17.4L18.8,18.4L17.8,20.8L16.8,18.4L14.4,17.4L16.8,16.4L17.8,14Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M17.8,4.2L18.4,5.6L19.8,6.2L18.4,6.8L17.8,8.2L17.2,6.8L15.8,6.2L17.2,5.6L17.8,4.2Z" />
+</vector>

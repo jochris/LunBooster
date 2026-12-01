@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Custom Cleaner Broom + Sparkling Stars SVG -->
+    <!-- Broom handle -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M18.9,3.1C19.45,3.65 19.45,4.55 18.9,5.1L13.1,10.9L11.1,8.9L16.9,3.1C17.45,2.55 18.35,2.55 18.9,3.1Z" />
+    <!-- Collar band -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M9.6,8.9C10.15,8.35 11.05,8.35 11.6,8.9L13.1,10.4C13.65,10.95 13.65,11.85 13.1,12.4L12.1,13.4L8.6,9.9L9.6,8.9Z" />
+    <!-- Soft bristles sweep -->
+    <path
+        android:fillAlpha="0.35"
+        android:fillColor="#FFFFFF"
+        android:pathData="M7.9,10.6L11.4,14.1C10.5,16.8 8.3,19.1 5.2,20.2C4.6,20.4 3.9,20.1 3.7,19.5C3.4,18.6 3.5,17.5 3.9,16.5C4.8,14.1 6.1,12.1 7.9,10.6Z" />
+    <!-- Crisp bristle outline + sweep lines -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M7.9,9.6C7.5,9.6 7.1,9.8 6.8,10.1C4.8,12 3.3,14.5 2.7,17.3C2.4,18.8 3.6,20.5 5.2,20.5C5.5,20.5 5.8,20.45 6.1,20.35C9.2,19.2 11.4,16.8 12.5,13.8C12.7,13.3 12.55,12.7 12.15,12.3L8.9,9.9C8.6,9.7 8.25,9.6 7.9,9.6ZM8.1,11.8L10.3,14C9.5,16 7.8,17.6 5.6,18.4C5.1,18.6 4.6,18.1 4.7,17.6C5.2,15.4 6.4,13.3 8.1,11.8Z" />
+    <!-- Sparkles for clean shine -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M6,3.5L6.65,5.35L8.5,6L6.65,6.65L6,8.5L5.35,6.65L3.5,6L5.35,5.35L6,3.5Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M18.5,14.5L19.05,15.95L20.5,16.5L19.05,17.05L18.5,18.5L17.95,17.05L16.5,16.5L17.95,15.95L18.5,14.5Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M15,18.8A0.9,0.9 0 1,0 15,20.6A0.9,0.9 0 1,0 15,18.8Z" />
+</vector>

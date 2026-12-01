@@ -1,0 +1,71 @@
+package com.example.data.repository
+
+import com.example.data.local.BoostSessionLogDao
+import com.example.data.local.BoostSessionLogEntity
+import com.example.data.local.GameProfileDao
+import com.example.data.local.GameProfileEntity
+import com.example.data.local.QuickChatAppDao
+import com.example.data.local.QuickChatAppEntity
+import com.example.data.local.UserPreferencesRepository
+import com.example.data.model.AppIconVariant
+import com.example.data.model.DarkModeOption
+import com.example.data.model.OverlaySide
+import com.example.data.model.OverlayStyle
+import com.example.data.model.ThemePalette
+import com.example.data.model.UserPreferences
+import kotlinx.coroutines.flow.Flow
+
+class LunBoosterRepository(
+    private val gameProfileDao: GameProfileDao,
+    private val quickChatAppDao: QuickChatAppDao,
+    private val boostSessionLogDao: BoostSessionLogDao,
+    private val preferencesRepository: UserPreferencesRepository
+) {
+    val gameProfiles: Flow<List<GameProfileEntity>> = gameProfileDao.observeAllProfiles()
+    val quickChatApps: Flow<List<QuickChatAppEntity>> = quickChatAppDao.observeAll()
+    val enabledQuickChatApps: Flow<List<QuickChatAppEntity>> = quickChatAppDao.observeEnabled()
+    val recentBoostLogs: Flow<List<BoostSessionLogEntity>> = boostSessionLogDao.observeRecentLogs()
+    val userPreferences: Flow<UserPreferences> = preferencesRepository.preferencesFlow
+
+    suspend fun upsertGameProfile(profile: GameProfileEntity) = gameProfileDao.upsert(profile)
+
+    suspend fun seedDetectedGames(profiles: List<GameProfileEntity>) {
+        if (profiles.isNotEmpty()) {
+            gameProfileDao.insertAllIgnore(profiles)
+        }
+    }
+
+    suspend fun deleteGameProfile(packageName: String) = gameProfileDao.deleteByPackage(packageName)
+
+    suspend fun markGamePlayed(packageName: String) {
+        gameProfileDao.updateLastPlayed(packageName, System.currentTimeMillis())
+    }
+
+    suspend fun seedQuickChatApps(apps: List<QuickChatAppEntity>) {
+        if (apps.isNotEmpty()) {
+            quickChatAppDao.insertAllIgnore(apps)
+        }
+    }
+
+    suspend fun upsertQuickChatApp(app: QuickChatAppEntity) = quickChatAppDao.upsert(app)
+
+    suspend fun removeQuickChatApp(packageName: String) = quickChatAppDao.deleteByPackage(packageName)
+
+    suspend fun getEnabledQuickChatAppsNow(): List<QuickChatAppEntity> = quickChatAppDao.getEnabledNow()
+
+    suspend fun recordBoostLog(log: BoostSessionLogEntity) {
+        boostSessionLogDao.insertLog(log)
+        boostSessionLogDao.pruneOldLogs()
+    }
+
+    suspend fun getPreferencesSnapshot(): UserPreferences = preferencesRepository.getSnapshot()
+
+    suspend fun setThemePalette(palette: ThemePalette) = preferencesRepository.setThemePalette(palette)
+    suspend fun setDarkModeOption(option: DarkModeOption) = preferencesRepository.setDarkModeOption(option)
+    suspend fun setIconVariant(variant: AppIconVariant) = preferencesRepository.setIconVariant(variant)
+    suspend fun setOverlayStyle(style: OverlayStyle) = preferencesRepository.setOverlayStyle(style)
+    suspend fun setOverlaySide(side: OverlaySide) = preferencesRepository.setOverlaySide(side)
+    suspend fun setThermalAlertEnabled(enabled: Boolean) = preferencesRepository.setThermalAlertEnabled(enabled)
+    suspend fun setThermalThresholdCelsius(threshold: Float) = preferencesRepository.setThermalThresholdCelsius(threshold)
+    suspend fun setAutoCacheCleanOnStart(enabled: Boolean) = preferencesRepository.setAutoCacheCleanOnStart(enabled)
+}

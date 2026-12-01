@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Custom Battery Health Heart Shield SVG -->
+    <path
+        android:fillAlpha="0.28"
+        android:fillColor="#FFFFFF"
+        android:pathData="M12,20.4C12,20.4 4,15.3 4,9.2C4,6.4 6.2,4.3 8.8,4.3C10.3,4.3 11.4,5 12,6C12.6,5 13.7,4.3 15.2,4.3C17.8,4.3 20,6.4 20,9.2C20,15.3 12,20.4 12,20.4Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M15.2,3.3C13.8,3.3 12.6,3.95 12,5.02C11.4,3.95 10.2,3.3 8.8,3.3C5.6,3.3 3,5.88 3,9.2C3,15.7 10.9,20.85 11.45,21.2C11.79,21.41 12.21,21.41 12.55,21.2C13.1,20.85 21,15.7 21,9.2C21,5.88 18.4,3.3 15.2,3.3ZM12,19.15C10.15,17.85 5,13.88 5,9.2C5,6.98 6.72,5.3 8.8,5.3C10.05,5.3 11.08,6 11.55,7.05C11.71,7.41 12.29,7.41 12.45,7.05C12.92,6 13.95,5.3 15.2,5.3C17.28,5.3 19,6.98 19,9.2C19,13.88 13.85,17.85 12,19.15Z" />
+    <!-- Pulse line inside heart -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M8,11.2H10L11,9.2L12.8,13.4L13.8,11.2H16V12.6H14.7L13.3,15.6C13.05,16.1 12.32,16.08 12.1,15.56L10.9,12.6L10.3,13.4C10.16,13.6 9.93,13.7 9.68,13.7H8V11.2Z" />
+</vector>

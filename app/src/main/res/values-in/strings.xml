@@ -1,0 +1,193 @@
+<resources>
+    <string name="app_name">LunBooster</string>
+
+    <!-- Navigation -->
+    <string name="nav_dashboard">Beranda</string>
+    <string name="nav_games">Game</string>
+    <string name="nav_battery">Baterai</string>
+    <string name="nav_settings">Pengaturan</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_greeting">Status Perangkat</string>
+    <string name="dashboard_subtitle">Memori, suhu, dan profil game</string>
+    <string name="boost_now">Optimalkan</string>
+    <string name="boosting">Mengoptimalkan…</string>
+    <string name="boost_complete">Optimasi selesai</string>
+    <string name="boost_summary_format">%1$d MB RAM dibebaskan • %2$.1f MB cache dibersihkan</string>
+    <string name="ram_label">RAM</string>
+    <string name="cpu_label">CPU</string>
+    <string name="temp_label">Suhu</string>
+    <string name="cache_label">Cache Aplikasi</string>
+    <string name="clean_cache_action">Bersihkan Cache</string>
+    <string name="system_storage_action">Penyimpanan</string>
+    <string name="quick_controls_title">Kontrol</string>
+    <string name="focus_mode_title">Mode Fokus</string>
+    <string name="focus_mode_active">Notifikasi dibisukan (DND)</string>
+    <string name="focus_mode_inactive">Bisukan notifikasi saat bermain</string>
+    <string name="focus_mode_permission_needed">Izinkan akses Jangan Ganggu</string>
+    <string name="floating_panel_title">Panel Mengambang</string>
+    <string name="floating_panel_active">Aktif di atas aplikasi</string>
+    <string name="floating_panel_inactive">Bilah tepi &amp; akses chat</string>
+    <string name="floating_permission_needed">Izinkan tampil di atas aplikasi</string>
+    <string name="auto_cache_title">Pembersih Cache Otomatis</string>
+    <string name="auto_cache_subtitle">Bersihkan cache sementara saat dibuka</string>
+    <string name="recent_boosts_title">Riwayat</string>
+    <string name="no_boost_history">Belum ada riwayat optimasi.</string>
+    <string name="thermal_status_cool">Sejuk</string>
+    <string name="thermal_status_normal">Normal</string>
+    <string name="thermal_status_warm">Hangat</string>
+    <string name="thermal_status_hot">Panas</string>
+    <string name="cores_format">%1$d inti</string>
+    <string name="ram_detail_format">%1$.1f / %2$.1f GB</string>
+    <string name="cpu_load_format">Beban %1$d%%</string>
+
+    <!-- Games & Profiles -->
+    <string name="games_title">Daftar Game</string>
+    <string name="games_subtitle">Atur profil untuk setiap game</string>
+    <string name="add_game_button">Tambah Game</string>
+    <string name="search_games_hint">Cari aplikasi…</string>
+    <string name="launch_game">Main</string>
+    <string name="configure_profile">Atur</string>
+    <string name="empty_games_title">Belum ada game</string>
+    <string name="empty_games_body">Tambahkan game untuk mengatur profil, Mode Fokus, dan panel mengambang.</string>
+    <string name="game_profile_sheet_title">Profil Game</string>
+    <string name="performance_mode_label">Mode</string>
+    <string name="mode_saver">Hemat Daya</string>
+    <string name="mode_balanced">Seimbang</string>
+    <string name="mode_performance">Performa</string>
+    <string name="graphics_preset_label">Setelan Grafis</string>
+    <string name="graphics_auto">Otomatis</string>
+    <string name="graphics_smooth">Halus</string>
+    <string name="graphics_balanced">Seimbang</string>
+    <string name="graphics_hd">HD</string>
+    <string name="target_fps_label">Target FPS</string>
+    <string name="resolution_scale_label">Skala Resolusi</string>
+    <string name="apply_recommended">Sesuaikan Perangkat</string>
+    <string name="profile_focus_toggle">Aktifkan Mode Fokus (DND) saat dibuka</string>
+    <string name="profile_cache_toggle">Bersihkan cache sebelum membuka</string>
+    <string name="profile_overlay_toggle">Tampilkan panel mengambang saat bermain</string>
+    <string name="profile_brightness_label">Target Kecerahan</string>
+    <string name="profile_save">Simpan</string>
+    <string name="profile_remove">Hapus</string>
+    <string name="add_apps_dialog_title">Tambah Game</string>
+    <string name="detected_games_badge">Game</string>
+    <string name="launching_with_boost">Membuka %1$s…</string>
+    <string name="advisor_note">Target disesuaikan dengan kapasitas RAM, CPU, dan suhu perangkat.</string>
+
+    <!-- Battery & Thermal -->
+    <string name="battery_title">Baterai</string>
+    <string name="battery_subtitle">Daya, suhu, dan batas peringatan</string>
+    <string name="battery_level_label">Baterai</string>
+    <string name="battery_charging">Mengisi Daya</string>
+    <string name="battery_discharging">Digunakan</string>
+    <string name="battery_full">Penuh</string>
+    <string name="battery_power_label">Daya</string>
+    <string name="battery_current_label">Arus</string>
+    <string name="battery_voltage_label">Tegangan</string>
+    <string name="battery_health_label">Kesehatan</string>
+    <string name="battery_est_gaming">Estimasi Pakai</string>
+    <string name="battery_trend_title">Grafik Suhu &amp; Beban</string>
+    <string name="thermal_alert_card_title">Peringatan Suhu</string>
+    <string name="thermal_alert_card_desc">Kirim notifikasi saat suhu perangkat melewati batas.</string>
+    <string name="thermal_threshold_format">Batas suhu: %1$.0f°C</string>
+    <string name="battery_tips_title">Status Suhu</string>
+    <string name="battery_tip_cool">Suhu perangkat dalam kondisi normal.</string>
+    <string name="battery_tip_warm">Perangkat mulai hangat. Turunkan kecerahan layar bila perlu.</string>
+    <string name="battery_tip_hot">Suhu tinggi. Lepas pengisi daya dan biarkan perangkat dingin.</string>
+    <string name="health_good">Baik</string>
+    <string name="health_overheat">Panas Berlebih</string>
+    <string name="health_cold">Dingin</string>
+    <string name="health_unknown">Normal</string>
+
+    <!-- Settings & Customization -->
+    <string name="settings_title">Pengaturan</string>
+    <string name="settings_subtitle">Tema, ikon, panel mengambang, dan izin</string>
+    <string name="section_appearance">Tampilan</string>
+    <string name="theme_palette_label">Palet Warna</string>
+    <string name="palette_lavender">Lavender &amp; Mint</string>
+    <string name="palette_sakura">Sakura &amp; Peach</string>
+    <string name="palette_sky">Sky &amp; Cream</string>
+    <string name="palette_sage">Sage &amp; Sand</string>
+    <string name="dark_mode_label">Mode Tema</string>
+    <string name="dark_mode_system">Sistem</string>
+    <string name="dark_mode_light">Terang</string>
+    <string name="dark_mode_dark">Gelap</string>
+    <string name="section_app_icon">Ikon Aplikasi</string>
+    <string name="icon_lavender">Lavender</string>
+    <string name="icon_mint">Mint</string>
+    <string name="icon_sakura">Sakura</string>
+    <string name="icon_midnight">Midnight</string>
+    <string name="icon_changed_note">Ikon aplikasi diperbarui.</string>
+    <string name="section_floating_overlay">Panel Mengambang</string>
+    <string name="overlay_style_label">Gaya Tombol</string>
+    <string name="overlay_style_edge">Bilah Tepi</string>
+    <string name="overlay_style_bubble">Tombol Mengambang</string>
+    <string name="overlay_side_label">Posisi</string>
+    <string name="overlay_side_left">Kiri</string>
+    <string name="overlay_side_right">Kanan</string>
+    <string name="freeform_support_yes">Jendela mengambang (Freeform) aktif di perangkat ini.</string>
+    <string name="freeform_support_fallback">Freeform belum aktif di perangkat ini, sehingga aplikasi chat dibuka penuh. Aktifkan \"Enable freeform windows\" di Opsi Developer untuk tampilan mengambang.</string>
+    <string name="freeform_open_settings_btn">Opsi Developer</string>
+    <string name="section_quick_chat">Aplikasi Pesan Cepat</string>
+    <string name="quick_chat_desc">Pilih aplikasi pesan yang ditampilkan di panel mengambang.</string>
+    <string name="manage_chat_apps">Tambah App</string>
+    <string name="section_permissions">Izin &amp; Widget</string>
+    <string name="perm_dnd_label">Akses Jangan Ganggu</string>
+    <string name="perm_overlay_label">Tampil di Atas Aplikasi Lain</string>
+    <string name="perm_notifications_label">Notifikasi</string>
+    <string name="perm_granted">Diizinkan</string>
+    <string name="perm_grant_action">Izinkan</string>
+    <string name="pin_widget_title">Widget Layar Utama</string>
+    <string name="pin_widget_desc">Pantau RAM, suhu, dan baterai dari layar utama.</string>
+    <string name="pin_widget_button">Pasang</string>
+    <string name="pin_widget_manual_hint">Tekan lama layar utama untuk menambahkan widget LunBooster.</string>
+
+    <!-- Notifications & Overlay -->
+    <string name="channel_thermal_name">Peringatan Suhu</string>
+    <string name="channel_thermal_desc">Notifikasi saat suhu melewati batas</string>
+    <string name="channel_overlay_name">Panel Mengambang</string>
+    <string name="channel_overlay_desc">Ditampilkan saat panel mengambang aktif</string>
+    <string name="thermal_notif_title">Suhu Tinggi (%1$.1f°C)</string>
+    <string name="thermal_notif_body">Suhu melewati %1$.0f°C. Turunkan kecerahan atau istirahatkan perangkat.</string>
+    <string name="overlay_notif_title">Panel Mengambang Aktif</string>
+    <string name="overlay_notif_body">Ketuk bilah tepi untuk kontrol cepat dan aplikasi pesan.</string>
+    <string name="overlay_stop_action">Tutup</string>
+    <string name="overlay_boost_done">+%1$d MB RAM dibebaskan</string>
+    <string name="overlay_quick_chat_label">Pesan Cepat</string>
+    <string name="overlay_no_chat_apps">Tambahkan aplikasi pesan di Pengaturan</string>
+    <string name="overlay_open_app">Buka App</string>
+    <string name="overlay_back_to_game">Kembali ke %1$s</string>
+    <string name="overlay_freeform_hint_toast">Freeform belum aktif — gunakan tombol panel untuk kembali ke game.</string>
+
+    <!-- Widget -->
+    <string name="widget_description">Status RAM, suhu, dan baterai</string>
+    <string name="widget_boost_btn">Optimalkan</string>
+    <string name="widget_ram">RAM</string>
+    <string name="widget_temp">SUHU</string>
+    <string name="widget_bat">BAT</string>
+    <string name="widget_ready">Siap</string>
+
+    <!-- Telemetry, Quick Play, Presets & Auto-Restore -->
+    <string name="quick_play_title">Game Saya</string>
+    <string name="quick_play_subtitle">Ketuk untuk membuka dengan profil</string>
+    <string name="quick_play_add_tile">Tambah</string>
+    <string name="ping_label">Ping</string>
+    <string name="ping_offline">Offline</string>
+    <string name="cpu_os_restricted">Dibatasi OS</string>
+    <string name="self_ram_badge_format">Memori aplikasi: %1$.1f MB</string>
+    <string name="self_ram_lightweight_tag">Ringan</string>
+    <string name="restore_banner_title">Mode Game Aktif</string>
+    <string name="restore_banner_body">Pengaturan notifikasi atau sinkronisasi aktif untuk %1$s.</string>
+    <string name="restore_normal_button">Balik Normal</string>
+    <string name="restore_normal_done">Pengaturan notifikasi dan sinkronisasi dikembalikan.</string>
+    <string name="preset_quick_label">Preset</string>
+    <string name="preset_moba">Kompetitif</string>
+    <string name="preset_heavy">Performa</string>
+    <string name="preset_casual">Hemat Daya</string>
+    <string name="profile_network_toggle">Tampilkan ping di panel mengambang</string>
+    <string name="profile_sync_toggle">Jeda sinkronisasi saat bermain</string>
+    <string name="profile_autorestore_toggle">Kembalikan pengaturan saat keluar</string>
+    <string name="badge_ping">Ping</string>
+    <string name="badge_nosync">Jeda Sync</string>
+    <string name="badge_restore">Balik Normal</string>
+</resources>

@@ -1,0 +1,857 @@
+package com.example.ui.screens
+
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.data.local.BoostSessionLogEntity
+import com.example.data.local.GameProfileEntity
+import com.example.data.model.ActiveGamingSession
+import com.example.data.model.TelemetrySnapshot
+import com.example.data.model.UserPreferences
+import com.example.ui.components.AppIconThumbnail
+import com.example.ui.components.PastelArcGauge
+import com.example.ui.components.PastelSectionHeader
+import com.example.ui.components.ThermalStatusChip
+import com.example.ui.theme.TelemetryNumberMedium
+import com.example.ui.theme.TelemetryNumberSmall
+import com.example.ui.viewmodel.PermissionsStatus
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@Composable
+fun DashboardScreen(
+    telemetry: TelemetrySnapshot,
+    preferences: UserPreferences,
+    permissions: PermissionsStatus,
+    gameProfiles: List<GameProfileEntity>,
+    recentLogs: List<BoostSessionLogEntity>,
+    activeGamingSession: ActiveGamingSession?,
+    isBoosting: Boolean,
+    isFocusModeActive: Boolean,
+    isFloatingOverlayActive: Boolean,
+    onBoostClick: () -> Unit,
+    onCleanCacheClick: () -> Unit,
+    onOpenStorageSettings: () -> Unit,
+    onToggleFocusMode: () -> Unit,
+    onToggleFloatingOverlay: () -> Unit,
+    onToggleAutoCache: (Boolean) -> Unit,
+    onQuickLaunchGame: (GameProfileEntity) -> Unit,
+    onNavigateToGames: () -> Unit,
+    onRestoreNormal: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val boostScale by animateFloatAsState(
+        targetValue = if (isBoosting) 0.96f else 1f,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "boost_btn_scale"
+    )
+
+    val showRestoreBanner = activeGamingSession != null || isFocusModeActive
+
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 640.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Top Brand Header + Honest Self-RAM Transparency Badge
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.app_name),
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Text(
+                                text = stringResource(R.string.dashboard_subtitle),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        ThermalStatusChip(
+                            level = telemetry.thermalLevel,
+                            tempCelsius = telemetry.temperatureCelsius
+                        )
+                    }
+
+                    // Honest Own-App Memory Footprint Pill (proves LunBooster stays lightweight)
+                    if (telemetry.selfRamMb > 0f) {
+                        val isLight = telemetry.selfRamMb <= 80f
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = if (isLight) {
+                                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                            } else {
+                                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f)
+                            }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_lun_ram_chip),
+                                    contentDescription = null,
+                                    tint = if (isLight) {
+                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onTertiaryContainer
+                                    },
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.self_ram_badge_format, telemetry.selfRamMb) +
+                                        if (isLight) " • ${stringResource(R.string.self_ram_lightweight_tag)}" else "",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (isLight) {
+                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onTertiaryContainer
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Mandatory "Balik Normal" Restore Banner whenever Gaming Mode / DND is active
+            item {
+                AnimatedVisibility(visible = showRestoreBanner) {
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_lun_restore_normal),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.restore_banner_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                                Text(
+                                    text = stringResource(
+                                        R.string.restore_banner_body,
+                                        activeGamingSession?.gameName?.ifBlank { "Gaming" }
+                                            ?: stringResource(R.string.focus_mode_title)
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+                                )
+                            }
+                            Button(
+                                onClick = onRestoreNormal,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.secondary,
+                                    contentColor = MaterialTheme.colorScheme.onSecondary
+                                ),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier.testTag("restore_normal_button")
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.restore_normal_button),
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 1-Tap Play Strip: Open LunBooster -> Tap Game -> Instant Boost & Play!
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PastelSectionHeader(
+                        title = stringResource(R.string.quick_play_title),
+                        trailing = {
+                            Text(
+                                text = stringResource(R.string.quick_play_subtitle),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    )
+
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(gameProfiles.take(8), key = { it.packageName }) { profile ->
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                modifier = Modifier
+                                    .width(86.dp)
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .clickable { onQuickLaunchGame(profile) }
+                                    .testTag("quick_play_${profile.packageName}")
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    AppIconThumbnail(
+                                        packageName = profile.packageName,
+                                        label = profile.displayName,
+                                        size = 44.dp
+                                    )
+                                    Text(
+                                        text = profile.displayName,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+
+                        item {
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                                modifier = Modifier
+                                    .width(82.dp)
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .clickable(onClick = onNavigateToGames)
+                                    .testTag("quick_play_add_tile")
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Add,
+                                            contentDescription = stringResource(R.string.add_game_button),
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                    Text(
+                                        text = stringResource(R.string.quick_play_add_tile),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Hero Booster Card with Honest Exact Telemetry (Unrounded RAM %, Real Ping, Honest CPU)
+            item {
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    tonalElevation = 1.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Image(
+                            painter = painterResource(id = R.drawable.img_lunbooster_hero_1796060938401),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .matchParentSize()
+                                .alpha(0.20f)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                                            MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.90f)
+                                        )
+                                    )
+                                )
+                        )
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(18.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                            ) {
+                                PastelArcGauge(
+                                    progress = telemetry.ramPercentExact / 100f,
+                                    valueText = String.format("%.1f%%", telemetry.ramPercentExact),
+                                    label = stringResource(R.string.ram_label),
+                                    size = 134.dp
+                                )
+
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                                ) {
+                                    HeroInlineMetric(
+                                        iconRes = R.drawable.ic_lun_ram_chip,
+                                        label = stringResource(R.string.ram_label),
+                                        value = String.format(
+                                            "%.2f / %.2f GB",
+                                            telemetry.ramUsedMb / 1024f,
+                                            telemetry.ramTotalMb / 1024f
+                                        )
+                                    )
+                                    HeroInlineMetric(
+                                        iconRes = R.drawable.ic_lun_cpu_core,
+                                        label = stringResource(R.string.cpu_label),
+                                        value = if (telemetry.cpuFreqReadable) {
+                                            "${telemetry.cpuCurrentMhz} MHz • ${
+                                                stringResource(R.string.cores_format, telemetry.cpuCores)
+                                            }"
+                                        } else {
+                                            "${stringResource(R.string.cores_format, telemetry.cpuCores)} • ${
+                                                stringResource(R.string.cpu_os_restricted)
+                                            }"
+                                        }
+                                    )
+                                    HeroInlineMetric(
+                                        iconRes = R.drawable.ic_lun_network_ping,
+                                        label = stringResource(R.string.ping_label),
+                                        value = telemetry.pingMs?.let { "$it ms" }
+                                            ?: stringResource(R.string.ping_offline)
+                                    )
+                                }
+                            }
+
+                            Button(
+                                onClick = onBoostClick,
+                                enabled = !isBoosting,
+                                shape = RoundedCornerShape(18.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(54.dp)
+                                    .scale(boostScale)
+                                    .testTag("boost_now_button")
+                            ) {
+                                AnimatedContent(targetState = isBoosting, label = "boost_btn_content") { busy ->
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        if (busy) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(20.dp),
+                                                strokeWidth = 2.5.dp,
+                                                color = MaterialTheme.colorScheme.onPrimary
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.boosting),
+                                                style = MaterialTheme.typography.titleMedium
+                                            )
+                                        } else {
+                                            Icon(
+                                                painter = painterResource(id = R.drawable.ic_lun_boost_rocket),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(22.dp)
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.boost_now),
+                                                style = MaterialTheme.typography.titleMedium
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Quick Controls: Focus Mode (DND) & Floating Panel
+            item {
+                PastelSectionHeader(title = stringResource(R.string.quick_controls_title))
+            }
+
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    QuickControlTile(
+                        title = stringResource(R.string.focus_mode_title),
+                        subtitle = when {
+                            !permissions.hasDndAccess -> stringResource(R.string.focus_mode_permission_needed)
+                            isFocusModeActive -> stringResource(R.string.focus_mode_active)
+                            else -> stringResource(R.string.focus_mode_inactive)
+                        },
+                        iconRes = R.drawable.ic_lun_focus_shield,
+                        active = isFocusModeActive,
+                        accentContainer = MaterialTheme.colorScheme.secondaryContainer,
+                        onAccentContainer = MaterialTheme.colorScheme.onSecondaryContainer,
+                        onClick = onToggleFocusMode,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("focus_mode_card")
+                    )
+
+                    QuickControlTile(
+                        title = stringResource(R.string.floating_panel_title),
+                        subtitle = when {
+                            !permissions.hasOverlayPermission -> stringResource(R.string.floating_permission_needed)
+                            isFloatingOverlayActive -> stringResource(R.string.floating_panel_active)
+                            else -> stringResource(R.string.floating_panel_inactive)
+                        },
+                        iconRes = R.drawable.ic_lun_floating_panel,
+                        active = isFloatingOverlayActive,
+                        accentContainer = MaterialTheme.colorScheme.primaryContainer,
+                        onAccentContainer = MaterialTheme.colorScheme.onPrimaryContainer,
+                        onClick = onToggleFloatingOverlay,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("floating_panel_card")
+                    )
+                }
+            }
+
+            // Cache Cleaner & Auto-Clean Card
+            item {
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(42.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(MaterialTheme.colorScheme.tertiaryContainer),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_lun_cleaner_broom),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                                Column {
+                                    Text(
+                                        text = stringResource(R.string.auto_cache_title),
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.auto_cache_subtitle),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Switch(
+                                checked = preferences.autoCacheCleanOnStart,
+                                onCheckedChange = onToggleAutoCache,
+                                modifier = Modifier.testTag("auto_cache_switch")
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.cache_label),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = String.format("%.2f MB", telemetry.appCacheMb),
+                                    style = TelemetryNumberMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                TextButton(
+                                    onClick = onCleanCacheClick,
+                                    modifier = Modifier.testTag("clean_cache_button")
+                                ) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_lun_cleaner_broom),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(text = stringResource(R.string.clean_cache_action))
+                                }
+                                TextButton(
+                                    onClick = onOpenStorageSettings,
+                                    modifier = Modifier.testTag("open_storage_button")
+                                ) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_lun_storage_folder),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(text = stringResource(R.string.system_storage_action))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Recent Boost History
+            item {
+                PastelSectionHeader(title = stringResource(R.string.recent_boosts_title))
+            }
+
+            if (recentLogs.isEmpty()) {
+                item {
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(18.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_lun_sparkle_history),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            Text(
+                                text = stringResource(R.string.no_boost_history),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            } else {
+                items(recentLogs.take(5), key = { it.id }) { log ->
+                    BoostLogRow(log = log)
+                }
+            }
+
+            item { Spacer(modifier = Modifier.height(12.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun HeroInlineMetric(
+    @DrawableRes iconRes: Int,
+    label: String,
+    value: String
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.85f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(id = iconRes),
+                contentDescription = label,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        Column {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = value,
+                style = TelemetryNumberSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuickControlTile(
+    title: String,
+    subtitle: String,
+    @DrawableRes iconRes: Int,
+    active: Boolean,
+    accentContainer: Color,
+    onAccentContainer: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = if (active) accentContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = modifier
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(onClick = onClick)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(
+                            if (active) {
+                                onAccentContainer.copy(alpha = 0.14f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = iconRes),
+                        contentDescription = title,
+                        tint = if (active) onAccentContainer else MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (active) MaterialTheme.colorScheme.secondary
+                            else MaterialTheme.colorScheme.outlineVariant
+                        )
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (active) onAccentContainer else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (active) {
+                        onAccentContainer.copy(alpha = 0.85f)
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BoostLogRow(log: BoostSessionLogEntity) {
+    val formatter = SimpleDateFormat("HH:mm", Locale.getDefault())
+    val timeText = formatter.format(Date(log.timestamp))
+
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(MaterialTheme.colorScheme.secondaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_lun_boost_rocket),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Column {
+                    Text(
+                        text = log.triggerSource,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.boost_summary_format,
+                            log.ramFreedMb,
+                            log.cacheCleanedMb
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Text(
+                text = timeText,
+                style = TelemetryNumberSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}

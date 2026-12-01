@@ -1,0 +1,544 @@
+package com.example.system
+
+import android.app.ActivityManager
+import android.app.ActivityOptions
+import android.app.NotificationManager
+import android.content.ComponentName
+import android.content.ContentResolver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.graphics.Rect
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import com.example.data.local.GameProfileEntity
+import com.example.data.local.QuickChatAppEntity
+import com.example.data.model.ActiveGamingSession
+import com.example.data.model.AppIconVariant
+import com.example.data.model.BoostResult
+import com.example.data.model.GameGenrePreset
+import com.example.data.model.GraphicsPreset
+import com.example.data.model.InstalledAppInfo
+import com.example.data.model.PerformanceMode
+import com.example.data.model.TelemetrySnapshot
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+
+class BoostAndFocusEngine(
+    private val context: Context,
+    private val telemetryEngine: SystemTelemetryEngine
+) {
+    private val activityManager =
+        context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+    private val notificationManager =
+        context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    private val sessionPrefs =
+        context.getSharedPreferences("lunbooster_session_restore", Context.MODE_PRIVATE)
+
+    companion object {
+        private const val KEY_ACTIVE = "session_active"
+        private const val KEY_GAME_NAME = "game_name"
+        private const val KEY_GAME_PKG = "game_pkg"
+        private const val KEY_STARTED_AT = "started_at"
+        private const val KEY_AUTO_RESTORE = "auto_restore"
+        private const val KEY_DND_CHANGED = "dnd_changed"
+        private const val KEY_PREV_DND_FILTER = "prev_dnd_filter"
+        private const val KEY_SYNC_PAUSED = "sync_paused"
+        private const val KEY_PREV_SYNC_AUTO = "prev_sync_auto"
+        private const val KEY_OVERLAY_STARTED = "overlay_started"
+
+        private val KNOWN_MESSENGER_PACKAGES = listOf(
+            "com.whatsapp",
+            "com.whatsapp.w4b",
+            "org.telegram.messenger",
+            "org.telegram.plus",
+            "com.discord",
+            "com.facebook.orca",
+            "jp.naver.line.android",
+            "com.instagram.android",
+            "com.viber.voip",
+            "com.tencent.mm"
+        )
+    }
+
+    suspend fun performBoost(cleanCache: Boolean): BoostResult = withContext(Dispatchers.IO) {
+        val before = telemetryEngine.captureSnapshot(measureNetworkPing = false)
+
+        val cleanedMb = if (cleanCache) cleanAppCache() else 0f
+
+        // Trim allowed background processes safely using official ActivityManager API
+        runCatching {
+            val running = activityManager.runningAppProcesses.orEmpty()
+            running.forEach { proc ->
+                val pkgList = proc.pkgList ?: return@forEach
+                pkgList.forEach { pkg ->
+                    if (pkg != context.packageName &&
+                        proc.importance >= ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED
+                    ) {
+                        activityManager.killBackgroundProcesses(pkg)
+                    }
+                }
+            }
+        }
+
+        System.gc()
+        delay(320)
+
+        val after = telemetryEngine.captureSnapshot(measureNetworkPing = false)
+        val rawFreedMb = (after.ramAvailableMb - before.ramAvailableMb).toInt().coerceAtLeast(0)
+
+        BoostResult(
+            ramFreedMb = rawFreedMb,
+            cacheCleanedMb = cleanedMb,
+            tempBeforeC = before.temperatureCelsius,
+            tempAfterC = after.temperatureCelsius
+        )
+    }
+
+    suspend fun cleanAppCache(): Float = withContext(Dispatchers.IO) {
+        var bytesCleared = 0L
+        bytesCleared += deleteContents(context.cacheDir)
+        context.externalCacheDir?.let { bytesCleared += deleteContents(it) }
+        (bytesCleared / (1024f * 1024f)).coerceAtLeast(0f)
+    }
+
+    private fun deleteContents(dir: File?): Long {
+        if (dir == null || !dir.exists()) return 0L
+        var freed = 0L
+        dir.listFiles()?.forEach { child ->
+            if (child.isDirectory) {
+                freed += deleteContents(child)
+                child.delete()
+            } else {
+                val len = child.length()
+                if (child.delete()) {
+                    freed += len
+                }
+            }
+        }
+        return freed
+    }
+
+    // --- Focus Mode (Real Android Do Not Disturb) & Background Auto-Sync ---
+
+    fun hasDndPermission(): Boolean = notificationManager.isNotificationPolicyAccessGranted
+
+    fun isFocusModeActive(): Boolean {
+        if (!hasDndPermission()) return false
+        val filter = notificationManager.currentInterruptionFilter
+        return filter == NotificationManager.INTERRUPTION_FILTER_PRIORITY ||
+            filter == NotificationManager.INTERRUPTION_FILTER_NONE ||
+            filter == NotificationManager.INTERRUPTION_FILTER_ALARMS
+    }
+
+    fun setFocusMode(enabled: Boolean): Boolean {
+        if (!hasDndPermission()) return false
+        return runCatching {
+            if (enabled) {
+                val current = notificationManager.currentInterruptionFilter
+                if (!sessionPrefs.contains(KEY_PREV_DND_FILTER)) {
+                    sessionPrefs.edit().putInt(KEY_PREV_DND_FILTER, current).apply()
+                }
+                notificationManager.setInterruptionFilter(
+                    NotificationManager.INTERRUPTION_FILTER_PRIORITY
+                )
+            } else {
+                val restore = sessionPrefs.getInt(
+                    KEY_PREV_DND_FILTER,
+                    NotificationManager.INTERRUPTION_FILTER_ALL
+                )
+                notificationManager.setInterruptionFilter(restore)
+                sessionPrefs.edit().remove(KEY_PREV_DND_FILTER).apply()
+            }
+            true
+        }.getOrDefault(false)
+    }
+
+    fun pauseBackgroundAutoSync(): Boolean {
+        return runCatching {
+            val currentAuto = ContentResolver.getMasterSyncAutomatically()
+            if (!sessionPrefs.contains(KEY_PREV_SYNC_AUTO)) {
+                sessionPrefs.edit().putBoolean(KEY_PREV_SYNC_AUTO, currentAuto).apply()
+            }
+            if (currentAuto) {
+                ContentResolver.setMasterSyncAutomatically(false)
+                true
+            } else {
+                false
+            }
+        }.getOrDefault(false)
+    }
+
+    fun restoreBackgroundAutoSync() {
+        runCatching {
+            if (sessionPrefs.contains(KEY_PREV_SYNC_AUTO)) {
+                val prev = sessionPrefs.getBoolean(KEY_PREV_SYNC_AUTO, true)
+                ContentResolver.setMasterSyncAutomatically(prev)
+                sessionPrefs.edit().remove(KEY_PREV_SYNC_AUTO).apply()
+            }
+        }
+    }
+
+    // --- Guaranteed "Balik Normal" (Auto-Restore) Session State ---
+
+    fun beginGamingSession(
+        profile: GameProfileEntity,
+        dndChanged: Boolean,
+        syncPaused: Boolean,
+        overlayStarted: Boolean
+    ): ActiveGamingSession {
+        val now = System.currentTimeMillis()
+        sessionPrefs.edit()
+            .putBoolean(KEY_ACTIVE, true)
+            .putString(KEY_GAME_NAME, profile.displayName)
+            .putString(KEY_GAME_PKG, profile.packageName)
+            .putLong(KEY_STARTED_AT, now)
+            .putBoolean(KEY_AUTO_RESTORE, profile.autoRestoreOnExit)
+            .putBoolean(KEY_DND_CHANGED, dndChanged)
+            .putBoolean(KEY_SYNC_PAUSED, syncPaused)
+            .putBoolean(KEY_OVERLAY_STARTED, overlayStarted)
+            .apply()
+
+        return ActiveGamingSession(
+            gameName = profile.displayName,
+            packageName = profile.packageName,
+            startedAtMs = now,
+            autoRestoreOnReturn = profile.autoRestoreOnExit,
+            dndChanged = dndChanged,
+            syncPaused = syncPaused,
+            overlayStarted = overlayStarted
+        )
+    }
+
+    fun getActiveGamingSession(): ActiveGamingSession? {
+        if (!sessionPrefs.getBoolean(KEY_ACTIVE, false)) return null
+        return ActiveGamingSession(
+            gameName = sessionPrefs.getString(KEY_GAME_NAME, "") ?: "",
+            packageName = sessionPrefs.getString(KEY_GAME_PKG, "") ?: "",
+            startedAtMs = sessionPrefs.getLong(KEY_STARTED_AT, 0L),
+            autoRestoreOnReturn = sessionPrefs.getBoolean(KEY_AUTO_RESTORE, true),
+            dndChanged = sessionPrefs.getBoolean(KEY_DND_CHANGED, false),
+            syncPaused = sessionPrefs.getBoolean(KEY_SYNC_PAUSED, false),
+            overlayStarted = sessionPrefs.getBoolean(KEY_OVERLAY_STARTED, false)
+        )
+    }
+
+    fun restoreNormalMode(stopOverlay: Boolean = true): Boolean {
+        val active = getActiveGamingSession()
+        val hadDnd = isFocusModeActive()
+        val hadSyncSaved = sessionPrefs.contains(KEY_PREV_SYNC_AUTO)
+
+        // 1. Restore Do Not Disturb back to user's original state
+        if (active?.dndChanged == true || hadDnd) {
+            setFocusMode(false)
+        }
+
+        // 2. Restore background auto-sync back to user's original state
+        if (active?.syncPaused == true || hadSyncSaved) {
+            restoreBackgroundAutoSync()
+        }
+
+        // 3. Stop floating overlay if requested / auto-started
+        if (stopOverlay && FloatingBoosterService.isRunning.value) {
+            FloatingBoosterService.stop(context)
+        }
+
+        sessionPrefs.edit()
+            .remove(KEY_ACTIVE)
+            .remove(KEY_GAME_NAME)
+            .remove(KEY_GAME_PKG)
+            .remove(KEY_STARTED_AT)
+            .remove(KEY_AUTO_RESTORE)
+            .remove(KEY_DND_CHANGED)
+            .remove(KEY_SYNC_PAUSED)
+            .remove(KEY_OVERLAY_STARTED)
+            .apply()
+
+        return active != null || hadDnd || hadSyncSaved
+    }
+
+    fun openDndSettings() {
+        val intent = Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { context.startActivity(intent) }
+    }
+
+    // --- Overlay Permission & Storage Settings ---
+
+    fun hasOverlayPermission(): Boolean = Settings.canDrawOverlays(context)
+
+    fun openOverlayPermissionSettings() {
+        val intent = Intent(
+            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+            Uri.parse("package:${context.packageName}")
+        ).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { context.startActivity(intent) }
+    }
+
+    fun openSystemStorageSettings() {
+        val intent = Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { context.startActivity(intent) }
+    }
+
+    // --- Freeform / Multi-Window Detection & App Launching ---
+
+    fun supportsFreeformWindows(): Boolean {
+        val pm = context.packageManager
+        val hasFeature = pm.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT)
+        val devFreeformEnabled = runCatching {
+            Settings.Global.getInt(context.contentResolver, "enable_freeform_support", 0) == 1
+        }.getOrDefault(false)
+        return hasFeature || devFreeformEnabled
+    }
+
+    fun openDeveloperOptionsForFreeform() {
+        val devIntent = Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val opened = runCatching {
+            context.startActivity(devIntent)
+            true
+        }.getOrDefault(false)
+        if (!opened) {
+            runCatching {
+                context.startActivity(
+                    Intent(Settings.ACTION_SETTINGS).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                )
+            }
+        }
+    }
+
+    fun launchAppInFloatingOrQuickSwitch(packageName: String, preferFreeform: Boolean): Boolean {
+        val pm = context.packageManager
+        val launchIntent = pm.getLaunchIntentForPackage(packageName) ?: return false
+
+        if (preferFreeform && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            val metrics = context.resources.displayMetrics
+            val isLandscape = metrics.widthPixels > metrics.heightPixels
+            val width = if (isLandscape) {
+                (metrics.widthPixels * 0.44f).toInt().coerceAtLeast(360)
+            } else {
+                (metrics.widthPixels * 0.80f).toInt().coerceAtLeast(320)
+            }
+            val height = if (isLandscape) {
+                (metrics.heightPixels * 0.82f).toInt().coerceAtLeast(360)
+            } else {
+                (metrics.heightPixels * 0.56f).toInt().coerceAtLeast(420)
+            }
+            val left = ((metrics.widthPixels - width) / 2).coerceAtLeast(16)
+            val top = ((metrics.heightPixels - height) / 3).coerceAtLeast(24)
+            val bounds = Rect(left, top, left + width, top + height)
+
+            val freeformAttempt = runCatching {
+                val options = ActivityOptions.makeBasic()
+                options.setLaunchBounds(bounds)
+                val bundle = options.toBundle().apply {
+                    // Request Android Freeform floating window mode (WINDOWING_MODE_FREEFORM = 5)
+                    putInt("android.activity.windowingMode", 5)
+                }
+                val freeformIntent = Intent(launchIntent).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+                }
+                context.startActivity(freeformIntent, bundle)
+                true
+            }.getOrDefault(false)
+
+            if (freeformAttempt) return true
+        }
+
+        return runCatching {
+            val fallbackIntent = pm.getLaunchIntentForPackage(packageName)?.apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            } ?: return false
+            context.startActivity(fallbackIntent)
+            true
+        }.getOrDefault(false)
+    }
+
+    fun launchGame(packageName: String): Boolean {
+        val intent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return runCatching {
+            context.startActivity(intent)
+            true
+        }.getOrDefault(false)
+    }
+
+    // --- Smart Per-Game Genre Presets & Device-Aware Graphics Advisor ---
+
+    fun applyGenrePreset(
+        base: GameProfileEntity,
+        preset: GameGenrePreset,
+        snapshot: TelemetrySnapshot
+    ): GameProfileEntity = when (preset) {
+        GameGenrePreset.MOBA_PING -> base.copy(
+            genrePreset = GameGenrePreset.MOBA_PING.name,
+            performanceMode = PerformanceMode.PERFORMANCE.name,
+            graphicsPreset = GraphicsPreset.SMOOTH.name,
+            targetFps = if (snapshot.ramTotalMb >= 6000) 90 else 60,
+            resolutionScalePercent = 90,
+            enableFocusMode = true,
+            autoCleanCache = true,
+            launchFloatingOverlay = true,
+            networkPriorityMonitor = true,
+            pauseAutoSync = true,
+            autoRestoreOnExit = true,
+            targetBrightnessPercent = 75
+        )
+        GameGenrePreset.HEAVY_OPEN_WORLD -> base.copy(
+            genrePreset = GameGenrePreset.HEAVY_OPEN_WORLD.name,
+            performanceMode = PerformanceMode.PERFORMANCE.name,
+            graphicsPreset = if (snapshot.ramTotalMb >= 7500) GraphicsPreset.BALANCED.name else GraphicsPreset.SMOOTH.name,
+            targetFps = 60,
+            resolutionScalePercent = if (snapshot.temperatureCelsius >= 38f) 85 else 90,
+            enableFocusMode = true,
+            autoCleanCache = true,
+            launchFloatingOverlay = true,
+            networkPriorityMonitor = false,
+            pauseAutoSync = true,
+            autoRestoreOnExit = true,
+            targetBrightnessPercent = 70
+        )
+        GameGenrePreset.CASUAL_SAVER -> base.copy(
+            genrePreset = GameGenrePreset.CASUAL_SAVER.name,
+            performanceMode = PerformanceMode.SAVER.name,
+            graphicsPreset = GraphicsPreset.SMOOTH.name,
+            targetFps = 60,
+            resolutionScalePercent = 85,
+            enableFocusMode = false,
+            autoCleanCache = false,
+            launchFloatingOverlay = false,
+            networkPriorityMonitor = false,
+            pauseAutoSync = false,
+            autoRestoreOnExit = true,
+            targetBrightnessPercent = 60
+        )
+        GameGenrePreset.CUSTOM -> base.copy(genrePreset = GameGenrePreset.CUSTOM.name)
+    }
+
+    fun recommendProfileForDevice(
+        base: GameProfileEntity,
+        snapshot: TelemetrySnapshot
+    ): GameProfileEntity {
+        val totalRamGb = snapshot.ramTotalMb / 1024f
+        val isWarm = snapshot.temperatureCelsius >= 38.5f
+
+        return when {
+            isWarm -> base.copy(
+                performanceMode = PerformanceMode.BALANCED.name,
+                graphicsPreset = GraphicsPreset.SMOOTH.name,
+                targetFps = 60,
+                resolutionScalePercent = 85,
+                targetBrightnessPercent = 65
+            )
+            totalRamGb >= 7.5f && snapshot.cpuCores >= 8 -> base.copy(
+                performanceMode = PerformanceMode.PERFORMANCE.name,
+                graphicsPreset = GraphicsPreset.HD.name,
+                targetFps = 90,
+                resolutionScalePercent = 100,
+                targetBrightnessPercent = 80
+            )
+            totalRamGb >= 5.0f -> base.copy(
+                performanceMode = PerformanceMode.PERFORMANCE.name,
+                graphicsPreset = GraphicsPreset.BALANCED.name,
+                targetFps = 60,
+                resolutionScalePercent = 90,
+                targetBrightnessPercent = 75
+            )
+            else -> base.copy(
+                performanceMode = PerformanceMode.BALANCED.name,
+                graphicsPreset = GraphicsPreset.SMOOTH.name,
+                targetFps = 60,
+                resolutionScalePercent = 75,
+                targetBrightnessPercent = 70
+            )
+        }
+    }
+
+    // --- Installed Apps, Games & Messaging Discovery ---
+
+    suspend fun scanInstalledApps(): List<InstalledAppInfo> = withContext(Dispatchers.IO) {
+        val pm = context.packageManager
+        val mainIntent = Intent(Intent.ACTION_MAIN, null).apply {
+            addCategory(Intent.CATEGORY_LAUNCHER)
+        }
+        val resolveInfos = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.queryIntentActivities(mainIntent, PackageManager.ResolveInfoFlags.of(0L))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.queryIntentActivities(mainIntent, 0)
+        }
+
+        val seen = HashSet<String>()
+        resolveInfos.mapNotNull { info ->
+            val pkg = info.activityInfo?.packageName ?: return@mapNotNull null
+            if (pkg == context.packageName || !seen.add(pkg)) return@mapNotNull null
+            val appInfo = info.activityInfo.applicationInfo
+            val label = info.loadLabel(pm)?.toString()?.takeIf { it.isNotBlank() } ?: pkg
+            val isGame = isGameApplication(appInfo)
+            InstalledAppInfo(packageName = pkg, label = label, isGame = isGame)
+        }.sortedWith(compareByDescending<InstalledAppInfo> { it.isGame }.thenBy { it.label.lowercase() })
+    }
+
+    fun detectInstalledMessengers(installedApps: List<InstalledAppInfo>): List<QuickChatAppEntity> {
+        val byPkg = installedApps.associateBy { it.packageName }
+        val result = mutableListOf<QuickChatAppEntity>()
+        KNOWN_MESSENGER_PACKAGES.forEachIndexed { idx, pkg ->
+            val app = byPkg[pkg]
+            if (app != null) {
+                result.add(
+                    QuickChatAppEntity(
+                        packageName = app.packageName,
+                        label = app.label,
+                        isEnabled = true,
+                        sortOrder = idx,
+                        preferFreeformWindow = true
+                    )
+                )
+            }
+        }
+        return result
+    }
+
+    private fun isGameApplication(appInfo: ApplicationInfo): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            appInfo.category == ApplicationInfo.CATEGORY_GAME
+        ) {
+            return true
+        }
+        @Suppress("DEPRECATION")
+        return (appInfo.flags and ApplicationInfo.FLAG_IS_GAME) != 0
+    }
+
+    // --- Customizable App Launcher Icon via activity-alias ---
+
+    fun switchAppIcon(selected: AppIconVariant) {
+        val pm = context.packageManager
+        AppIconVariant.entries.forEach { variant ->
+            val component = ComponentName(context.packageName, variant.aliasClassName)
+            val desiredState = if (variant == selected) {
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            } else {
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            }
+            runCatching {
+                pm.setComponentEnabledSetting(
+                    component,
+                    desiredState,
+                    PackageManager.DONT_KILL_APP
+                )
+            }
+        }
+    }
+}

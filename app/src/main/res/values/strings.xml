@@ -1,0 +1,193 @@
+<resources>
+    <string name="app_name">LunBooster</string>
+
+    <!-- Navigation -->
+    <string name="nav_dashboard">Home</string>
+    <string name="nav_games">Games</string>
+    <string name="nav_battery">Battery</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_greeting">Device Status</string>
+    <string name="dashboard_subtitle">Memory, temperature &amp; game profiles</string>
+    <string name="boost_now">Optimize</string>
+    <string name="boosting">Optimizing…</string>
+    <string name="boost_complete">Optimization complete</string>
+    <string name="boost_summary_format">%1$d MB RAM freed • %2$.1f MB cache cleared</string>
+    <string name="ram_label">RAM</string>
+    <string name="cpu_label">CPU</string>
+    <string name="temp_label">Temperature</string>
+    <string name="cache_label">App Cache</string>
+    <string name="clean_cache_action">Clear Cache</string>
+    <string name="system_storage_action">Storage</string>
+    <string name="quick_controls_title">Controls</string>
+    <string name="focus_mode_title">Focus Mode</string>
+    <string name="focus_mode_active">Notifications muted (DND)</string>
+    <string name="focus_mode_inactive">Mute notifications while playing</string>
+    <string name="focus_mode_permission_needed">Allow Do Not Disturb access</string>
+    <string name="floating_panel_title">Floating Panel</string>
+    <string name="floating_panel_active">Running over apps</string>
+    <string name="floating_panel_inactive">Edge bar &amp; quick chat</string>
+    <string name="floating_permission_needed">Allow overlay permission</string>
+    <string name="auto_cache_title">Auto Cache Cleanup</string>
+    <string name="auto_cache_subtitle">Clear temporary cache on launch</string>
+    <string name="recent_boosts_title">Activity Log</string>
+    <string name="no_boost_history">No activity recorded yet.</string>
+    <string name="thermal_status_cool">Cool</string>
+    <string name="thermal_status_normal">Normal</string>
+    <string name="thermal_status_warm">Warm</string>
+    <string name="thermal_status_hot">Hot</string>
+    <string name="cores_format">%1$d cores</string>
+    <string name="ram_detail_format">%1$.1f / %2$.1f GB</string>
+    <string name="cpu_load_format">%1$d%% load</string>
+
+    <!-- Games & Profiles -->
+    <string name="games_title">Games</string>
+    <string name="games_subtitle">Configure settings for each game</string>
+    <string name="add_game_button">Add Game</string>
+    <string name="search_games_hint">Search apps…</string>
+    <string name="launch_game">Play</string>
+    <string name="configure_profile">Settings</string>
+    <string name="empty_games_title">No games added</string>
+    <string name="empty_games_body">Add a game to set its profile, Focus Mode, and floating panel behavior.</string>
+    <string name="game_profile_sheet_title">Game Profile</string>
+    <string name="performance_mode_label">Mode</string>
+    <string name="mode_saver">Battery Saver</string>
+    <string name="mode_balanced">Balanced</string>
+    <string name="mode_performance">Performance</string>
+    <string name="graphics_preset_label">Graphics Preset</string>
+    <string name="graphics_auto">Auto</string>
+    <string name="graphics_smooth">Smooth</string>
+    <string name="graphics_balanced">Balanced</string>
+    <string name="graphics_hd">HD</string>
+    <string name="target_fps_label">Target FPS</string>
+    <string name="resolution_scale_label">Resolution Scale</string>
+    <string name="apply_recommended">Match Device Specs</string>
+    <string name="profile_focus_toggle">Enable Focus Mode (DND) on launch</string>
+    <string name="profile_cache_toggle">Clear cache before launching</string>
+    <string name="profile_overlay_toggle">Show floating panel on launch</string>
+    <string name="profile_brightness_label">Target Brightness</string>
+    <string name="profile_save">Save</string>
+    <string name="profile_remove">Remove</string>
+    <string name="add_apps_dialog_title">Add Game</string>
+    <string name="detected_games_badge">Game</string>
+    <string name="launching_with_boost">Launching %1$s…</string>
+    <string name="advisor_note">Recommended targets are based on device RAM, CPU cores, and current temperature.</string>
+
+    <!-- Battery & Thermal -->
+    <string name="battery_title">Battery</string>
+    <string name="battery_subtitle">Power usage, temperature &amp; alerts</string>
+    <string name="battery_level_label">Battery</string>
+    <string name="battery_charging">Charging</string>
+    <string name="battery_discharging">Discharging</string>
+    <string name="battery_full">Full</string>
+    <string name="battery_power_label">Power</string>
+    <string name="battery_current_label">Current</string>
+    <string name="battery_voltage_label">Voltage</string>
+    <string name="battery_health_label">Health</string>
+    <string name="battery_est_gaming">Est. Playtime</string>
+    <string name="battery_trend_title">Temperature &amp; Load</string>
+    <string name="thermal_alert_card_title">Temperature Alert</string>
+    <string name="thermal_alert_card_desc">Send a notification when device temperature exceeds the limit.</string>
+    <string name="thermal_threshold_format">Limit: %1$.0f°C</string>
+    <string name="battery_tips_title">Thermal Status</string>
+    <string name="battery_tip_cool">Temperature is normal.</string>
+    <string name="battery_tip_warm">Device is warm. Lower screen brightness or graphics if needed.</string>
+    <string name="battery_tip_hot">High temperature. Unplug the charger and let the device cool down.</string>
+    <string name="health_good">Good</string>
+    <string name="health_overheat">Overheat</string>
+    <string name="health_cold">Cold</string>
+    <string name="health_unknown">Normal</string>
+
+    <!-- Settings & Customization -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_subtitle">Theme, icon, overlay &amp; permissions</string>
+    <string name="section_appearance">Appearance</string>
+    <string name="theme_palette_label">Color Palette</string>
+    <string name="palette_lavender">Lavender &amp; Mint</string>
+    <string name="palette_sakura">Sakura &amp; Peach</string>
+    <string name="palette_sky">Sky &amp; Cream</string>
+    <string name="palette_sage">Sage &amp; Sand</string>
+    <string name="dark_mode_label">Theme Mode</string>
+    <string name="dark_mode_system">System</string>
+    <string name="dark_mode_light">Light</string>
+    <string name="dark_mode_dark">Dark</string>
+    <string name="section_app_icon">App Icon</string>
+    <string name="icon_lavender">Lavender</string>
+    <string name="icon_mint">Mint</string>
+    <string name="icon_sakura">Sakura</string>
+    <string name="icon_midnight">Midnight</string>
+    <string name="icon_changed_note">App icon updated.</string>
+    <string name="section_floating_overlay">Floating Panel</string>
+    <string name="overlay_style_label">Handle Style</string>
+    <string name="overlay_style_edge">Edge Bar</string>
+    <string name="overlay_style_bubble">Floating Button</string>
+    <string name="overlay_side_label">Side</string>
+    <string name="overlay_side_left">Left</string>
+    <string name="overlay_side_right">Right</string>
+    <string name="freeform_support_yes">Freeform floating windows are enabled on this device.</string>
+    <string name="freeform_support_fallback">Freeform is off on this device, so chat apps open fullscreen. Enable \"Enable freeform windows\" in Developer Options for pop-up windows.</string>
+    <string name="freeform_open_settings_btn">Developer Options</string>
+    <string name="section_quick_chat">Quick Chat Apps</string>
+    <string name="quick_chat_desc">Select messaging apps to show in the floating panel.</string>
+    <string name="manage_chat_apps">Add App</string>
+    <string name="section_permissions">Permissions &amp; Widget</string>
+    <string name="perm_dnd_label">Do Not Disturb Access</string>
+    <string name="perm_overlay_label">Display Over Other Apps</string>
+    <string name="perm_notifications_label">Notifications</string>
+    <string name="perm_granted">Allowed</string>
+    <string name="perm_grant_action">Allow</string>
+    <string name="pin_widget_title">Home Screen Widget</string>
+    <string name="pin_widget_desc">View RAM, temperature, and battery on your home screen.</string>
+    <string name="pin_widget_button">Add</string>
+    <string name="pin_widget_manual_hint">Long-press your home screen to add the LunBooster widget.</string>
+
+    <!-- Notifications & Overlay -->
+    <string name="channel_thermal_name">Temperature Alerts</string>
+    <string name="channel_thermal_desc">Notifies when device temperature exceeds your limit</string>
+    <string name="channel_overlay_name">Floating Panel</string>
+    <string name="channel_overlay_desc">Shown while the floating panel is active</string>
+    <string name="thermal_notif_title">High Temperature (%1$.1f°C)</string>
+    <string name="thermal_notif_body">Temperature exceeded %1$.0f°C. Consider lowering brightness or pausing heavy tasks.</string>
+    <string name="overlay_notif_title">Floating Panel Active</string>
+    <string name="overlay_notif_body">Tap the screen edge handle to access controls and chat apps.</string>
+    <string name="overlay_stop_action">Close</string>
+    <string name="overlay_boost_done">+%1$d MB RAM freed</string>
+    <string name="overlay_quick_chat_label">Quick Chat</string>
+    <string name="overlay_no_chat_apps">Add chat apps in Settings</string>
+    <string name="overlay_open_app">Open App</string>
+    <string name="overlay_back_to_game">Back to %1$s</string>
+    <string name="overlay_freeform_hint_toast">Freeform is off on this device. Use the panel button to return to your game.</string>
+
+    <!-- Widget -->
+    <string name="widget_description">RAM, temperature, and battery status</string>
+    <string name="widget_boost_btn">Optimize</string>
+    <string name="widget_ram">RAM</string>
+    <string name="widget_temp">TEMP</string>
+    <string name="widget_bat">BAT</string>
+    <string name="widget_ready">Ready</string>
+
+    <!-- Telemetry, Quick Play, Presets & Auto-Restore -->
+    <string name="quick_play_title">My Games</string>
+    <string name="quick_play_subtitle">Tap to launch with profile</string>
+    <string name="quick_play_add_tile">Add</string>
+    <string name="ping_label">Ping</string>
+    <string name="ping_offline">Offline</string>
+    <string name="cpu_os_restricted">Restricted</string>
+    <string name="self_ram_badge_format">App memory: %1$.1f MB</string>
+    <string name="self_ram_lightweight_tag">Low</string>
+    <string name="restore_banner_title">Game Mode Active</string>
+    <string name="restore_banner_body">Notification or sync settings are active for %1$s.</string>
+    <string name="restore_normal_button">Restore Normal</string>
+    <string name="restore_normal_done">Notification and sync settings restored.</string>
+    <string name="preset_quick_label">Presets</string>
+    <string name="preset_moba">Competitive</string>
+    <string name="preset_heavy">Performance</string>
+    <string name="preset_casual">Battery Saver</string>
+    <string name="profile_network_toggle">Show ping in floating panel</string>
+    <string name="profile_sync_toggle">Pause auto-sync while playing</string>
+    <string name="profile_autorestore_toggle">Restore settings on exit</string>
+    <string name="badge_ping">Ping</string>
+    <string name="badge_nosync">Sync Paused</string>
+    <string name="badge_restore">Auto-Restore</string>
+</resources>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Phone outline with Edge Sidebar handle -->
+    <path
+        android:fillAlpha="0.24"
+        android:fillColor="#FFFFFF"
+        android:pathData="M6.5,3H17.5C18.6,3 19.5,3.9 19.5,5V19C19.5,20.1 18.6,21 17.5,21H6.5C5.4,21 4.5,20.1 4.5,19V5C4.5,3.9 5.4,3 6.5,3Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M7,2.5C5.34,2.5 4,3.84 4,5.5V18.5C4,20.16 5.34,21.5 7,21.5H17C18.66,21.5 20,20.16 20,18.5V5.5C20,3.84 18.66,2.5 17,2.5H7ZM7,4.5H17C17.55,4.5 18,4.95 18,5.5V18.5C18,19.05 17.55,19.5 17,19.5H7C6.45,19.5 6,19.05 6,18.5V5.5C6,4.95 6.45,4.5 7,4.5Z" />
+    <!-- Glowing Edge Sidebar Pill -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M15.8,8.2C15.8,7.54 16.34,7 17,7H19.5V17H17C16.34,17 15.8,16.46 15.8,15.8V8.2Z" />
+</vector>

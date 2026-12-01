@@ -1,0 +1,491 @@
+package com.example.ui.viewmodel
+
+import android.app.Application
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.os.Build
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.R
+import com.example.data.local.BoostSessionLogEntity
+import com.example.data.local.GameProfileEntity
+import com.example.data.local.LunBoosterDatabase
+import com.example.data.local.QuickChatAppEntity
+import com.example.data.local.UserPreferencesRepository
+import com.example.data.model.ActiveGamingSession
+import com.example.data.model.AppIconVariant
+import com.example.data.model.BoostResult
+import com.example.data.model.DarkModeOption
+import com.example.data.model.GameGenrePreset
+import com.example.data.model.InstalledAppInfo
+import com.example.data.model.OverlaySide
+import com.example.data.model.OverlayStyle
+import com.example.data.model.TelemetrySample
+import com.example.data.model.TelemetrySnapshot
+import com.example.data.model.ThemePalette
+import com.example.data.model.UserPreferences
+import com.example.data.repository.LunBoosterRepository
+import com.example.system.BoostAndFocusEngine
+import com.example.system.FloatingBoosterService
+import com.example.system.SystemTelemetryEngine
+import com.example.system.ThermalAlertNotifier
+import com.example.widget.LunBoosterWidgetProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+data class PermissionsStatus(
+    val hasDndAccess: Boolean = false,
+    val hasOverlayPermission: Boolean = false,
+    val hasNotificationPermission: Boolean = true,
+    val supportsFreeformWindow: Boolean = false
+)
+
+class LunBoosterViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val appContext = application.applicationContext
+    private val database = LunBoosterDatabase.getInstance(appContext)
+    private val prefsRepo = UserPreferencesRepository(appContext)
+    private val repository = LunBoosterRepository(
+        gameProfileDao = database.gameProfileDao(),
+        quickChatAppDao = database.quickChatAppDao(),
+        boostSessionLogDao = database.boostSessionLogDao(),
+        preferencesRepository = prefsRepo
+    )
+
+    private val telemetryEngine = SystemTelemetryEngine(appContext)
+    private val boostEngine = BoostAndFocusEngine(appContext, telemetryEngine)
+    private val thermalNotifier = ThermalAlertNotifier(appContext)
+
+    val preferences: StateFlow<UserPreferences> = repository.userPreferences.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = UserPreferences()
+    )
+
+    val gameProfiles: StateFlow<List<GameProfileEntity>> = repository.gameProfiles.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyList()
+    )
+
+    val quickChatApps: StateFlow<List<QuickChatAppEntity>> = repository.quickChatApps.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyList()
+    )
+
+    val recentBoostLogs: StateFlow<List<BoostSessionLogEntity>> = repository.recentBoostLogs.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyList()
+    )
+
+    private val _telemetry = MutableStateFlow(telemetryEngine.captureSnapshot())
+    val telemetry: StateFlow<TelemetrySnapshot> = _telemetry.asStateFlow()
+
+    private val _telemetryHistory = MutableStateFlow<List<TelemetrySample>>(emptyList())
+    val telemetryHistory: StateFlow<List<TelemetrySample>> = _telemetryHistory.asStateFlow()
+
+    private val _installedApps = MutableStateFlow<List<InstalledAppInfo>>(emptyList())
+    val installedApps: StateFlow<List<InstalledAppInfo>> = _installedApps.asStateFlow()
+
+    private val _isBoosting = MutableStateFlow(false)
+    val isBoosting: StateFlow<Boolean> = _isBoosting.asStateFlow()
+
+    private val _lastBoostResult = MutableStateFlow<BoostResult?>(null)
+    val lastBoostResult: StateFlow<BoostResult?> = _lastBoostResult.asStateFlow()
+
+    private val _isFocusModeActive = MutableStateFlow(boostEngine.isFocusModeActive())
+    val isFocusModeActive: StateFlow<Boolean> = _isFocusModeActive.asStateFlow()
+
+    val isFloatingOverlayActive: StateFlow<Boolean> = FloatingBoosterService.isRunning
+
+    private val _activeGamingSession = MutableStateFlow(boostEngine.getActiveGamingSession())
+    val activeGamingSession: StateFlow<ActiveGamingSession?> = _activeGamingSession.asStateFlow()
+
+    private val _permissions = MutableStateFlow(readPermissions())
+    val permissions: StateFlow<PermissionsStatus> = _permissions.asStateFlow()
+
+    private val _snackbarMessage = MutableStateFlow<String?>(null)
+    val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
+
+    private var telemetryJob: Job? = null
+    private var hasLeftAppSinceLaunch: Boolean = false
+
+    init {
+        thermalNotifier.ensureChannels()
+        refreshInstalledAppsAndSeed()
+        startTelemetryPolling()
+    }
+
+    private fun readPermissions() = PermissionsStatus(
+        hasDndAccess = boostEngine.hasDndPermission(),
+        hasOverlayPermission = boostEngine.hasOverlayPermission(),
+        hasNotificationPermission = thermalNotifier.hasNotificationPermission(),
+        supportsFreeformWindow = boostEngine.supportsFreeformWindows()
+    )
+
+    fun refreshSystemStatus() {
+        _permissions.value = readPermissions()
+        _isFocusModeActive.value = boostEngine.isFocusModeActive()
+        _activeGamingSession.value = boostEngine.getActiveGamingSession()
+    }
+
+    fun onAppResumed() {
+        refreshSystemStatus()
+        val session = boostEngine.getActiveGamingSession()
+        if (hasLeftAppSinceLaunch &&
+            session != null &&
+            session.autoRestoreOnReturn &&
+            System.currentTimeMillis() - session.startedAtMs >= 2500L
+        ) {
+            hasLeftAppSinceLaunch = false
+            restoreNormalMode(stopOverlay = session.overlayStarted)
+        }
+    }
+
+    fun setTelemetryPollingActive(active: Boolean) {
+        if (active) {
+            refreshSystemStatus()
+            startTelemetryPolling()
+        } else {
+            if (_activeGamingSession.value != null) {
+                hasLeftAppSinceLaunch = true
+            }
+            telemetryJob?.cancel()
+            telemetryJob = null
+        }
+    }
+
+    private fun startTelemetryPolling() {
+        if (telemetryJob?.isActive == true) return
+        telemetryJob = viewModelScope.launch {
+            while (isActive) {
+                val snap = withContext(Dispatchers.IO) {
+                    telemetryEngine.captureSnapshot(measureNetworkPing = true)
+                }
+                _telemetry.value = snap
+                val sample = TelemetrySample(
+                    timestampMs = System.currentTimeMillis(),
+                    ramPercent = snap.ramPercent,
+                    tempCelsius = snap.temperatureCelsius,
+                    cpuLoadPercent = snap.cpuLoadPercent,
+                    powerWatts = snap.batteryPowerWatts
+                )
+                val updated = (_telemetryHistory.value + sample).takeLast(24)
+                _telemetryHistory.value = updated
+
+                val currentPrefs = preferences.value
+                thermalNotifier.evaluateAndNotify(
+                    currentTempC = snap.temperatureCelsius,
+                    thresholdC = currentPrefs.thermalThresholdCelsius,
+                    enabled = currentPrefs.thermalAlertEnabled
+                )
+                delay(2000)
+            }
+        }
+    }
+
+    private fun refreshInstalledAppsAndSeed() {
+        viewModelScope.launch {
+            val scanned = boostEngine.scanInstalledApps()
+            _installedApps.value = scanned
+
+            // Auto-seed detected installed games into Room without overwriting existing customizations
+            val detectedGames = scanned.filter { it.isGame }.map { app ->
+                boostEngine.recommendProfileForDevice(
+                    base = GameProfileEntity(
+                        packageName = app.packageName,
+                        displayName = app.label
+                    ),
+                    snapshot = _telemetry.value
+                )
+            }
+            repository.seedDetectedGames(detectedGames)
+
+            // Auto-seed installed messaging apps (WhatsApp, Telegram, Discord, etc.)
+            val messengers = boostEngine.detectInstalledMessengers(scanned)
+            repository.seedQuickChatApps(messengers)
+        }
+    }
+
+    fun runBoost(triggerSource: String = "Dashboard") {
+        if (_isBoosting.value) return
+        viewModelScope.launch {
+            _isBoosting.value = true
+            try {
+                val cleanCache = preferences.value.autoCacheCleanOnStart
+                val result = boostEngine.performBoost(cleanCache = cleanCache)
+                _lastBoostResult.value = result
+                repository.recordBoostLog(
+                    BoostSessionLogEntity(
+                        ramFreedMb = result.ramFreedMb,
+                        cacheCleanedMb = result.cacheCleanedMb,
+                        temperatureBeforeC = result.tempBeforeC,
+                        temperatureAfterC = result.tempAfterC,
+                        triggerSource = triggerSource
+                    )
+                )
+                _telemetry.value = withContext(Dispatchers.IO) { telemetryEngine.captureSnapshot() }
+                LunBoosterWidgetProvider.requestRefreshAll(appContext)
+                _snackbarMessage.value = appContext.getString(
+                    R.string.boost_summary_format,
+                    result.ramFreedMb,
+                    result.cacheCleanedMb
+                )
+            } finally {
+                _isBoosting.value = false
+            }
+        }
+    }
+
+    fun cleanCacheOnly() {
+        viewModelScope.launch {
+            val cleaned = boostEngine.cleanAppCache()
+            _telemetry.value = withContext(Dispatchers.IO) { telemetryEngine.captureSnapshot() }
+            _snackbarMessage.value = appContext.getString(R.string.boost_summary_format, 0, cleaned)
+        }
+    }
+
+    fun openSystemStorageSettings() {
+        boostEngine.openSystemStorageSettings()
+    }
+
+    fun toggleFocusMode() {
+        if (!boostEngine.hasDndPermission()) {
+            boostEngine.openDndSettings()
+            return
+        }
+        val target = !_isFocusModeActive.value
+        if (boostEngine.setFocusMode(target)) {
+            _isFocusModeActive.value = boostEngine.isFocusModeActive()
+        }
+    }
+
+    fun openDndPermissionSettings() = boostEngine.openDndSettings()
+
+    fun toggleFloatingOverlay() {
+        if (!boostEngine.hasOverlayPermission()) {
+            boostEngine.openOverlayPermissionSettings()
+            return
+        }
+        if (FloatingBoosterService.isRunning.value) {
+            FloatingBoosterService.stop(appContext)
+        } else {
+            FloatingBoosterService.start(appContext)
+        }
+    }
+
+    fun openOverlayPermissionSettings() = boostEngine.openOverlayPermissionSettings()
+
+    fun openDeveloperOptionsForFreeform() = boostEngine.openDeveloperOptionsForFreeform()
+
+    // --- Game Space & Per-Game Profiles ---
+
+    fun addAppToGameSpace(app: InstalledAppInfo) {
+        viewModelScope.launch {
+            val recommended = boostEngine.recommendProfileForDevice(
+                base = GameProfileEntity(
+                    packageName = app.packageName,
+                    displayName = app.label
+                ),
+                snapshot = _telemetry.value
+            )
+            repository.upsertGameProfile(recommended)
+        }
+    }
+
+    fun saveGameProfile(profile: GameProfileEntity) {
+        viewModelScope.launch {
+            repository.upsertGameProfile(profile)
+        }
+    }
+
+    fun removeGameProfile(packageName: String) {
+        viewModelScope.launch {
+            repository.deleteGameProfile(packageName)
+        }
+    }
+
+    fun computeRecommendedProfile(current: GameProfileEntity): GameProfileEntity =
+        boostEngine.recommendProfileForDevice(current, _telemetry.value)
+
+    fun applyGenrePreset(current: GameProfileEntity, preset: GameGenrePreset): GameProfileEntity =
+        boostEngine.applyGenrePreset(current, preset, _telemetry.value)
+
+    fun restoreNormalMode(stopOverlay: Boolean = true) {
+        val restored = boostEngine.restoreNormalMode(stopOverlay = stopOverlay)
+        _activeGamingSession.value = null
+        _isFocusModeActive.value = boostEngine.isFocusModeActive()
+        hasLeftAppSinceLaunch = false
+        if (restored) {
+            _snackbarMessage.value = appContext.getString(R.string.restore_normal_done)
+        }
+    }
+
+    fun launchGameWithProfile(profile: GameProfileEntity) {
+        viewModelScope.launch {
+            _snackbarMessage.value = appContext.getString(
+                R.string.launching_with_boost,
+                profile.displayName
+            )
+
+            // 1. Run pre-launch RAM & cache boost (fast, 1-click!)
+            val result = boostEngine.performBoost(cleanCache = profile.autoCleanCache)
+            repository.recordBoostLog(
+                BoostSessionLogEntity(
+                    ramFreedMb = result.ramFreedMb,
+                    cacheCleanedMb = result.cacheCleanedMb,
+                    temperatureBeforeC = result.tempBeforeC,
+                    temperatureAfterC = result.tempAfterC,
+                    triggerSource = profile.displayName
+                )
+            )
+            repository.markGamePlayed(profile.packageName)
+
+            // 2. Enable Focus Mode (DND) per-game if configured and granted
+            var dndChanged = false
+            if (profile.enableFocusMode && boostEngine.hasDndPermission()) {
+                dndChanged = boostEngine.setFocusMode(true)
+                _isFocusModeActive.value = boostEngine.isFocusModeActive()
+            }
+
+            // 3. Pause background Auto-Sync per-game if configured (restored on exit)
+            var syncPaused = false
+            if (profile.pauseAutoSync) {
+                syncPaused = boostEngine.pauseBackgroundAutoSync()
+            }
+
+            // 4. Start Floating Panel per-game if configured and granted
+            var overlayStarted = false
+            if (profile.launchFloatingOverlay && boostEngine.hasOverlayPermission()) {
+                FloatingBoosterService.start(appContext)
+                overlayStarted = true
+            }
+
+            // 5. Record active session for guaranteed "Balik Normal" auto-restore
+            hasLeftAppSinceLaunch = false
+            _activeGamingSession.value = boostEngine.beginGamingSession(
+                profile = profile,
+                dndChanged = dndChanged,
+                syncPaused = syncPaused,
+                overlayStarted = overlayStarted
+            )
+
+            LunBoosterWidgetProvider.requestRefreshAll(appContext)
+
+            // 6. Launch the game immediately
+            boostEngine.launchGame(profile.packageName)
+        }
+    }
+
+    // --- Quick-Access Messaging Apps ---
+
+    fun toggleQuickChatApp(app: QuickChatAppEntity, enabled: Boolean) {
+        viewModelScope.launch {
+            repository.upsertQuickChatApp(app.copy(isEnabled = enabled))
+            FloatingBoosterService.refreshStyle(appContext)
+        }
+    }
+
+    fun addInstalledAppAsQuickChat(app: InstalledAppInfo) {
+        viewModelScope.launch {
+            val nextOrder = (quickChatApps.value.maxOfOrNull { it.sortOrder } ?: -1) + 1
+            repository.upsertQuickChatApp(
+                QuickChatAppEntity(
+                    packageName = app.packageName,
+                    label = app.label,
+                    isEnabled = true,
+                    sortOrder = nextOrder,
+                    preferFreeformWindow = true
+                )
+            )
+            FloatingBoosterService.refreshStyle(appContext)
+        }
+    }
+
+    fun removeQuickChatApp(packageName: String) {
+        viewModelScope.launch {
+            repository.removeQuickChatApp(packageName)
+            FloatingBoosterService.refreshStyle(appContext)
+        }
+    }
+
+    fun testLaunchQuickChat(app: QuickChatAppEntity) {
+        boostEngine.launchAppInFloatingOrQuickSwitch(app.packageName, app.preferFreeformWindow)
+    }
+
+    // --- Customization & Preferences ---
+
+    fun setThemePalette(palette: ThemePalette) {
+        viewModelScope.launch {
+            repository.setThemePalette(palette)
+            FloatingBoosterService.refreshStyle(appContext)
+        }
+    }
+
+    fun setDarkModeOption(option: DarkModeOption) {
+        viewModelScope.launch { repository.setDarkModeOption(option) }
+    }
+
+    fun selectAppIcon(variant: AppIconVariant) {
+        viewModelScope.launch {
+            repository.setIconVariant(variant)
+            boostEngine.switchAppIcon(variant)
+            _snackbarMessage.value = appContext.getString(R.string.icon_changed_note)
+        }
+    }
+
+    fun setOverlayStyle(style: OverlayStyle) {
+        viewModelScope.launch {
+            repository.setOverlayStyle(style)
+            FloatingBoosterService.refreshStyle(appContext)
+        }
+    }
+
+    fun setOverlaySide(side: OverlaySide) {
+        viewModelScope.launch {
+            repository.setOverlaySide(side)
+            FloatingBoosterService.refreshStyle(appContext)
+        }
+    }
+
+    fun setThermalAlertEnabled(enabled: Boolean) {
+        viewModelScope.launch { repository.setThermalAlertEnabled(enabled) }
+    }
+
+    fun setThermalThreshold(celsius: Float) {
+        viewModelScope.launch { repository.setThermalThresholdCelsius(celsius) }
+    }
+
+    fun setAutoCacheCleanOnStart(enabled: Boolean) {
+        viewModelScope.launch { repository.setAutoCacheCleanOnStart(enabled) }
+    }
+
+    fun requestPinHomeWidget() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val widgetManager = AppWidgetManager.getInstance(appContext)
+            if (widgetManager.isRequestPinAppWidgetSupported) {
+                val provider = ComponentName(appContext, LunBoosterWidgetProvider::class.java)
+                val requested = runCatching {
+                    widgetManager.requestPinAppWidget(provider, null, null)
+                }.getOrDefault(false)
+                if (requested) return
+            }
+        }
+        _snackbarMessage.value = appContext.getString(R.string.pin_widget_manual_hint)
+    }
+
+    fun consumeSnackbar() {
+        _snackbarMessage.value = null
+    }
+}

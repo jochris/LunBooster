@@ -1,0 +1,128 @@
+package com.example.data.model
+
+enum class ThemePalette {
+    LAVENDER_MINT,
+    SAKURA_PEACH,
+    SKY_CREAM,
+    SAGE_SAND
+}
+
+enum class DarkModeOption {
+    SYSTEM,
+    LIGHT,
+    DARK
+}
+
+enum class AppIconVariant(val aliasClassName: String) {
+    LAVENDER("com.example.LauncherLavender"),
+    MINT("com.example.LauncherMint"),
+    SAKURA("com.example.LauncherSakura"),
+    MIDNIGHT("com.example.LauncherMidnight")
+}
+
+enum class OverlayStyle {
+    EDGE_SIDEBAR,
+    FLOATING_BUBBLE
+}
+
+enum class OverlaySide {
+    LEFT,
+    RIGHT
+}
+
+enum class PerformanceMode {
+    SAVER,
+    BALANCED,
+    PERFORMANCE
+}
+
+enum class GraphicsPreset {
+    AUTO,
+    SMOOTH,
+    BALANCED,
+    HD
+}
+
+enum class ThermalLevel {
+    COOL,
+    NORMAL,
+    WARM,
+    HOT
+}
+
+enum class GameGenrePreset {
+    MOBA_PING,
+    HEAVY_OPEN_WORLD,
+    CASUAL_SAVER,
+    CUSTOM
+}
+
+data class ActiveGamingSession(
+    val gameName: String,
+    val packageName: String,
+    val startedAtMs: Long,
+    val autoRestoreOnReturn: Boolean,
+    val dndChanged: Boolean,
+    val syncPaused: Boolean,
+    val overlayStarted: Boolean
+)
+
+data class UserPreferences(
+    val themePalette: ThemePalette = ThemePalette.LAVENDER_MINT,
+    val darkModeOption: DarkModeOption = DarkModeOption.SYSTEM,
+    val iconVariant: AppIconVariant = AppIconVariant.LAVENDER,
+    val overlayStyle: OverlayStyle = OverlayStyle.EDGE_SIDEBAR,
+    val overlaySide: OverlaySide = OverlaySide.RIGHT,
+    val thermalAlertEnabled: Boolean = true,
+    val thermalThresholdCelsius: Float = 40f,
+    val autoCacheCleanOnStart: Boolean = true
+)
+
+data class TelemetrySample(
+    val timestampMs: Long,
+    val ramPercent: Int,
+    val tempCelsius: Float,
+    val cpuLoadPercent: Int,
+    val powerWatts: Float
+)
+
+data class TelemetrySnapshot(
+    val ramUsedMb: Long = 0L,
+    val ramTotalMb: Long = 4096L,
+    val ramAvailableMb: Long = 2048L,
+    val ramPercent: Int = 0,
+    val ramPercentExact: Float = 0f,
+    val isLowMemory: Boolean = false,
+    val cpuCores: Int = Runtime.getRuntime().availableProcessors(),
+    val cpuCurrentMhz: Int = 0,
+    val cpuMaxMhz: Int = 0,
+    val cpuFreqReadable: Boolean = false,
+    val cpuLoadPercent: Int = 0,
+    val temperatureCelsius: Float = 32.0f,
+    val thermalLevel: ThermalLevel = ThermalLevel.COOL,
+    val batteryPercent: Int = 100,
+    val isCharging: Boolean = false,
+    val isBatteryFull: Boolean = false,
+    val batteryVoltageMv: Int = 3900,
+    val batteryCurrentMa: Int = 0,
+    val batteryPowerWatts: Float = 0f,
+    val batteryHealthCode: Int = 2,
+    val estimatedGamingMinutes: Int = 180,
+    val appCacheMb: Float = 0f,
+    val pingMs: Int? = null,
+    val selfRamMb: Float = 0f
+)
+
+data class InstalledAppInfo(
+    val packageName: String,
+    val label: String,
+    val isGame: Boolean
+)
+
+data class BoostResult(
+    val ramFreedMb: Int,
+    val cacheCleanedMb: Float,
+    val tempBeforeC: Float,
+    val tempAfterC: Float,
+    val timestampMs: Long = System.currentTimeMillis()
+)
