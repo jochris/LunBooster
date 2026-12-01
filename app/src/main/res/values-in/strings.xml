@@ -190,4 +190,42 @@
     <string name="badge_ping">Ping</string>
     <string name="badge_nosync">Jeda Sync</string>
     <string name="badge_restore">Balik Normal</string>
+
+    <!-- App Update Checker & Notification -->
+    <string name="channel_update_name">Pembaruan Aplikasi</string>
+    <string name="channel_update_desc">Notifikasi saat versi terbaru LunBooster tersedia</string>
+    <string name="update_notif_title">Update Tersedia (v%1$s)</string>
+    <string name="update_notif_body">LunBooster v%1$s sudah siap diunduh dari GitHub Releases.</string>
+    <string name="update_banner_title">Update v%1$s Tersedia</string>
+    <string name="update_banner_body">Versi saat ini v%1$s • Ketuk untuk unduh APK terbaru.</string>
+    <string name="update_download_button">Unduh</string>
+    <string name="update_dismiss_button">Nanti</string>
+    <string name="section_app_updates">Pembaruan Aplikasi</string>
+    <string name="update_current_version">Versi Saat Ini: v%1$s</string>
+    <string name="update_repo_label">Repositori GitHub (username/repo)</string>
+    <string name="update_repo_hint">Contoh: username/LunBooster</string>
+    <string name="update_check_button">Cek Update</string>
+    <string name="update_checking">Memeriksa…</string>
+    <string name="update_up_to_date">Sudah menggunakan versi terbaru (v%1$s).</string>
+    <string name="update_found_toast">Versi baru v%1$s tersedia.</string>
+    <string name="update_repo_saved">Repositori disimpan: %1$s</string>
+    <string name="update_repo_empty">Masukkan repositori GitHub (username/repo) terlebih dahulu.</string>
+
+    <!-- Fastfetch System Info Pop-up -->
+    <string name="fastfetch_tap_hint">Ketuk untuk info lengkap perangkat</string>
+    <string name="fastfetch_title">Informasi Perangkat</string>
+    <string name="fastfetch_close">Tutup</string>
+    <string name="fastfetch_device">Perangkat</string>
+    <string name="fastfetch_os">OS</string>
+    <string name="fastfetch_kernel">Kernel</string>
+    <string name="fastfetch_uptime">Waktu Aktif</string>
+    <string name="fastfetch_soc">SoC / Board</string>
+    <string name="fastfetch_cpu">CPU</string>
+    <string name="fastfetch_display">Layar</string>
+    <string name="fastfetch_memory">Memori RAM</string>
+    <string name="fastfetch_storage">Penyimpanan</string>
+    <string name="fastfetch_battery">Baterai</string>
+    <string name="fastfetch_thermal">Suhu</string>
+    <string name="fastfetch_network">Jaringan</string>
+    <string name="fastfetch_app_ram">RAM Aplikasi</string>
 </resources>

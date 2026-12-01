@@ -106,6 +106,9 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
     val activeGamingSession by viewModel.activeGamingSession.collectAsStateWithLifecycle()
     val permissions by viewModel.permissions.collectAsStateWithLifecycle()
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
+    val availableUpdate by viewModel.availableUpdate.collectAsStateWithLifecycle()
+    val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsStateWithLifecycle()
+    val githubRepo by viewModel.githubRepo.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     val navController = rememberNavController()
@@ -259,7 +262,11 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                                 onToggleAutoCache = { viewModel.setAutoCacheCleanOnStart(it) },
                                 onQuickLaunchGame = { viewModel.launchGameWithProfile(it) },
                                 onNavigateToGames = { navigateTo(ROUTE_GAMES) },
-                                onRestoreNormal = { viewModel.restoreNormalMode() }
+                                onRestoreNormal = { viewModel.restoreNormalMode() },
+                                availableUpdate = availableUpdate,
+                                onDownloadUpdate = { viewModel.downloadLatestUpdate() },
+                                onDismissUpdate = { viewModel.dismissUpdateBanner() },
+                                onRequestFastfetchInfo = { viewModel.getFastfetchInfo() }
                             )
                         }
 
@@ -311,7 +318,14 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                                 onGrantOverlay = { viewModel.openOverlayPermissionSettings() },
                                 onGrantNotifications = requestNotificationPermission,
                                 onOpenFreeformSettings = { viewModel.openDeveloperOptionsForFreeform() },
-                                onPinWidget = { viewModel.requestPinHomeWidget() }
+                                onPinWidget = { viewModel.requestPinHomeWidget() },
+                                currentAppVersion = viewModel.currentAppVersion,
+                                githubRepo = githubRepo,
+                                availableUpdate = availableUpdate,
+                                isCheckingUpdate = isCheckingUpdate,
+                                onSaveGitHubRepoAndCheck = { viewModel.saveGitHubRepoAndCheck(it) },
+                                onCheckForUpdates = { viewModel.checkForAppUpdates(userInitiated = true) },
+                                onDownloadUpdate = { viewModel.downloadLatestUpdate() }
                             )
                         }
                     }

@@ -9,8 +9,12 @@ import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Debug
+import android.os.Environment
 import android.os.PowerManager
+import android.os.StatFs
 import android.os.SystemClock
+import android.view.WindowManager
+import com.example.data.model.DeviceFastfetchInfo
 import com.example.data.model.TelemetrySnapshot
 import com.example.data.model.ThermalLevel
 import java.io.File
@@ -118,6 +122,10 @@ class SystemTelemetryEngine(private val context: Context) {
         // 7. Honest unrounded real network ping (ms), probed gently every >=4s when requested
         val pingMs = if (measureNetworkPing) measureRealPingMs() else cachedPingMs
 
+        // 8. Real internal storage usage via StatFs and network transport type
+        val (storageUsedGb, storageTotalGb) = readInternalStorageGb()
+        val networkType = detectNetworkType()
+
         return TelemetrySnapshot(
             ramUsedMb = usedMb,
             ramTotalMb = totalMb,
@@ -142,8 +150,88 @@ class SystemTelemetryEngine(private val context: Context) {
             estimatedGamingMinutes = estimatedMinutes,
             appCacheMb = appCacheMb,
             pingMs = pingMs,
-            selfRamMb = selfRamMb
+            selfRamMb = selfRamMb,
+            storageUsedGb = storageUsedGb,
+            storageTotalGb = storageTotalGb,
+            networkType = networkType
         )
+    }
+
+    fun captureFastfetchInfo(): DeviceFastfetchInfo {
+        val brand = Build.MANUFACTURER.replaceFirstChar { it.uppercase() }
+        val model = Build.MODEL
+        val deviceModel = if (model.startsWith(brand, ignoreCase = true)) {
+            "$model (${Build.DEVICE})"
+        } else {
+            "$brand $model (${Build.DEVICE})"
+        }
+
+        val osVersion = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
+        val kernelVersion = System.getProperty("os.version") ?: "Linux"
+
+        val socModel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Build.SOC_MODEL.takeIf { it.isNotBlank() && it != Build.UNKNOWN }
+        } else {
+            null
+        }
+        val socHardware = listOfNotNull(socModel, Build.HARDWARE, Build.BOARD)
+            .distinct()
+            .joinToString(" • ")
+
+        val cpuAbi = Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
+
+        val metrics = context.resources.displayMetrics
+        val wm = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+        @Suppress("DEPRECATION")
+        val refreshHz = runCatching { wm?.defaultDisplay?.refreshRate?.roundToInt() ?: 60 }.getOrDefault(60)
+        val displaySpec = "${metrics.widthPixels}x${metrics.heightPixels} @ ${refreshHz}Hz (${metrics.densityDpi} dpi)"
+
+        val uptimeTotalSec = SystemClock.elapsedRealtime() / 1000L
+        val days = uptimeTotalSec / 86400L
+        val hours = (uptimeTotalSec % 86400L) / 3600L
+        val mins = (uptimeTotalSec % 3600L) / 60L
+        val secs = uptimeTotalSec % 60L
+        val uptimeFormatted = buildString {
+            if (days > 0) append("${days}d ")
+            if (hours > 0 || days > 0) append("${hours}h ")
+            append("${mins}m ${secs}s")
+        }
+
+        val hostSlug = Build.DEVICE.lowercase().replace(" ", "-")
+        return DeviceFastfetchInfo(
+            userHost = "gamer@$hostSlug",
+            deviceModel = deviceModel,
+            osVersion = osVersion,
+            kernelVersion = kernelVersion,
+            socHardware = socHardware,
+            cpuAbi = cpuAbi,
+            displaySpec = displaySpec,
+            uptimeFormatted = uptimeFormatted
+        )
+    }
+
+    private fun readInternalStorageGb(): Pair<Float, Float> {
+        return runCatching {
+            val stat = StatFs(Environment.getDataDirectory().path)
+            val totalBytes = stat.blockCountLong * stat.blockSizeLong
+            val availBytes = stat.availableBlocksLong * stat.blockSizeLong
+            val usedBytes = (totalBytes - availBytes).coerceAtLeast(0L)
+            val gb = 1024f * 1024f * 1024f
+            (usedBytes / gb) to (totalBytes / gb).coerceAtLeast(1f)
+        }.getOrDefault(0f to 64f)
+    }
+
+    private fun detectNetworkType(): String {
+        val cm = connectivityManager ?: return "Offline"
+        val active = cm.activeNetwork ?: return "Offline"
+        val caps = cm.getNetworkCapabilities(active) ?: return "Offline"
+        return when {
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Cellular"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "VPN"
+            else -> "Online"
+        }
     }
 
     private fun measureRealPingMs(): Int? {

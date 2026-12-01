@@ -41,6 +41,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -55,16 +58,21 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.example.R
 import com.example.data.local.BoostSessionLogEntity
 import com.example.data.local.GameProfileEntity
 import com.example.data.model.ActiveGamingSession
+import com.example.data.model.AppUpdateInfo
+import com.example.data.model.DeviceFastfetchInfo
 import com.example.data.model.TelemetrySnapshot
 import com.example.data.model.UserPreferences
 import com.example.ui.components.AppIconThumbnail
 import com.example.ui.components.PastelArcGauge
 import com.example.ui.components.PastelSectionHeader
 import com.example.ui.components.ThermalStatusChip
+import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.TelemetryNumberMedium
 import com.example.ui.theme.TelemetryNumberSmall
 import com.example.ui.viewmodel.PermissionsStatus
@@ -92,6 +100,10 @@ fun DashboardScreen(
     onQuickLaunchGame: (GameProfileEntity) -> Unit,
     onNavigateToGames: () -> Unit,
     onRestoreNormal: () -> Unit,
+    availableUpdate: AppUpdateInfo? = null,
+    onDownloadUpdate: () -> Unit = {},
+    onDismissUpdate: () -> Unit = {},
+    onRequestFastfetchInfo: (() -> DeviceFastfetchInfo)? = null,
     modifier: Modifier = Modifier
 ) {
     val boostScale by animateFloatAsState(
@@ -100,6 +112,7 @@ fun DashboardScreen(
         label = "boost_btn_scale"
     )
 
+    var showFastfetchDialog by remember { mutableStateOf(false) }
     val showRestoreBanner = activeGamingSession != null || isFocusModeActive
 
     Box(
@@ -174,6 +187,74 @@ fun DashboardScreen(
                                     } else {
                                         MaterialTheme.colorScheme.onTertiaryContainer
                                     }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // App Update Notification Banner (when a newer GitHub Release APK is available)
+            item {
+                AnimatedVisibility(visible = availableUpdate != null) {
+                    val update = availableUpdate ?: return@AnimatedVisibility
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_lun_update_download),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.update_banner_title, update.latestVersion),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                Text(
+                                    text = stringResource(R.string.update_banner_body, update.currentVersion),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                                )
+                            }
+                            TextButton(
+                                onClick = onDismissUpdate,
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.update_dismiss_button),
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            }
+                            Button(
+                                onClick = onDownloadUpdate,
+                                shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier.testTag("download_update_button")
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.update_download_button),
+                                    style = MaterialTheme.typography.labelMedium
                                 )
                             }
                         }
@@ -372,53 +453,70 @@ fun DashboardScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(18.dp)
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable { showFastfetchDialog = true }
+                                    .padding(6.dp)
+                                    .testTag("hero_telemetry_fastfetch_trigger"),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                PastelArcGauge(
-                                    progress = telemetry.ramPercentExact / 100f,
-                                    valueText = String.format("%.1f%%", telemetry.ramPercentExact),
-                                    label = stringResource(R.string.ram_label),
-                                    size = 134.dp
-                                )
-
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp)
                                 ) {
-                                    HeroInlineMetric(
-                                        iconRes = R.drawable.ic_lun_ram_chip,
+                                    PastelArcGauge(
+                                        progress = telemetry.ramPercentExact / 100f,
+                                        valueText = String.format("%.1f%%", telemetry.ramPercentExact),
                                         label = stringResource(R.string.ram_label),
-                                        value = String.format(
-                                            "%.2f / %.2f GB",
-                                            telemetry.ramUsedMb / 1024f,
-                                            telemetry.ramTotalMb / 1024f
+                                        size = 134.dp
+                                    )
+
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                                    ) {
+                                        HeroInlineMetric(
+                                            iconRes = R.drawable.ic_lun_ram_chip,
+                                            label = stringResource(R.string.ram_label),
+                                            value = String.format(
+                                                "%.2f / %.2f GB",
+                                                telemetry.ramUsedMb / 1024f,
+                                                telemetry.ramTotalMb / 1024f
+                                            )
                                         )
-                                    )
-                                    HeroInlineMetric(
-                                        iconRes = R.drawable.ic_lun_cpu_core,
-                                        label = stringResource(R.string.cpu_label),
-                                        value = if (telemetry.cpuFreqReadable) {
-                                            "${telemetry.cpuCurrentMhz} MHz • ${
-                                                stringResource(R.string.cores_format, telemetry.cpuCores)
-                                            }"
-                                        } else {
-                                            "${stringResource(R.string.cores_format, telemetry.cpuCores)} • ${
-                                                stringResource(R.string.cpu_os_restricted)
-                                            }"
-                                        }
-                                    )
-                                    HeroInlineMetric(
-                                        iconRes = R.drawable.ic_lun_network_ping,
-                                        label = stringResource(R.string.ping_label),
-                                        value = telemetry.pingMs?.let { "$it ms" }
-                                            ?: stringResource(R.string.ping_offline)
-                                    )
+                                        HeroInlineMetric(
+                                            iconRes = R.drawable.ic_lun_cpu_core,
+                                            label = stringResource(R.string.cpu_label),
+                                            value = if (telemetry.cpuFreqReadable) {
+                                                "${telemetry.cpuCurrentMhz} MHz • ${
+                                                    stringResource(R.string.cores_format, telemetry.cpuCores)
+                                                }"
+                                            } else {
+                                                "${stringResource(R.string.cores_format, telemetry.cpuCores)} • ${
+                                                    stringResource(R.string.cpu_os_restricted)
+                                                }"
+                                            }
+                                        )
+                                        HeroInlineMetric(
+                                            iconRes = R.drawable.ic_lun_network_ping,
+                                            label = stringResource(R.string.ping_label),
+                                            value = telemetry.pingMs?.let { "$it ms (${telemetry.networkType})" }
+                                                ?: stringResource(R.string.ping_offline)
+                                        )
+                                    }
                                 }
+
+                                Text(
+                                    text = stringResource(R.string.fastfetch_tap_hint),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.align(Alignment.End)
+                                )
                             }
 
                             Button(
@@ -666,6 +764,15 @@ fun DashboardScreen(
             item { Spacer(modifier = Modifier.height(12.dp)) }
         }
     }
+
+    if (showFastfetchDialog && onRequestFastfetchInfo != null) {
+        val fastfetchInfo = remember(showFastfetchDialog) { onRequestFastfetchInfo.invoke() }
+        FastfetchSpecsDialog(
+            info = fastfetchInfo,
+            telemetry = telemetry,
+            onDismiss = { showFastfetchDialog = false }
+        )
+    }
 }
 
 @Composable
@@ -853,5 +960,247 @@ private fun BoostLogRow(log: BoostSessionLogEntity) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+}
+
+@Composable
+private fun FastfetchSpecsDialog(
+    info: DeviceFastfetchInfo,
+    telemetry: TelemetrySnapshot,
+    onDismiss: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 6.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("fastfetch_dialog")
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Terminal Window Header with Pastel Dots
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(
+                            Color(0xFFF28B9C),
+                            Color(0xFFF3C77E),
+                            Color(0xFF7AD6B4)
+                        ).forEach { dotColor ->
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .clip(CircleShape)
+                                    .background(dotColor)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "fastfetch — ${info.userHost}",
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+
+                // ASCII Logo + Summary Banner
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = "  /\\\\_/\\\\\n ( o.o )\n  > ^ <\n [LUN OS]",
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp,
+                            lineHeight = 14.sp,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = info.userHost,
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "────────────────────",
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.outline
+                            )
+                            Text(
+                                text = info.deviceModel,
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = info.osVersion,
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                // Detailed Un-truncated Fastfetch Key-Value Specs
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        val cpuDetail = if (telemetry.cpuFreqReadable) {
+                            "${telemetry.cpuCores} cores (${info.cpuAbi}) @ ${telemetry.cpuCurrentMhz} / ${telemetry.cpuMaxMhz} MHz (${telemetry.cpuLoadPercent}%)"
+                        } else {
+                            "${telemetry.cpuCores} cores (${info.cpuAbi}) • ${stringResource(R.string.cpu_os_restricted)}"
+                        }
+                        val ramDetail = String.format(
+                            "%.2f GB / %.2f GB (%.1f%%) • %d MB free",
+                            telemetry.ramUsedMb / 1024f,
+                            telemetry.ramTotalMb / 1024f,
+                            telemetry.ramPercentExact,
+                            telemetry.ramAvailableMb
+                        )
+                        val storagePercent = ((telemetry.storageUsedGb / telemetry.storageTotalGb) * 100f).coerceIn(0f, 100f)
+                        val storageDetail = String.format(
+                            "%.1f GB / %.1f GB (%.0f%%)",
+                            telemetry.storageUsedGb,
+                            telemetry.storageTotalGb,
+                            storagePercent
+                        )
+                        val batteryDetail = buildString {
+                            append("${telemetry.batteryPercent}% ")
+                            append(
+                                if (telemetry.isCharging) "(${stringResource(R.string.battery_charging)})"
+                                else "(${stringResource(R.string.battery_discharging)})"
+                            )
+                            append(" • ${telemetry.batteryVoltageMv} mV")
+                            if (telemetry.batteryPowerWatts > 0f) {
+                                append(String.format(" • %.2f W", telemetry.batteryPowerWatts))
+                            }
+                        }
+                        val thermalDetail = String.format(
+                            "%.1f°C (%s)",
+                            telemetry.temperatureCelsius,
+                            telemetry.thermalLevel.name
+                        )
+                        val networkDetail = telemetry.pingMs?.let {
+                            "${telemetry.networkType} • $it ms (1.1.1.1:443)"
+                        } ?: "${telemetry.networkType} (${stringResource(R.string.ping_offline)})"
+
+                        val appRamDetail = String.format(
+                            "%.1f MB PSS • Cache %.2f MB",
+                            telemetry.selfRamMb,
+                            telemetry.appCacheMb
+                        )
+
+                        FastfetchRow(stringResource(R.string.fastfetch_device), info.deviceModel)
+                        FastfetchRow(stringResource(R.string.fastfetch_os), info.osVersion)
+                        FastfetchRow(stringResource(R.string.fastfetch_kernel), info.kernelVersion)
+                        FastfetchRow(stringResource(R.string.fastfetch_uptime), info.uptimeFormatted)
+                        FastfetchRow(stringResource(R.string.fastfetch_soc), info.socHardware)
+                        FastfetchRow(stringResource(R.string.fastfetch_cpu), cpuDetail)
+                        FastfetchRow(stringResource(R.string.fastfetch_display), info.displaySpec)
+                        FastfetchRow(stringResource(R.string.fastfetch_memory), ramDetail)
+                        FastfetchRow(stringResource(R.string.fastfetch_storage), storageDetail)
+                        FastfetchRow(stringResource(R.string.fastfetch_battery), batteryDetail)
+                        FastfetchRow(stringResource(R.string.fastfetch_thermal), thermalDetail)
+                        FastfetchRow(stringResource(R.string.fastfetch_network), networkDetail)
+                        FastfetchRow(stringResource(R.string.fastfetch_app_ram), appRamDetail)
+                    }
+                }
+
+                // Fastfetch Color Palette Strip + Close Button
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        listOf(
+                            Color(0xFF7461E4),
+                            Color(0xFF33A982),
+                            Color(0xFFD9648B),
+                            Color(0xFF4F8FD9),
+                            Color(0xFFE29368),
+                            Color(0xFF8CE3C2)
+                        ).forEach { swatch ->
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 16.dp, height = 10.dp)
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .background(swatch)
+                            )
+                        }
+                    }
+
+                    FilledTonalButton(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                        modifier = Modifier.testTag("close_fastfetch_button")
+                    ) {
+                        Text(stringResource(R.string.fastfetch_close))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FastfetchRow(
+    keyLabel: String,
+    valueText: String
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = "$keyLabel:",
+            fontFamily = JetBrainsMonoFontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 11.sp,
+            lineHeight = 15.sp,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.width(88.dp)
+        )
+        Text(
+            text = valueText,
+            fontFamily = JetBrainsMonoFontFamily,
+            fontWeight = FontWeight.Normal,
+            fontSize = 11.sp,
+            lineHeight = 15.sp,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
     }
 }

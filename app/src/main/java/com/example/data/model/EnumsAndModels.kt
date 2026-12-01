@@ -110,7 +110,21 @@ data class TelemetrySnapshot(
     val estimatedGamingMinutes: Int = 180,
     val appCacheMb: Float = 0f,
     val pingMs: Int? = null,
-    val selfRamMb: Float = 0f
+    val selfRamMb: Float = 0f,
+    val storageUsedGb: Float = 0f,
+    val storageTotalGb: Float = 64f,
+    val networkType: String = "Offline"
+)
+
+data class DeviceFastfetchInfo(
+    val userHost: String,
+    val deviceModel: String,
+    val osVersion: String,
+    val kernelVersion: String,
+    val socHardware: String,
+    val cpuAbi: String,
+    val displaySpec: String,
+    val uptimeFormatted: String
 )
 
 data class InstalledAppInfo(
@@ -126,3 +140,13 @@ data class BoostResult(
     val tempAfterC: Float,
     val timestampMs: Long = System.currentTimeMillis()
 )
+
+data class AppUpdateInfo(
+    val latestVersion: String,
+    val currentVersion: String,
+    val releaseNotes: String,
+    val downloadUrl: String,
+    val releasePageUrl: String
+)
+
+

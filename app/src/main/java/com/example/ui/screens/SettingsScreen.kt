@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.QuickChatAppEntity
 import com.example.data.model.AppIconVariant
+import com.example.data.model.AppUpdateInfo
 import com.example.data.model.DarkModeOption
 import com.example.data.model.InstalledAppInfo
 import com.example.data.model.OverlaySide
@@ -94,9 +95,17 @@ fun SettingsScreen(
     onGrantNotifications: () -> Unit,
     onOpenFreeformSettings: () -> Unit,
     onPinWidget: () -> Unit,
+    currentAppVersion: String = "1.0.0",
+    githubRepo: String = "",
+    availableUpdate: AppUpdateInfo? = null,
+    isCheckingUpdate: Boolean = false,
+    onSaveGitHubRepoAndCheck: (String) -> Unit = {},
+    onCheckForUpdates: () -> Unit = {},
+    onDownloadUpdate: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showChatPicker by remember { mutableStateOf(false) }
+    var repoInput by remember(githubRepo) { mutableStateOf(githubRepo) }
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -554,6 +563,90 @@ fun SettingsScreen(
                             modifier = Modifier.testTag("pin_widget_button")
                         ) {
                             Text(stringResource(R.string.pin_widget_button))
+                        }
+                    }
+                }
+            }
+
+            // 6. App Updates (GitHub Releases Auto-Update Notification)
+            item {
+                PastelSectionHeader(title = stringResource(R.string.section_app_updates))
+            }
+
+            item {
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_lun_update_download),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.update_current_version, currentAppVersion),
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (availableUpdate != null) {
+                                Button(
+                                    onClick = onDownloadUpdate,
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                    modifier = Modifier.testTag("settings_download_update_button")
+                                ) {
+                                    Text("${stringResource(R.string.update_download_button)} v${availableUpdate.latestVersion}")
+                                }
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = repoInput,
+                            onValueChange = { repoInput = it },
+                            label = { Text(stringResource(R.string.update_repo_label)) },
+                            placeholder = { Text(stringResource(R.string.update_repo_hint)) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("github_repo_input")
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            FilledTonalButton(
+                                onClick = {
+                                    if (repoInput.trim() != githubRepo) {
+                                        onSaveGitHubRepoAndCheck(repoInput)
+                                    } else {
+                                        onCheckForUpdates()
+                                    }
+                                },
+                                enabled = !isCheckingUpdate,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.testTag("check_updates_button")
+                            ) {
+                                Text(
+                                    if (isCheckingUpdate) {
+                                        stringResource(R.string.update_checking)
+                                    } else {
+                                        stringResource(R.string.update_check_button)
+                                    }
+                                )
+                            }
                         }
                     }
                 }

@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build Signed Android APK
+    name: Build Android APK
     runs-on: ubuntu-latest
 
     steps:
@@ -40,85 +40,31 @@ jobs:
         with:
           gradle-version: wrapper
 
-      - name: Prepare Keystores & Environment
+      - name: Build APK
         run: |
-          # Ensure .env exists for the Secrets Gradle Plugin
-          if [ ! -f .env ]; then
-            cp .env.example .env
-          fi
-
-          # Restore debug.keystore from debug.keystore.base64 (or generate one if missing)
-          if [ -f debug.keystore.base64 ]; then
+          if [ -f debug.keystore.base64 ] && [ ! -f debug.keystore ]; then
             base64 -d debug.keystore.base64 > debug.keystore
-          elif [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v \
-              -keystore debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
           fi
+          gradle assembleDebug --no-daemon --stacktrace
 
-          # Prepare release keystore from GitHub Secrets if configured, or generate a self-signed release key
-          if [ -n "${RELEASE_KEYSTORE_BASE64}" ]; then
-            echo "${RELEASE_KEYSTORE_BASE64}" | base64 -d > my-upload-key.jks
-          elif [ ! -f my-upload-key.jks ]; then
-            keytool -genkeypair -v \
-              -keystore my-upload-key.jks \
-              -storepass "${STORE_PASSWORD:-lunbooster123}" \
-              -alias upload \
-              -keypass "${KEY_PASSWORD:-lunbooster123}" \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=LunBooster,O=LunBooster,C=ID"
-          fi
-        env:
-          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-
-      - name: Build Debug & Release APKs
-        run: |
-          export STORE_PASSWORD="${STORE_PASSWORD:-lunbooster123}"
-          export KEY_PASSWORD="${KEY_PASSWORD:-lunbooster123}"
-          gradle assembleDebug assembleRelease --no-daemon --stacktrace
-        env:
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-
-      - name: Collect APKs
+      - name: Collect APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/LunBooster-debug.apk
-          if [ -f app/build/outputs/apk/release/app-release.apk ]; then
-            cp app/build/outputs/apk/release/app-release.apk dist/LunBooster-release.apk
-          fi
+          cp app/build/outputs/apk/debug/app-debug.apk dist/LunBooster.apk
 
-      - name: Upload Debug APK Artifact
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: LunBooster-Debug-APK
-          path: dist/LunBooster-debug.apk
-          retention-days: 30
-
-      - name: Upload Release APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: LunBooster-Release-APK
-          path: dist/LunBooster-release.apk
+          name: LunBooster-APK
+          path: dist/LunBooster.apk
           retention-days: 30
 
       - name: Publish GitHub Release
         if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('v1.0.{0}', github.run_number) }}
-          name: ${{ startsWith(github.ref, 'refs/tags/') && format('LunBooster {0}', github.ref_name) || format('LunBooster v1.0.{0}', github.run_number) }}
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('v1.1.{0}', github.run_number) }}
+          name: ${{ startsWith(github.ref, 'refs/tags/') && format('LunBooster {0}', github.ref_name) || format('LunBooster v1.1.{0}', github.run_number) }}
           files: |
-            dist/LunBooster-release.apk
-            dist/LunBooster-debug.apk
+            dist/LunBooster.apk
           generate_release_notes: true

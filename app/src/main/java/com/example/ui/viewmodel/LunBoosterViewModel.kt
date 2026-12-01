@@ -14,8 +14,10 @@ import com.example.data.local.QuickChatAppEntity
 import com.example.data.local.UserPreferencesRepository
 import com.example.data.model.ActiveGamingSession
 import com.example.data.model.AppIconVariant
+import com.example.data.model.AppUpdateInfo
 import com.example.data.model.BoostResult
 import com.example.data.model.DarkModeOption
+import com.example.data.model.DeviceFastfetchInfo
 import com.example.data.model.GameGenrePreset
 import com.example.data.model.InstalledAppInfo
 import com.example.data.model.OverlaySide
@@ -25,6 +27,7 @@ import com.example.data.model.TelemetrySnapshot
 import com.example.data.model.ThemePalette
 import com.example.data.model.UserPreferences
 import com.example.data.repository.LunBoosterRepository
+import com.example.system.AppUpdateManager
 import com.example.system.BoostAndFocusEngine
 import com.example.system.FloatingBoosterService
 import com.example.system.SystemTelemetryEngine
@@ -64,6 +67,7 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
     private val telemetryEngine = SystemTelemetryEngine(appContext)
     private val boostEngine = BoostAndFocusEngine(appContext, telemetryEngine)
     private val thermalNotifier = ThermalAlertNotifier(appContext)
+    private val appUpdateManager = AppUpdateManager(appContext, thermalNotifier)
 
     val preferences: StateFlow<UserPreferences> = repository.userPreferences.stateIn(
         scope = viewModelScope,
@@ -118,6 +122,17 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
     private val _snackbarMessage = MutableStateFlow<String?>(null)
     val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
 
+    private val _availableUpdate = MutableStateFlow<AppUpdateInfo?>(null)
+    val availableUpdate: StateFlow<AppUpdateInfo?> = _availableUpdate.asStateFlow()
+
+    private val _isCheckingUpdate = MutableStateFlow(false)
+    val isCheckingUpdate: StateFlow<Boolean> = _isCheckingUpdate.asStateFlow()
+
+    private val _githubRepo = MutableStateFlow(appUpdateManager.getGitHubRepo())
+    val githubRepo: StateFlow<String> = _githubRepo.asStateFlow()
+
+    val currentAppVersion: String = appUpdateManager.getCurrentVersionName()
+
     private var telemetryJob: Job? = null
     private var hasLeftAppSinceLaunch: Boolean = false
 
@@ -125,6 +140,7 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
         thermalNotifier.ensureChannels()
         refreshInstalledAppsAndSeed()
         startTelemetryPolling()
+        checkForAppUpdates(userInitiated = false)
     }
 
     private fun readPermissions() = PermissionsStatus(
@@ -139,6 +155,8 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
         _isFocusModeActive.value = boostEngine.isFocusModeActive()
         _activeGamingSession.value = boostEngine.getActiveGamingSession()
     }
+
+    fun getFastfetchInfo(): DeviceFastfetchInfo = telemetryEngine.captureFastfetchInfo()
 
     fun onAppResumed() {
         refreshSystemStatus()
@@ -487,5 +505,64 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
 
     fun consumeSnackbar() {
         _snackbarMessage.value = null
+    }
+
+    // --- App Update Checker & Notification ---
+
+    fun saveGitHubRepoAndCheck(rawRepo: String) {
+        val cleaned = appUpdateManager.setGitHubRepo(rawRepo)
+        _githubRepo.value = cleaned
+        if (cleaned.isBlank()) {
+            _snackbarMessage.value = appContext.getString(R.string.update_repo_empty)
+            return
+        }
+        _snackbarMessage.value = appContext.getString(R.string.update_repo_saved, cleaned)
+        checkForAppUpdates(userInitiated = true)
+    }
+
+    fun checkForAppUpdates(userInitiated: Boolean = false) {
+        val repo = appUpdateManager.getGitHubRepo()
+        if (repo.isBlank()) {
+            if (userInitiated) {
+                _snackbarMessage.value = appContext.getString(R.string.update_repo_empty)
+            }
+            return
+        }
+        if (_isCheckingUpdate.value) return
+        viewModelScope.launch {
+            _isCheckingUpdate.value = true
+            try {
+                val update = appUpdateManager.checkForUpdates(forceNotify = userInitiated)
+                if (update != null) {
+                    if (userInitiated || !appUpdateManager.isVersionDismissed(update.latestVersion)) {
+                        _availableUpdate.value = update
+                    }
+                    if (userInitiated) {
+                        _snackbarMessage.value = appContext.getString(
+                            R.string.update_found_toast,
+                            update.latestVersion
+                        )
+                    }
+                } else if (userInitiated) {
+                    _snackbarMessage.value = appContext.getString(
+                        R.string.update_up_to_date,
+                        currentAppVersion
+                    )
+                }
+            } finally {
+                _isCheckingUpdate.value = false
+            }
+        }
+    }
+
+    fun downloadLatestUpdate() {
+        val info = _availableUpdate.value ?: return
+        appUpdateManager.openUpdateDownload(info.downloadUrl)
+    }
+
+    fun dismissUpdateBanner() {
+        val info = _availableUpdate.value ?: return
+        appUpdateManager.dismissUpdateBanner(info.latestVersion)
+        _availableUpdate.value = null
     }
 }

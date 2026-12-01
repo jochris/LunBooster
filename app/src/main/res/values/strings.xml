@@ -190,4 +190,42 @@
     <string name="badge_ping">Ping</string>
     <string name="badge_nosync">Sync Paused</string>
     <string name="badge_restore">Auto-Restore</string>
+
+    <!-- App Update Checker & Notification -->
+    <string name="channel_update_name">App Updates</string>
+    <string name="channel_update_desc">Notifications when a new version of LunBooster is available</string>
+    <string name="update_notif_title">Update Available (v%1$s)</string>
+    <string name="update_notif_body">LunBooster v%1$s is ready to download from GitHub Releases.</string>
+    <string name="update_banner_title">Update v%1$s Available</string>
+    <string name="update_banner_body">Current v%1$s • Tap to download the latest APK.</string>
+    <string name="update_download_button">Update</string>
+    <string name="update_dismiss_button">Later</string>
+    <string name="section_app_updates">App Updates</string>
+    <string name="update_current_version">Current Version: v%1$s</string>
+    <string name="update_repo_label">GitHub Repository (owner/repo)</string>
+    <string name="update_repo_hint">e.g. username/LunBooster</string>
+    <string name="update_check_button">Check for Updates</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_up_to_date">You are using the latest version (v%1$s).</string>
+    <string name="update_found_toast">New version v%1$s is available.</string>
+    <string name="update_repo_saved">Repository saved: %1$s</string>
+    <string name="update_repo_empty">Enter your GitHub repository (owner/repo) first.</string>
+
+    <!-- Fastfetch System Info Pop-up -->
+    <string name="fastfetch_tap_hint">Tap for full system specs</string>
+    <string name="fastfetch_title">System Information</string>
+    <string name="fastfetch_close">Close</string>
+    <string name="fastfetch_device">Host</string>
+    <string name="fastfetch_os">OS</string>
+    <string name="fastfetch_kernel">Kernel</string>
+    <string name="fastfetch_uptime">Uptime</string>
+    <string name="fastfetch_soc">SoC / Board</string>
+    <string name="fastfetch_cpu">CPU</string>
+    <string name="fastfetch_display">Display</string>
+    <string name="fastfetch_memory">Memory</string>
+    <string name="fastfetch_storage">Storage</string>
+    <string name="fastfetch_battery">Battery</string>
+    <string name="fastfetch_thermal">Thermal</string>
+    <string name="fastfetch_network">Network</string>
+    <string name="fastfetch_app_ram">App Footprint</string>
 </resources>
