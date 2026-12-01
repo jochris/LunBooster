@@ -189,26 +189,20 @@
 
     <string name="channel_update_name">App Updates</string>
     <string name="channel_update_desc">Notifications when a new version of LunBooster is available</string>
-    <string name="update_notif_title">Update Available (v%1$s)</string>
-    <string name="update_notif_body">LunBooster v%1$s is ready to download from GitHub Releases.</string>
-    <string name="update_banner_title">Update v%1$s Available</string>
-    <string name="update_banner_body">Current v%1$s • Tap to download the latest APK.</string>
+    <string name="update_notif_title">New version v%1$s available</string>
+    <string name="update_notif_body">LunBooster v%1$s is ready to download.</string>
+    <string name="update_banner_title">New version v%1$s available</string>
+    <string name="update_banner_body">Current v%1$s • Tap to download the latest update.</string>
     <string name="update_download_button">Update</string>
     <string name="update_dismiss_button">Later</string>
     <string name="section_app_updates">App Updates</string>
     <string name="update_current_version">Current Version: v%1$s</string>
-    <string name="update_repo_label">GitHub Repository (owner/repo)</string>
-    <string name="update_repo_hint">e.g. username/LunBooster</string>
     <string name="update_check_button">Check for Updates</string>
     <string name="update_checking">Checking…</string>
-    <string name="update_up_to_date">You are using the latest version (v%1$s • GitHub: v%2$s).</string>
-    <string name="update_no_releases">No GitHub Releases published yet on %1$s.</string>
-    <string name="update_check_error">Could not check %1$s (%2$s).</string>
-    <string name="update_test_notif_btn">Test Notification</string>
-    <string name="update_test_notif_sent">Test update notification sent.</string>
-    <string name="update_found_toast">New version v%1$s is available.</string>
-    <string name="update_repo_saved">Repository saved: %1$s</string>
-    <string name="update_repo_empty">Enter your GitHub repository (owner/repo) first.</string>
+    <string name="update_up_to_date">You are using the latest version (v%1$s).</string>
+    <string name="update_no_releases">You are using the latest version (v%1$s).</string>
+    <string name="update_check_error">Could not check for updates. Check your internet connection.</string>
+    <string name="update_found_toast">New version v%1$s available</string>
 
     <string name="fastfetch_tap_hint">Tap for full system specs</string>
     <string name="fastfetch_title">System Information</string>

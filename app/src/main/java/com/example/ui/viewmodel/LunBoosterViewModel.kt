@@ -524,25 +524,9 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
         _snackbarMessage.value = null
     }
 
-    fun saveGitHubRepoAndCheck(rawRepo: String) {
-        val cleaned = appUpdateManager.setGitHubRepo(rawRepo)
-        _githubRepo.value = cleaned
-        if (cleaned.isBlank()) {
-            _snackbarMessage.value = appContext.getString(R.string.update_repo_empty)
-            return
-        }
-        _snackbarMessage.value = appContext.getString(R.string.update_repo_saved, cleaned)
-        checkForAppUpdates(userInitiated = true)
-    }
-
     fun checkForAppUpdates(userInitiated: Boolean = false) {
         val repo = appUpdateManager.getGitHubRepo()
-        if (repo.isBlank()) {
-            if (userInitiated) {
-                _snackbarMessage.value = appContext.getString(R.string.update_repo_empty)
-            }
-            return
-        }
+        if (repo.isBlank()) return
         if (_isCheckingUpdate.value) return
         viewModelScope.launch {
             _isCheckingUpdate.value = true
@@ -564,8 +548,7 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
                         if (userInitiated) {
                             _snackbarMessage.value = appContext.getString(
                                 R.string.update_up_to_date,
-                                result.currentVersion,
-                                result.latestRemoteTag
+                                result.currentVersion
                             )
                         }
                     }
@@ -573,16 +556,14 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
                         if (userInitiated) {
                             _snackbarMessage.value = appContext.getString(
                                 R.string.update_no_releases,
-                                result.repo
+                                currentAppVersion
                             )
                         }
                     }
                     is UpdateCheckResult.Error -> {
                         if (userInitiated) {
                             _snackbarMessage.value = appContext.getString(
-                                R.string.update_check_error,
-                                result.repo,
-                                result.reason
+                                R.string.update_check_error
                             )
                         }
                     }
@@ -591,20 +572,6 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
                 _isCheckingUpdate.value = false
             }
         }
-    }
-
-    fun triggerTestUpdateNotification() {
-        val repo = appUpdateManager.getGitHubRepo().ifBlank { "jochris/LunBooster" }
-        val demoUpdate = AppUpdateInfo(
-            latestVersion = "1.2.0",
-            currentVersion = currentAppVersion,
-            releaseNotes = "Update preview",
-            downloadUrl = "https://github.com/$repo/releases",
-            releasePageUrl = "https://github.com/$repo/releases"
-        )
-        _availableUpdate.value = demoUpdate
-        appUpdateManager.sendUpdateNotification(demoUpdate)
-        _snackbarMessage.value = appContext.getString(R.string.update_test_notif_sent)
     }
 
     fun downloadLatestUpdate() {
