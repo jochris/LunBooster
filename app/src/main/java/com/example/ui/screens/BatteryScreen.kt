@@ -106,7 +106,6 @@ fun BatteryScreen(
                 }
             }
 
-            // Battery Hero Gauge Card
             item {
                 Surface(
                     shape = MaterialTheme.shapes.large,
@@ -182,7 +181,6 @@ fun BatteryScreen(
                 }
             }
 
-            // Real-Time Power & Health Bento Grid (2x2)
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
@@ -222,7 +220,6 @@ fun BatteryScreen(
                 }
             }
 
-            // Live Sparkline Trend Card
             item {
                 Surface(
                     shape = MaterialTheme.shapes.medium,
@@ -253,7 +250,6 @@ fun BatteryScreen(
                 }
             }
 
-            // Automatic Thermal Warning Notification Card
             item {
                 Surface(
                     shape = MaterialTheme.shapes.medium,
@@ -345,7 +341,6 @@ fun BatteryScreen(
                 }
             }
 
-            // Dynamic Cooling Tips
             item {
                 PastelSectionHeader(title = stringResource(R.string.battery_tips_title))
             }

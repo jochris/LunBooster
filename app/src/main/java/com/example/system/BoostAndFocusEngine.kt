@@ -70,7 +70,6 @@ class BoostAndFocusEngine(
 
         val cleanedMb = if (cleanCache) cleanAppCache() else 0f
 
-        // Trim allowed background processes safely using official ActivityManager API
         runCatching {
             val running = activityManager.runningAppProcesses.orEmpty()
             running.forEach { proc ->
@@ -122,8 +121,6 @@ class BoostAndFocusEngine(
         }
         return freed
     }
-
-    // --- Focus Mode (Real Android Do Not Disturb) & Background Auto-Sync ---
 
     fun hasDndPermission(): Boolean = notificationManager.isNotificationPolicyAccessGranted
 
@@ -183,8 +180,6 @@ class BoostAndFocusEngine(
         }
     }
 
-    // --- Guaranteed "Balik Normal" (Auto-Restore) Session State ---
-
     fun beginGamingSession(
         profile: GameProfileEntity,
         dndChanged: Boolean,
@@ -232,17 +227,14 @@ class BoostAndFocusEngine(
         val hadDnd = isFocusModeActive()
         val hadSyncSaved = sessionPrefs.contains(KEY_PREV_SYNC_AUTO)
 
-        // 1. Restore Do Not Disturb back to user's original state
         if (active?.dndChanged == true || hadDnd) {
             setFocusMode(false)
         }
 
-        // 2. Restore background auto-sync back to user's original state
         if (active?.syncPaused == true || hadSyncSaved) {
             restoreBackgroundAutoSync()
         }
 
-        // 3. Stop floating overlay if requested / auto-started
         if (stopOverlay && FloatingBoosterService.isRunning.value) {
             FloatingBoosterService.stop(context)
         }
@@ -268,8 +260,6 @@ class BoostAndFocusEngine(
         runCatching { context.startActivity(intent) }
     }
 
-    // --- Overlay Permission & Storage Settings ---
-
     fun hasOverlayPermission(): Boolean = Settings.canDrawOverlays(context)
 
     fun openOverlayPermissionSettings() {
@@ -288,8 +278,6 @@ class BoostAndFocusEngine(
         }
         runCatching { context.startActivity(intent) }
     }
-
-    // --- Freeform / Multi-Window Detection & App Launching ---
 
     fun supportsFreeformWindows(): Boolean {
         val pm = context.packageManager
@@ -344,7 +332,7 @@ class BoostAndFocusEngine(
                 val options = ActivityOptions.makeBasic()
                 options.setLaunchBounds(bounds)
                 val bundle = options.toBundle().apply {
-                    // Request Android Freeform floating window mode (WINDOWING_MODE_FREEFORM = 5)
+
                     putInt("android.activity.windowingMode", 5)
                 }
                 val freeformIntent = Intent(launchIntent).apply {
@@ -374,8 +362,6 @@ class BoostAndFocusEngine(
             true
         }.getOrDefault(false)
     }
-
-    // --- Smart Per-Game Genre Presets & Device-Aware Graphics Advisor ---
 
     fun applyGenrePreset(
         base: GameProfileEntity,
@@ -466,8 +452,6 @@ class BoostAndFocusEngine(
         }
     }
 
-    // --- Installed Apps, Games & Messaging Discovery ---
-
     suspend fun scanInstalledApps(): List<InstalledAppInfo> = withContext(Dispatchers.IO) {
         val pm = context.packageManager
         val mainIntent = Intent(Intent.ACTION_MAIN, null).apply {
@@ -520,8 +504,6 @@ class BoostAndFocusEngine(
         @Suppress("DEPRECATION")
         return (appInfo.flags and ApplicationInfo.FLAG_IS_GAME) != 0
     }
-
-    // --- Customizable App Launcher Icon via activity-alias ---
 
     fun switchAppIcon(selected: AppIconVariant) {
         val pm = context.packageManager

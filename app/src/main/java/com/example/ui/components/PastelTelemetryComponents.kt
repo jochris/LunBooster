@@ -83,7 +83,6 @@ fun PastelArcGauge(
             val arcSize = Size(this.size.width - inset * 2, this.size.height - inset * 2)
             val topLeft = Offset(inset, inset)
 
-            // Soft background track
             drawArc(
                 color = trackColor,
                 startAngle = 145f,
@@ -94,7 +93,6 @@ fun PastelArcGauge(
                 style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
             )
 
-            // Animated pastel gradient progress arc
             drawArc(
                 brush = Brush.sweepGradient(
                     colors = listOf(secondaryColor, accentColor, accentColor)
@@ -141,7 +139,6 @@ fun PastelSparklineChart(
         val h = size.height
         val padY = 14f
 
-        // Subtle horizontal guide lines
         for (i in 0..3) {
             val y = padY + ((h - padY * 2) * i / 3f)
             drawLine(
@@ -156,7 +153,6 @@ fun PastelSparklineChart(
 
         val stepX = w / (samples.size - 1).coerceAtLeast(1)
 
-        // Draw RAM % curve (0..100%)
         val ramPath = Path()
         val ramFill = Path()
         samples.forEachIndexed { idx, s ->
@@ -193,7 +189,6 @@ fun PastelSparklineChart(
             style = Stroke(width = 5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
 
-        // Draw Temperature curve (22°C..50°C mapped smoothly)
         val tempPath = Path()
         samples.forEachIndexed { idx, s ->
             val x = idx * stepX

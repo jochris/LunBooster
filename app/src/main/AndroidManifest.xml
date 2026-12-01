@@ -2,25 +2,23 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Focus Mode (Do Not Disturb) -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
-    <!-- Floating Game Panel Overlay -->
+
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-    <!-- Thermal Warnings & Floating Panel Indicator (Android 13+) -->
+
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Lightweight Foreground Service ONLY while Floating Game Panel is active -->
+
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <!-- Official API for trimming background processes during boost -->
+
     <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
-    <!-- Honest real-time network ping telemetry (install-time normal permissions) -->
+
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Per-game pause/restore background auto-sync (install-time normal permissions) -->
+
     <uses-permission android:name="android.permission.READ_SYNC_SETTINGS" />
     <uses-permission android:name="android.permission.WRITE_SYNC_SETTINGS" />
 
-    <!-- Play-policy compliant app discovery for installed games & quick-chat apps -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -45,7 +43,6 @@
             android:launchMode="singleTop"
             android:theme="@style/Theme.MyApplication" />
 
-        <!-- Customizable Launcher Icons via Activity Aliases -->
         <activity-alias
             android:name=".LauncherLavender"
             android:enabled="true"
@@ -102,7 +99,6 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- Floating Game Booster Toolbar Service -->
         <service
             android:name=".system.FloatingBoosterService"
             android:exported="false"
@@ -112,7 +108,6 @@
                 android:value="User-activated floating game booster panel for real-time RAM/temperature monitoring and quick messaging multitasking." />
         </service>
 
-        <!-- Home Screen Performance Status & Quick Boost Widget -->
         <receiver
             android:name=".widget.LunBoosterWidgetProvider"
             android:exported="true"

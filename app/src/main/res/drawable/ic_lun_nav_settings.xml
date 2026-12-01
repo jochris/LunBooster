@@ -4,7 +4,7 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Custom soft sliders & sparkle customization icon -->
+
     <path
         android:fillColor="#FFFFFF"
         android:pathData="M4,7C4,6.45 4.45,6 5,6H10.1C10.56,4.83 11.69,4 13,4C14.31,4 15.44,4.83 15.9,6H19C19.55,6 20,6.45 20,7C20,7.55 19.55,8 19,8H15.9C15.44,9.17 14.31,10 13,10C11.69,10 10.56,9.17 10.1,8H5C4.45,8 4,7.55 4,7Z" />

@@ -4,7 +4,7 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Soft duotone bento tiles -->
+
     <path
         android:fillAlpha="0.30"
         android:fillColor="#FFFFFF"

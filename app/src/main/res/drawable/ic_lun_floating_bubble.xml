@@ -4,7 +4,7 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Phone outline with Floating Bubble orb -->
+
     <path
         android:fillAlpha="0.24"
         android:fillColor="#FFFFFF"
@@ -12,7 +12,7 @@
     <path
         android:fillColor="#FFFFFF"
         android:pathData="M7,2.5C5.34,2.5 4,3.84 4,5.5V18.5C4,20.16 5.34,21.5 7,21.5H17C18.66,21.5 20,20.16 20,18.5V5.5C20,3.84 18.66,2.5 17,2.5H7ZM7,4.5H17C17.55,4.5 18,4.95 18,5.5V18.5C18,19.05 17.55,19.5 17,19.5H7C6.45,19.5 6,19.05 6,18.5V5.5C6,4.95 6.45,4.5 7,4.5Z" />
-    <!-- Floating Bubble Circle -->
+
     <path
         android:fillColor="#FFFFFF"
         android:pathData="M14.5,8.5A3.5,3.5 0 1,0 14.5,15.5A3.5,3.5 0 1,0 14.5,8.5Z" />

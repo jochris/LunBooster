@@ -134,7 +134,7 @@ class AppUpdateManager(
         }
 
     private fun fetchLatestReleaseJson(repo: String): JSONObject? {
-        // 1. Try /releases/latest first
+
         val latestUrl = URL("https://api.github.com/repos/$repo/releases/latest")
         val latestConn = (latestUrl.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
@@ -151,7 +151,6 @@ class AppUpdateManager(
         }
         latestConn.disconnect()
 
-        // 2. Fallback to /releases?per_page=10 (catches pre-releases or newly tagged releases)
         val listUrl = URL("https://api.github.com/repos/$repo/releases?per_page=10")
         val listConn = (listUrl.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"

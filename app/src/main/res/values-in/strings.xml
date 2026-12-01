@@ -1,13 +1,11 @@
 <resources>
     <string name="app_name">LunBooster</string>
 
-    <!-- Navigation -->
     <string name="nav_dashboard">Beranda</string>
     <string name="nav_games">Game</string>
     <string name="nav_battery">Baterai</string>
     <string name="nav_settings">Pengaturan</string>
 
-    <!-- Dashboard -->
     <string name="dashboard_greeting">Status Perangkat</string>
     <string name="dashboard_subtitle">Memori, suhu, dan profil game</string>
     <string name="boost_now">Optimalkan</string>
@@ -41,7 +39,6 @@
     <string name="ram_detail_format">%1$.1f / %2$.1f GB</string>
     <string name="cpu_load_format">Beban %1$d%%</string>
 
-    <!-- Games & Profiles -->
     <string name="games_title">Daftar Game</string>
     <string name="games_subtitle">Atur profil untuk setiap game</string>
     <string name="add_game_button">Tambah Game</string>
@@ -74,7 +71,6 @@
     <string name="launching_with_boost">Membuka %1$s…</string>
     <string name="advisor_note">Target disesuaikan dengan kapasitas RAM, CPU, dan suhu perangkat.</string>
 
-    <!-- Battery & Thermal -->
     <string name="battery_title">Baterai</string>
     <string name="battery_subtitle">Daya, suhu, dan batas peringatan</string>
     <string name="battery_level_label">Baterai</string>
@@ -99,7 +95,6 @@
     <string name="health_cold">Dingin</string>
     <string name="health_unknown">Normal</string>
 
-    <!-- Settings & Customization -->
     <string name="settings_title">Pengaturan</string>
     <string name="settings_subtitle">Tema, ikon, panel mengambang, dan izin</string>
     <string name="section_appearance">Tampilan</string>
@@ -142,7 +137,6 @@
     <string name="pin_widget_button">Pasang</string>
     <string name="pin_widget_manual_hint">Tekan lama layar utama untuk menambahkan widget LunBooster.</string>
 
-    <!-- Notifications & Overlay -->
     <string name="channel_thermal_name">Peringatan Suhu</string>
     <string name="channel_thermal_desc">Notifikasi saat suhu melewati batas</string>
     <string name="channel_overlay_name">Panel Mengambang</string>
@@ -159,7 +153,6 @@
     <string name="overlay_back_to_game">Kembali ke %1$s</string>
     <string name="overlay_freeform_hint_toast">Freeform belum aktif — gunakan tombol panel untuk kembali ke game.</string>
 
-    <!-- Widget -->
     <string name="widget_description">Status RAM, suhu, dan baterai</string>
     <string name="widget_boost_btn">Optimalkan</string>
     <string name="widget_ram">RAM</string>
@@ -167,7 +160,6 @@
     <string name="widget_bat">BAT</string>
     <string name="widget_ready">Siap</string>
 
-    <!-- Telemetry, Quick Play, Presets & Auto-Restore -->
     <string name="quick_play_title">Game Saya</string>
     <string name="quick_play_subtitle">Ketuk untuk membuka dengan profil</string>
     <string name="quick_play_add_tile">Tambah</string>
@@ -191,7 +183,6 @@
     <string name="badge_nosync">Jeda Sync</string>
     <string name="badge_restore">Balik Normal</string>
 
-    <!-- App Update Checker & Notification -->
     <string name="channel_update_name">Pembaruan Aplikasi</string>
     <string name="channel_update_desc">Notifikasi saat versi terbaru LunBooster tersedia</string>
     <string name="update_notif_title">Update Tersedia (v%1$s)</string>
@@ -215,7 +206,6 @@
     <string name="update_repo_saved">Repositori disimpan: %1$s</string>
     <string name="update_repo_empty">Masukkan repositori GitHub (username/repo) terlebih dahulu.</string>
 
-    <!-- Fastfetch System Info Pop-up -->
     <string name="fastfetch_tap_hint">Ketuk untuk info lengkap perangkat</string>
     <string name="fastfetch_title">Informasi Perangkat</string>
     <string name="fastfetch_close">Tutup</string>

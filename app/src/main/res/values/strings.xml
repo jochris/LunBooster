@@ -1,13 +1,11 @@
 <resources>
     <string name="app_name">LunBooster</string>
 
-    <!-- Navigation -->
     <string name="nav_dashboard">Home</string>
     <string name="nav_games">Games</string>
     <string name="nav_battery">Battery</string>
     <string name="nav_settings">Settings</string>
 
-    <!-- Dashboard -->
     <string name="dashboard_greeting">Device Status</string>
     <string name="dashboard_subtitle">Memory, temperature &amp; game profiles</string>
     <string name="boost_now">Optimize</string>
@@ -41,7 +39,6 @@
     <string name="ram_detail_format">%1$.1f / %2$.1f GB</string>
     <string name="cpu_load_format">%1$d%% load</string>
 
-    <!-- Games & Profiles -->
     <string name="games_title">Games</string>
     <string name="games_subtitle">Configure settings for each game</string>
     <string name="add_game_button">Add Game</string>
@@ -74,7 +71,6 @@
     <string name="launching_with_boost">Launching %1$s…</string>
     <string name="advisor_note">Recommended targets are based on device RAM, CPU cores, and current temperature.</string>
 
-    <!-- Battery & Thermal -->
     <string name="battery_title">Battery</string>
     <string name="battery_subtitle">Power usage, temperature &amp; alerts</string>
     <string name="battery_level_label">Battery</string>
@@ -99,7 +95,6 @@
     <string name="health_cold">Cold</string>
     <string name="health_unknown">Normal</string>
 
-    <!-- Settings & Customization -->
     <string name="settings_title">Settings</string>
     <string name="settings_subtitle">Theme, icon, overlay &amp; permissions</string>
     <string name="section_appearance">Appearance</string>
@@ -142,7 +137,6 @@
     <string name="pin_widget_button">Add</string>
     <string name="pin_widget_manual_hint">Long-press your home screen to add the LunBooster widget.</string>
 
-    <!-- Notifications & Overlay -->
     <string name="channel_thermal_name">Temperature Alerts</string>
     <string name="channel_thermal_desc">Notifies when device temperature exceeds your limit</string>
     <string name="channel_overlay_name">Floating Panel</string>
@@ -159,7 +153,6 @@
     <string name="overlay_back_to_game">Back to %1$s</string>
     <string name="overlay_freeform_hint_toast">Freeform is off on this device. Use the panel button to return to your game.</string>
 
-    <!-- Widget -->
     <string name="widget_description">RAM, temperature, and battery status</string>
     <string name="widget_boost_btn">Optimize</string>
     <string name="widget_ram">RAM</string>
@@ -167,7 +160,6 @@
     <string name="widget_bat">BAT</string>
     <string name="widget_ready">Ready</string>
 
-    <!-- Telemetry, Quick Play, Presets & Auto-Restore -->
     <string name="quick_play_title">My Games</string>
     <string name="quick_play_subtitle">Tap to launch with profile</string>
     <string name="quick_play_add_tile">Add</string>
@@ -191,7 +183,6 @@
     <string name="badge_nosync">Sync Paused</string>
     <string name="badge_restore">Auto-Restore</string>
 
-    <!-- App Update Checker & Notification -->
     <string name="channel_update_name">App Updates</string>
     <string name="channel_update_desc">Notifications when a new version of LunBooster is available</string>
     <string name="update_notif_title">Update Available (v%1$s)</string>
@@ -215,7 +206,6 @@
     <string name="update_repo_saved">Repository saved: %1$s</string>
     <string name="update_repo_empty">Enter your GitHub repository (owner/repo) first.</string>
 
-    <!-- Fastfetch System Info Pop-up -->
     <string name="fastfetch_tap_hint">Tap for full system specs</string>
     <string name="fastfetch_title">System Information</string>
     <string name="fastfetch_close">Close</string>

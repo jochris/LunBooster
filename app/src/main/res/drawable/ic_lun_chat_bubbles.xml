@@ -4,7 +4,7 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Custom Quick-Chat Overlapping Bubbles SVG -->
+
     <path
         android:fillAlpha="0.30"
         android:fillColor="#FFFFFF"
@@ -12,11 +12,11 @@
     <path
         android:fillColor="#FFFFFF"
         android:pathData="M5.5,3.5C3.57,3.5 2,5.07 2,7V12.2C2,13.95 3.3,15.4 5,15.65V18.3C5,18.9 5.68,19.25 6.18,18.9L9.85,15.7H14.5C16.43,15.7 18,14.13 18,12.2V7C18,5.07 16.43,3.5 14.5,3.5H5.5ZM5.5,5.5H14.5C15.33,5.5 16,6.17 16,7V12.2C16,13.03 15.33,13.7 14.5,13.7H9.1L7,15.5V13.7H5.5C4.67,13.7 4,13.03 4,12.2V7C4,6.17 4.67,5.5 5.5,5.5Z" />
-    <!-- Secondary chat bubble behind -->
+
     <path
         android:fillColor="#FFFFFF"
         android:pathData="M19.5,9.5V12.6C19.5,15.05 17.55,17 15.1,17H11.5V17.4C11.5,18.84 12.66,20 14.1,20H17.2L19.6,21.7C20.02,22 20.6,21.7 20.6,21.18V19.9C21.45,19.58 22,18.75 22,17.8V12C22,10.72 20.92,9.65 19.5,9.5Z" />
-    <!-- Message dots -->
+
     <path
         android:fillColor="#FFFFFF"
         android:pathData="M7.5,8.7A1,1 0 1,0 7.5,10.7A1,1 0 1,0 7.5,8.7ZM10.5,8.7A1,1 0 1,0 10.5,10.7A1,1 0 1,0 10.5,8.7ZM13.5,8.7A1,1 0 1,0 13.5,10.7A1,1 0 1,0 13.5,8.7Z" />

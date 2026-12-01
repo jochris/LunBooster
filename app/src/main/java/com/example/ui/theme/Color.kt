@@ -6,7 +6,6 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import com.example.data.model.ThemePalette
 
-// 1. Lavender & Mint Pastel (Default)
 val LavenderLightColorScheme = lightColorScheme(
     primary = Color(0xFF7461E4),
     onPrimary = Color(0xFFFFFFFF),
@@ -69,7 +68,6 @@ val LavenderDarkColorScheme = darkColorScheme(
     outlineVariant = Color(0xFF312E45)
 )
 
-// 2. Sakura & Peach Pastel
 val SakuraLightColorScheme = lightColorScheme(
     primary = Color(0xFFD9648B),
     onPrimary = Color(0xFFFFFFFF),
@@ -132,7 +130,6 @@ val SakuraDarkColorScheme = darkColorScheme(
     outlineVariant = Color(0xFF3E2E36)
 )
 
-// 3. Sky & Cream Pastel
 val SkyLightColorScheme = lightColorScheme(
     primary = Color(0xFF4F8FD9),
     onPrimary = Color(0xFFFFFFFF),
@@ -195,7 +192,6 @@ val SkyDarkColorScheme = darkColorScheme(
     outlineVariant = Color(0xFF2D3847)
 )
 
-// 4. Sage & Sand Pastel
 val SageLightColorScheme = lightColorScheme(
     primary = Color(0xFF4E9A72),
     onPrimary = Color(0xFFFFFFFF),

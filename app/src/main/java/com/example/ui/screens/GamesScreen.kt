@@ -187,7 +187,6 @@ fun GamesScreen(
         }
     }
 
-    // Per-Game Profile Editor Sheet
     editingProfile?.let { current ->
         GameProfileEditorSheet(
             initial = current,
@@ -205,7 +204,6 @@ fun GamesScreen(
         )
     }
 
-    // Add Installed Apps / Games Picker Sheet
     if (showAddAppSheet) {
         val existingPackages = remember(gameProfiles) { gameProfiles.map { it.packageName }.toSet() }
         AddGamePickerSheet(
@@ -394,7 +392,6 @@ private fun GameProfileEditorSheet(
                 }
             }
 
-            // Smart Per-Game Genre Presets (ML/MOBA Ping, Genshin Heavy + No-Sync, Casual Battery)
             Text(
                 text = stringResource(R.string.preset_quick_label),
                 style = MaterialTheme.typography.titleSmall
@@ -413,7 +410,6 @@ private fun GameProfileEditorSheet(
                 }
             }
 
-            // Auto-Recommend CTA
             FilledTonalButton(
                 onClick = { draft = onAutoRecommend(draft) },
                 shape = RoundedCornerShape(14.dp),
@@ -430,7 +426,6 @@ private fun GameProfileEditorSheet(
                 Text(stringResource(R.string.apply_recommended))
             }
 
-            // Performance Mode
             Text(
                 text = stringResource(R.string.performance_mode_label),
                 style = MaterialTheme.typography.titleSmall
@@ -449,7 +444,6 @@ private fun GameProfileEditorSheet(
                 }
             }
 
-            // Graphics Preset
             Text(
                 text = stringResource(R.string.graphics_preset_label),
                 style = MaterialTheme.typography.titleSmall
@@ -469,7 +463,6 @@ private fun GameProfileEditorSheet(
                 }
             }
 
-            // Target FPS
             Text(
                 text = stringResource(R.string.target_fps_label),
                 style = MaterialTheme.typography.titleSmall
@@ -484,7 +477,6 @@ private fun GameProfileEditorSheet(
                 }
             }
 
-            // Resolution Scale
             Text(
                 text = "${stringResource(R.string.resolution_scale_label)}: ${draft.resolutionScalePercent}%",
                 style = MaterialTheme.typography.titleSmall
@@ -505,7 +497,6 @@ private fun GameProfileEditorSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            // Per-Game Automation Toggles
             ProfileSwitchRow(
                 label = stringResource(R.string.profile_focus_toggle),
                 checked = draft.enableFocusMode,
@@ -537,7 +528,6 @@ private fun GameProfileEditorSheet(
                 onCheckedChange = { draft = draft.copy(autoRestoreOnExit = it) }
             )
 
-            // Target Brightness Slider
             Column {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

@@ -131,7 +131,7 @@ fun DashboardScreen(
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Top Brand Header + Honest Self-RAM Transparency Badge
+
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
@@ -157,7 +157,6 @@ fun DashboardScreen(
                         )
                     }
 
-                    // Honest Own-App Memory Footprint Pill (proves LunBooster stays lightweight)
                     if (telemetry.selfRamMb > 0f) {
                         val isLight = telemetry.selfRamMb <= 80f
                         Surface(
@@ -199,7 +198,6 @@ fun DashboardScreen(
                 }
             }
 
-            // App Update Notification Banner (when a newer GitHub Release APK is available)
             item {
                 AnimatedVisibility(visible = availableUpdate != null) {
                     val update = availableUpdate ?: return@AnimatedVisibility
@@ -267,7 +265,6 @@ fun DashboardScreen(
                 }
             }
 
-            // Mandatory "Balik Normal" Restore Banner whenever Gaming Mode / DND is active
             item {
                 AnimatedVisibility(visible = showRestoreBanner) {
                     Surface(
@@ -333,7 +330,6 @@ fun DashboardScreen(
                 }
             }
 
-            // 1-Tap Play Strip: Open LunBooster -> Tap Game -> Instant Boost & Play!
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     PastelSectionHeader(
@@ -424,7 +420,6 @@ fun DashboardScreen(
                 }
             }
 
-            // Hero Booster Card with Honest Exact Telemetry (Unrounded RAM %, Real Ping, Honest CPU)
             item {
                 Surface(
                     shape = MaterialTheme.shapes.large,
@@ -434,7 +429,7 @@ fun DashboardScreen(
                 ) {
                     Box(modifier = Modifier.fillMaxWidth()) {
                         Image(
-                            painter = painterResource(id = R.drawable.img_lunbooster_hero_1796060938401),
+                            painter = painterResource(id = R.drawable.bg_dashboard_hero),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
@@ -572,7 +567,6 @@ fun DashboardScreen(
                 }
             }
 
-            // Quick Controls: Focus Mode (DND) & Floating Panel
             item {
                 PastelSectionHeader(title = stringResource(R.string.quick_controls_title))
             }
@@ -618,7 +612,6 @@ fun DashboardScreen(
                 }
             }
 
-            // Cache Cleaner & Auto-Clean Card
             item {
                 Surface(
                     shape = MaterialTheme.shapes.medium,
@@ -723,7 +716,6 @@ fun DashboardScreen(
                 }
             }
 
-            // Recent Boost History
             item {
                 PastelSectionHeader(title = stringResource(R.string.recent_boosts_title))
             }
@@ -988,7 +980,7 @@ private fun FastfetchSpecsDialog(
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Terminal Window Header with Pastel Dots
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1021,7 +1013,6 @@ private fun FastfetchSpecsDialog(
                     }
                 }
 
-                // ASCII Logo + Summary Banner
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -1071,7 +1062,6 @@ private fun FastfetchSpecsDialog(
                     }
                 }
 
-                // Detailed Un-truncated Fastfetch Key-Value Specs
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -1142,7 +1132,6 @@ private fun FastfetchSpecsDialog(
                     }
                 }
 
-                // Fastfetch Color Palette Strip + Close Button
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,

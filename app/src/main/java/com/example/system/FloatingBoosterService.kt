@@ -351,7 +351,7 @@ class FloatingBoosterService : Service() {
                         params.x = if (isLeft) initialX + dx else initialX - dx
                     } else {
                         params.y = initialY + dy
-                        // Swipe inward on edge sidebar opens the panel
+
                         val inwardSwipe = if (isLeft) dx > dp(28) else dx < -dp(28)
                         if (inwardSwipe) {
                             serviceScope.launch { showExpandedPanel() }
@@ -415,7 +415,6 @@ class FloatingBoosterService : Service() {
             elevation = dp(10).toFloat()
         }
 
-        // Header row
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -440,7 +439,6 @@ class FloatingBoosterService : Service() {
         header.addView(closeBtn)
         root.addView(header)
 
-        // Live Stats Strip
         val statsRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
@@ -459,7 +457,6 @@ class FloatingBoosterService : Service() {
         statsRow.addView(pingCard.first)
         root.addView(statsRow)
 
-        // Quick Actions Row (Boost + Focus Mode)
         val actionsRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
@@ -536,7 +533,6 @@ class FloatingBoosterService : Service() {
         actionsRow.addView(focusBtn)
         root.addView(actionsRow)
 
-        // Quick-Access Messaging Section (WhatsApp + Customizable Chat Apps)
         val chatLabel = TextView(this).apply {
             text = getString(R.string.overlay_quick_chat_label)
             setTextColor(Color.rgb(190, 185, 215))
@@ -631,7 +627,6 @@ class FloatingBoosterService : Service() {
             root.addView(scrollView)
         }
 
-        // 1-Tap "Back to Game" shortcut when an active gaming session is running
         val activeGame = boostEngine.getActiveGamingSession()
         if (activeGame != null && activeGame.packageName.isNotBlank()) {
             val backToGameBtn = TextView(this).apply {
@@ -664,7 +659,6 @@ class FloatingBoosterService : Service() {
             root.addView(backToGameBtn)
         }
 
-        // Bottom Row: Restore Normal + Open App
         val footerRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL

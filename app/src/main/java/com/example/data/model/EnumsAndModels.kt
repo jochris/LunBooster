@@ -148,5 +148,3 @@ data class AppUpdateInfo(
     val downloadUrl: String,
     val releasePageUrl: String
 )
-
-

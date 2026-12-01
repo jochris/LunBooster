@@ -52,7 +52,6 @@ class LunBoosterWidgetProvider : AppWidgetProvider() {
                 statusOverride ?: context.getString(R.string.widget_ready)
             )
 
-            // Open LunBooster on widget root tap
             val openAppPending = PendingIntent.getActivity(
                 context,
                 appWidgetId,
@@ -63,7 +62,6 @@ class LunBoosterWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.widget_root, openAppPending)
 
-            // 1-tap Quick Boost action directly from home screen
             val boostPending = PendingIntent.getBroadcast(
                 context,
                 appWidgetId + 1000,

@@ -134,7 +134,6 @@ fun SettingsScreen(
                 }
             }
 
-            // 1. Pastel Palette & Dark Mode
             item {
                 PastelSectionHeader(title = stringResource(R.string.section_appearance))
             }
@@ -233,7 +232,6 @@ fun SettingsScreen(
                 }
             }
 
-            // 2. App Launcher Icon Customization
             item {
                 PastelSectionHeader(title = stringResource(R.string.section_app_icon))
             }
@@ -251,7 +249,7 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         val iconChoices = listOf(
-                            Triple(AppIconVariant.LAVENDER, R.string.icon_lavender, R.drawable.lunbooster_logo_fg),
+                            Triple(AppIconVariant.LAVENDER, R.string.icon_lavender, R.drawable.ic_launcher_logo),
                             Triple(AppIconVariant.MINT, R.string.icon_mint, R.drawable.ic_launcher_mint),
                             Triple(AppIconVariant.SAKURA, R.string.icon_sakura, R.drawable.ic_launcher_sakura),
                             Triple(AppIconVariant.MIDNIGHT, R.string.icon_midnight, R.drawable.ic_launcher_midnight)
@@ -307,7 +305,6 @@ fun SettingsScreen(
                 }
             }
 
-            // 3. Floating Game Panel Style (Edge Sidebar vs Floating Bubble + Left/Right)
             item {
                 PastelSectionHeader(title = stringResource(R.string.section_floating_overlay))
             }
@@ -406,7 +403,6 @@ fun SettingsScreen(
                 }
             }
 
-            // 4. Quick-Access Messaging Apps (WhatsApp + Customizable Chat Apps)
             item {
                 PastelSectionHeader(
                     title = stringResource(R.string.section_quick_chat),
@@ -489,7 +485,6 @@ fun SettingsScreen(
                 }
             }
 
-            // 5. Permissions & Home Screen Widget
             item {
                 PastelSectionHeader(title = stringResource(R.string.section_permissions))
             }
@@ -571,7 +566,6 @@ fun SettingsScreen(
                 }
             }
 
-            // 6. App Updates (GitHub Releases Auto-Update Notification)
             item {
                 PastelSectionHeader(title = stringResource(R.string.section_app_updates))
             }
@@ -582,72 +576,47 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_lun_update_download),
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(22.dp)
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(20.dp)
                             )
-                            Text(
-                                text = stringResource(R.string.update_current_version, currentAppVersion),
-                                style = MaterialTheme.typography.titleSmall,
-                                modifier = Modifier.weight(1f)
-                            )
-                            if (availableUpdate != null) {
-                                Button(
-                                    onClick = onDownloadUpdate,
-                                    shape = RoundedCornerShape(12.dp),
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                                    modifier = Modifier.testTag("settings_download_update_button")
-                                ) {
-                                    Text("${stringResource(R.string.update_download_button)} v${availableUpdate.latestVersion}")
-                                }
-                            }
                         }
-
-                        OutlinedTextField(
-                            value = repoInput,
-                            onValueChange = { repoInput = it },
-                            label = { Text(stringResource(R.string.update_repo_label)) },
-                            placeholder = { Text(stringResource(R.string.update_repo_hint)) },
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("github_repo_input")
+                        Text(
+                            text = stringResource(R.string.update_current_version, currentAppVersion),
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.weight(1f)
                         )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            TextButton(
-                                onClick = onTestUpdateNotification,
+                        if (availableUpdate != null) {
+                            Button(
+                                onClick = onDownloadUpdate,
                                 shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.testTag("test_update_notif_button")
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                modifier = Modifier.testTag("settings_download_update_button")
                             ) {
-                                Text(stringResource(R.string.update_test_notif_btn))
+                                Text("${stringResource(R.string.update_download_button)} v${availableUpdate.latestVersion}")
                             }
+                        } else {
                             FilledTonalButton(
-                                onClick = {
-                                    if (repoInput.trim() != githubRepo) {
-                                        onSaveGitHubRepoAndCheck(repoInput)
-                                    } else {
-                                        onCheckForUpdates()
-                                    }
-                                },
+                                onClick = onCheckForUpdates,
                                 enabled = !isCheckingUpdate,
                                 shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                                 modifier = Modifier.testTag("check_updates_button")
                             ) {
                                 Text(

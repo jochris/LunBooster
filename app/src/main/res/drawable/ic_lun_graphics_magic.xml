@@ -4,7 +4,7 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Custom Graphics Auto-Optimizer Magic Wand SVG -->
+
     <path
         android:fillAlpha="0.32"
         android:fillColor="#FFFFFF"

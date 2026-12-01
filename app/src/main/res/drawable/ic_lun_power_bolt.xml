@@ -4,7 +4,7 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Custom soft power lightning SVG -->
+
     <path
         android:fillAlpha="0.28"
         android:fillColor="#FFFFFF"

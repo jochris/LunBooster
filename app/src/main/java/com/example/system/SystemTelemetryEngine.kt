@@ -41,7 +41,7 @@ class SystemTelemetryEngine(private val context: Context) {
     private var cachedPingMs: Int? = null
 
     fun captureSnapshot(measureNetworkPing: Boolean = false): TelemetrySnapshot {
-        // 1. Exact RAM metrics via ActivityManager (no artificial rounding)
+
         val memInfo = ActivityManager.MemoryInfo()
         activityManager.getMemoryInfo(memInfo)
         val totalMb = (memInfo.totalMem / (1024L * 1024L)).coerceAtLeast(1L)
@@ -50,12 +50,10 @@ class SystemTelemetryEngine(private val context: Context) {
         val ramPercentExact = ((usedMb.toFloat() / totalMb.toFloat()) * 100f).coerceIn(0f, 100f)
         val ramPercent = ramPercentExact.roundToInt().coerceIn(0, 100)
 
-        // 2. Honest own-process RAM usage (Total PSS in MB) so user can verify LunBooster stays lightweight
         val selfMem = Debug.MemoryInfo()
         Debug.getMemoryInfo(selfMem)
         val selfRamMb = (selfMem.totalPss / 1024f).coerceAtLeast(1f)
 
-        // 3. Real Battery & Thermal telemetry via sticky ACTION_BATTERY_CHANGED + BatteryManager
         val batteryIntent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val level = batteryIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val scale = batteryIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
@@ -101,7 +99,6 @@ class SystemTelemetryEngine(private val context: Context) {
             ((batteryPercent / 100f) * 340f).roundToInt().coerceIn(10, 480)
         }
 
-        // 4. Honest CPU cores & frequency (never fabricate a fake load if OS restricts /sys)
         val cpuCores = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
         val (curMhz, maxMhz) = readCpuFrequencies(cpuCores)
         val cpuReadable = curMhz > 0
@@ -111,18 +108,14 @@ class SystemTelemetryEngine(private val context: Context) {
             0
         }
 
-        // 5. Thermal level combining PowerManager thermal status (API 29+) and battery temp
         val thermalLevel = computeThermalLevel(tempCelsius)
 
-        // 6. Real app cache footprint
         val cacheBytes = calculateDirectoryBytes(context.cacheDir) +
             (context.externalCacheDir?.let { calculateDirectoryBytes(it) } ?: 0L)
         val appCacheMb = (cacheBytes / (1024f * 1024f)).coerceAtLeast(0f)
 
-        // 7. Honest unrounded real network ping (ms), probed gently every >=4s when requested
         val pingMs = if (measureNetworkPing) measureRealPingMs() else cachedPingMs
 
-        // 8. Real internal storage usage via StatFs and network transport type
         val (storageUsedGb, storageTotalGb) = readInternalStorageGb()
         val networkType = detectNetworkType()
 

@@ -4,7 +4,7 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Soft circular restore / back-to-normal icon -->
+
     <path
         android:fillAlpha="0.28"
         android:fillColor="#FFFFFF"

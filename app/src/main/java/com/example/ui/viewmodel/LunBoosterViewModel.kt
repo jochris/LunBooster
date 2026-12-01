@@ -219,7 +219,6 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
             val scanned = boostEngine.scanInstalledApps()
             _installedApps.value = scanned
 
-            // Auto-seed detected installed games into Room without overwriting existing customizations
             val detectedGames = scanned.filter { it.isGame }.map { app ->
                 boostEngine.recommendProfileForDevice(
                     base = GameProfileEntity(
@@ -231,7 +230,6 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
             }
             repository.seedDetectedGames(detectedGames)
 
-            // Auto-seed installed messaging apps (WhatsApp, Telegram, Discord, etc.)
             val messengers = boostEngine.detectInstalledMessengers(scanned)
             repository.seedQuickChatApps(messengers)
         }
@@ -308,8 +306,6 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
 
     fun openDeveloperOptionsForFreeform() = boostEngine.openDeveloperOptionsForFreeform()
 
-    // --- Game Space & Per-Game Profiles ---
-
     fun addAppToGameSpace(app: InstalledAppInfo) {
         viewModelScope.launch {
             val recommended = boostEngine.recommendProfileForDevice(
@@ -358,7 +354,6 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
                 profile.displayName
             )
 
-            // 1. Run pre-launch RAM & cache boost (fast, 1-click!)
             val result = boostEngine.performBoost(cleanCache = profile.autoCleanCache)
             repository.recordBoostLog(
                 BoostSessionLogEntity(
@@ -371,27 +366,23 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
             )
             repository.markGamePlayed(profile.packageName)
 
-            // 2. Enable Focus Mode (DND) per-game if configured and granted
             var dndChanged = false
             if (profile.enableFocusMode && boostEngine.hasDndPermission()) {
                 dndChanged = boostEngine.setFocusMode(true)
                 _isFocusModeActive.value = boostEngine.isFocusModeActive()
             }
 
-            // 3. Pause background Auto-Sync per-game if configured (restored on exit)
             var syncPaused = false
             if (profile.pauseAutoSync) {
                 syncPaused = boostEngine.pauseBackgroundAutoSync()
             }
 
-            // 4. Start Floating Panel per-game if configured and granted
             var overlayStarted = false
             if (profile.launchFloatingOverlay && boostEngine.hasOverlayPermission()) {
                 FloatingBoosterService.start(appContext)
                 overlayStarted = true
             }
 
-            // 5. Record active session for guaranteed "Balik Normal" auto-restore
             hasLeftAppSinceLaunch = false
             _activeGamingSession.value = boostEngine.beginGamingSession(
                 profile = profile,
@@ -402,12 +393,9 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
 
             LunBoosterWidgetProvider.requestRefreshAll(appContext)
 
-            // 6. Launch the game immediately
             boostEngine.launchGame(profile.packageName)
         }
     }
-
-    // --- Quick-Access Messaging Apps ---
 
     fun toggleQuickChatApp(app: QuickChatAppEntity, enabled: Boolean) {
         viewModelScope.launch {
@@ -442,8 +430,6 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
     fun testLaunchQuickChat(app: QuickChatAppEntity) {
         boostEngine.launchAppInFloatingOrQuickSwitch(app.packageName, app.preferFreeformWindow)
     }
-
-    // --- Customization & Preferences ---
 
     fun setThemePalette(palette: ThemePalette) {
         viewModelScope.launch {
@@ -507,8 +493,6 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
     fun consumeSnackbar() {
         _snackbarMessage.value = null
     }
-
-    // --- App Update Checker & Notification ---
 
     fun saveGitHubRepoAndCheck(rawRepo: String) {
         val cleaned = appUpdateManager.setGitHubRepo(rawRepo)

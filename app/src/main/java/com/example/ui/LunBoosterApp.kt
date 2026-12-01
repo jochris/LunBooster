@@ -137,8 +137,6 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
         }
     }
 
-    // Pause telemetry polling when app goes to background for ultra-lightweight footprint,
-    // and refresh permissions when returning from Android System Settings.
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
