@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -101,6 +102,7 @@ fun SettingsScreen(
     isCheckingUpdate: Boolean = false,
     onSaveGitHubRepoAndCheck: (String) -> Unit = {},
     onCheckForUpdates: () -> Unit = {},
+    onTestUpdateNotification: () -> Unit = {},
     onDownloadUpdate: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -249,7 +251,7 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         val iconChoices = listOf(
-                            Triple(AppIconVariant.LAVENDER, R.string.icon_lavender, R.drawable.lunbooster_icon_fg_1796060935649),
+                            Triple(AppIconVariant.LAVENDER, R.string.icon_lavender, R.drawable.lunbooster_logo_fg),
                             Triple(AppIconVariant.MINT, R.string.icon_mint, R.drawable.ic_launcher_mint),
                             Triple(AppIconVariant.SAKURA, R.string.icon_sakura, R.drawable.ic_launcher_sakura),
                             Triple(AppIconVariant.MIDNIGHT, R.string.icon_midnight, R.drawable.ic_launcher_midnight)
@@ -295,7 +297,8 @@ fun SettingsScreen(
                                     } else {
                                         MaterialTheme.colorScheme.onSurfaceVariant
                                     },
-                                    maxLines = 1,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
@@ -625,8 +628,16 @@ fun SettingsScreen(
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
+                            TextButton(
+                                onClick = onTestUpdateNotification,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.testTag("test_update_notif_button")
+                            ) {
+                                Text(stringResource(R.string.update_test_notif_btn))
+                            }
                             FilledTonalButton(
                                 onClick = {
                                     if (repoInput.trim() != githubRepo) {
@@ -716,7 +727,7 @@ private fun PaletteCard(
             Text(
                 text = name,
                 style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )

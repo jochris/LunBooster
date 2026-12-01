@@ -52,7 +52,7 @@ class ThermalAlertNotifier(private val context: Context) {
             val updateChannel = NotificationChannel(
                 CHANNEL_UPDATE_ID,
                 context.getString(R.string.channel_update_name),
-                NotificationManager.IMPORTANCE_DEFAULT
+                NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = context.getString(R.string.channel_update_desc)
             }

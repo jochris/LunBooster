@@ -117,11 +117,22 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
-        onResult = { viewModel.refreshSystemStatus() }
+        onResult = { granted ->
+            viewModel.refreshSystemStatus()
+            if (granted) {
+                viewModel.checkForAppUpdates(userInitiated = false)
+            }
+        }
     )
 
     val requestNotificationPermission: () -> Unit = {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !permissions.hasNotificationPermission) {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
@@ -325,6 +336,14 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                                 isCheckingUpdate = isCheckingUpdate,
                                 onSaveGitHubRepoAndCheck = { viewModel.saveGitHubRepoAndCheck(it) },
                                 onCheckForUpdates = { viewModel.checkForAppUpdates(userInitiated = true) },
+                                onTestUpdateNotification = {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                        !permissions.hasNotificationPermission
+                                    ) {
+                                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    }
+                                    viewModel.triggerTestUpdateNotification()
+                                },
                                 onDownloadUpdate = { viewModel.downloadLatestUpdate() }
                             )
                         }

@@ -206,7 +206,11 @@
     <string name="update_repo_hint">Contoh: username/LunBooster</string>
     <string name="update_check_button">Cek Update</string>
     <string name="update_checking">Memeriksa…</string>
-    <string name="update_up_to_date">Sudah menggunakan versi terbaru (v%1$s).</string>
+    <string name="update_up_to_date">Sudah versi terbaru (Terpasang: v%1$s • GitHub: v%2$s).</string>
+    <string name="update_no_releases">Belum ada Release yang diterbitkan di GitHub %1$s.</string>
+    <string name="update_check_error">Gagal memeriksa %1$s (%2$s).</string>
+    <string name="update_test_notif_btn">Tes Notif</string>
+    <string name="update_test_notif_sent">Notifikasi tes update dikirim.</string>
     <string name="update_found_toast">Versi baru v%1$s tersedia.</string>
     <string name="update_repo_saved">Repositori disimpan: %1$s</string>
     <string name="update_repo_empty">Masukkan repositori GitHub (username/repo) terlebih dahulu.</string>

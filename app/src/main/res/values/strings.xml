@@ -206,7 +206,11 @@
     <string name="update_repo_hint">e.g. username/LunBooster</string>
     <string name="update_check_button">Check for Updates</string>
     <string name="update_checking">Checking…</string>
-    <string name="update_up_to_date">You are using the latest version (v%1$s).</string>
+    <string name="update_up_to_date">You are using the latest version (v%1$s • GitHub: v%2$s).</string>
+    <string name="update_no_releases">No GitHub Releases published yet on %1$s.</string>
+    <string name="update_check_error">Could not check %1$s (%2$s).</string>
+    <string name="update_test_notif_btn">Test Notification</string>
+    <string name="update_test_notif_sent">Test update notification sent.</string>
     <string name="update_found_toast">New version v%1$s is available.</string>
     <string name="update_repo_saved">Repository saved: %1$s</string>
     <string name="update_repo_empty">Enter your GitHub repository (owner/repo) first.</string>

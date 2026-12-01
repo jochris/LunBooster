@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/lunbooster_icon_fg_1796060935649"
+        android:drawable="@drawable/lunbooster_logo_fg"
         android:gravity="center" />
 </layer-list>

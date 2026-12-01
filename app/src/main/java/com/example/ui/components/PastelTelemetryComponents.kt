@@ -337,7 +337,8 @@ fun PastelSectionHeader(
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onBackground
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.weight(1f, fill = false)
         )
         if (trailing != null) {
             Spacer(modifier = Modifier.width(8.dp))

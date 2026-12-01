@@ -32,6 +32,7 @@ import com.example.system.BoostAndFocusEngine
 import com.example.system.FloatingBoosterService
 import com.example.system.SystemTelemetryEngine
 import com.example.system.ThermalAlertNotifier
+import com.example.system.UpdateCheckResult
 import com.example.widget.LunBoosterWidgetProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -532,27 +533,64 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             _isCheckingUpdate.value = true
             try {
-                val update = appUpdateManager.checkForUpdates(forceNotify = userInitiated)
-                if (update != null) {
-                    if (userInitiated || !appUpdateManager.isVersionDismissed(update.latestVersion)) {
-                        _availableUpdate.value = update
+                when (val result = appUpdateManager.checkForUpdatesDetailed(forceNotify = userInitiated)) {
+                    is UpdateCheckResult.UpdateAvailable -> {
+                        val update = result.info
+                        if (userInitiated || !appUpdateManager.isVersionDismissed(update.latestVersion)) {
+                            _availableUpdate.value = update
+                        }
+                        if (userInitiated) {
+                            _snackbarMessage.value = appContext.getString(
+                                R.string.update_found_toast,
+                                update.latestVersion
+                            )
+                        }
                     }
-                    if (userInitiated) {
-                        _snackbarMessage.value = appContext.getString(
-                            R.string.update_found_toast,
-                            update.latestVersion
-                        )
+                    is UpdateCheckResult.UpToDate -> {
+                        if (userInitiated) {
+                            _snackbarMessage.value = appContext.getString(
+                                R.string.update_up_to_date,
+                                result.currentVersion,
+                                result.latestRemoteTag
+                            )
+                        }
                     }
-                } else if (userInitiated) {
-                    _snackbarMessage.value = appContext.getString(
-                        R.string.update_up_to_date,
-                        currentAppVersion
-                    )
+                    is UpdateCheckResult.NoReleaseFound -> {
+                        if (userInitiated) {
+                            _snackbarMessage.value = appContext.getString(
+                                R.string.update_no_releases,
+                                result.repo
+                            )
+                        }
+                    }
+                    is UpdateCheckResult.Error -> {
+                        if (userInitiated) {
+                            _snackbarMessage.value = appContext.getString(
+                                R.string.update_check_error,
+                                result.repo,
+                                result.reason
+                            )
+                        }
+                    }
                 }
             } finally {
                 _isCheckingUpdate.value = false
             }
         }
+    }
+
+    fun triggerTestUpdateNotification() {
+        val repo = appUpdateManager.getGitHubRepo().ifBlank { "jochris/LunBooster" }
+        val demoUpdate = AppUpdateInfo(
+            latestVersion = "1.2.0",
+            currentVersion = currentAppVersion,
+            releaseNotes = "Update preview",
+            downloadUrl = "https://github.com/$repo/releases",
+            releasePageUrl = "https://github.com/$repo/releases"
+        )
+        _availableUpdate.value = demoUpdate
+        appUpdateManager.sendUpdateNotification(demoUpdate)
+        _snackbarMessage.value = appContext.getString(R.string.update_test_notif_sent)
     }
 
     fun downloadLatestUpdate() {
