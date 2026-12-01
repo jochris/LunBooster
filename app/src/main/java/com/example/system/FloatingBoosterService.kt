@@ -304,20 +304,32 @@ class FloatingBoosterService : Service() {
                 addView(bar)
             }
         } else {
+            val customBitmap = withContext(Dispatchers.IO) {
+                boostEngine.loadCustomAppIconBitmap()
+            }
             LinearLayout(this).apply {
                 gravity = Gravity.CENTER
                 val size = dp(48)
                 layoutParams = LinearLayout.LayoutParams(size, size)
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(containerColor)
+                    setColor(Color.WHITE)
                     setStroke(dp(2), accentColor)
                 }
                 elevation = dp(6).toFloat()
                 val icon = ImageView(context).apply {
-                    setImageResource(R.drawable.ic_lun_bolt)
-                    setColorFilter(accentColor)
-                    layoutParams = LinearLayout.LayoutParams(dp(24), dp(24))
+                    if (customBitmap != null) {
+                        setImageBitmap(customBitmap)
+                    } else {
+                        setImageResource(R.drawable.ic_launcher_logo)
+                    }
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(Color.WHITE)
+                    }
+                    clipToOutline = true
+                    layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
                     contentDescription = getString(R.string.app_name)
                 }
                 addView(icon)
@@ -415,9 +427,29 @@ class FloatingBoosterService : Service() {
             elevation = dp(10).toFloat()
         }
 
+        val customBitmap = withContext(Dispatchers.IO) {
+            boostEngine.loadCustomAppIconBitmap()
+        }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+        }
+        val headerLogo = ImageView(this).apply {
+            if (customBitmap != null) {
+                setImageBitmap(customBitmap)
+            } else {
+                setImageResource(R.drawable.ic_launcher_logo)
+            }
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = dp(8).toFloat()
+            }
+            clipToOutline = true
+            layoutParams = LinearLayout.LayoutParams(dp(24), dp(24)).apply {
+                marginEnd = dp(8)
+            }
+            contentDescription = getString(R.string.app_name)
         }
         val title = TextView(this).apply {
             text = getString(R.string.app_name)
@@ -429,14 +461,9 @@ class FloatingBoosterService : Service() {
         val collapseBtn = makePillButton("—", Color.argb(50, 255, 255, 255), Color.WHITE) {
             serviceScope.launch { showCollapsedHandle() }
         }
-        val closeBtn = makePillButton("✕", Color.argb(60, 226, 109, 122), Color.rgb(255, 190, 196)) {
-            stopOverlayAndSelf()
-        }.apply {
-            (layoutParams as LinearLayout.LayoutParams).marginStart = dp(6)
-        }
+        header.addView(headerLogo)
         header.addView(title)
         header.addView(collapseBtn)
-        header.addView(closeBtn)
         root.addView(header)
 
         val statsRow = LinearLayout(this).apply {

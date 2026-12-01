@@ -9,14 +9,20 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Rect
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import com.example.MainActivity
+import com.example.R
 import com.example.data.local.GameProfileEntity
 import com.example.data.local.QuickChatAppEntity
 import com.example.data.model.ActiveGamingSession
-import com.example.data.model.AppIconVariant
 import com.example.data.model.BoostResult
 import com.example.data.model.GameGenrePreset
 import com.example.data.model.GraphicsPreset
@@ -24,9 +30,11 @@ import com.example.data.model.InstalledAppInfo
 import com.example.data.model.PerformanceMode
 import com.example.data.model.TelemetrySnapshot
 import java.io.File
+import java.io.FileOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlin.math.min
 
 class BoostAndFocusEngine(
     private val context: Context,
@@ -505,22 +513,86 @@ class BoostAndFocusEngine(
         return (appInfo.flags and ApplicationInfo.FLAG_IS_GAME) != 0
     }
 
-    fun switchAppIcon(selected: AppIconVariant) {
-        val pm = context.packageManager
-        AppIconVariant.entries.forEach { variant ->
-            val component = ComponentName(context.packageName, variant.aliasClassName)
-            val desiredState = if (variant == selected) {
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-            } else {
-                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+    private fun customIconFile(): File = File(context.filesDir, "custom_app_icon.png")
+
+    fun loadCustomAppIconBitmap(): Bitmap? {
+        val file = customIconFile()
+        if (!file.exists() || file.length() == 0L) return null
+        return runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
+    }
+
+    suspend fun saveCustomAppIcon(uri: Uri): Bitmap? = withContext(Dispatchers.IO) {
+        runCatching {
+            val rawBitmap = context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream)
+            } ?: return@runCatching null
+
+            val side = min(rawBitmap.width, rawBitmap.height).coerceAtLeast(1)
+            val xOffset = (rawBitmap.width - side) / 2
+            val yOffset = (rawBitmap.height - side) / 2
+            val cropped = Bitmap.createBitmap(rawBitmap, xOffset, yOffset, side, side)
+            val scaled = Bitmap.createScaledBitmap(cropped, 256, 256, true)
+
+            FileOutputStream(customIconFile()).use { out ->
+                scaled.compress(Bitmap.CompressFormat.PNG, 100, out)
             }
-            runCatching {
-                pm.setComponentEnabledSetting(
-                    component,
-                    desiredState,
-                    PackageManager.DONT_KILL_APP
-                )
-            }
+
+            updateDynamicShortcutIcon(scaled)
+            scaled
+        }.getOrNull()
+    }
+
+    fun resetCustomAppIcon() {
+        runCatching {
+            customIconFile().delete()
+            updateDynamicShortcutIcon(null)
         }
+    }
+
+    private fun updateDynamicShortcutIcon(customBitmap: Bitmap?) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        runCatching {
+            val sm = context.getSystemService(ShortcutManager::class.java) ?: return
+            val icon = if (customBitmap != null) {
+                Icon.createWithBitmap(customBitmap)
+            } else {
+                Icon.createWithResource(context, R.drawable.ic_launcher_logo)
+            }
+            val launchIntent = Intent(context, MainActivity::class.java).apply {
+                action = Intent.ACTION_VIEW
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+            val shortcut = ShortcutInfo.Builder(context, "lunbooster_custom_icon")
+                .setShortLabel(context.getString(R.string.app_name))
+                .setLongLabel(context.getString(R.string.app_name))
+                .setIcon(icon)
+                .setIntent(launchIntent)
+                .build()
+            sm.updateShortcuts(listOf(shortcut))
+        }
+    }
+
+    fun pinCustomAppIconShortcut(customBitmap: Bitmap?): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        return runCatching {
+            val sm = context.getSystemService(ShortcutManager::class.java) ?: return false
+            if (!sm.isRequestPinShortcutSupported) return false
+            val icon = if (customBitmap != null) {
+                Icon.createWithBitmap(customBitmap)
+            } else {
+                Icon.createWithResource(context, R.drawable.ic_launcher_logo)
+            }
+            val launchIntent = Intent(context, MainActivity::class.java).apply {
+                action = Intent.ACTION_VIEW
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+            val shortcut = ShortcutInfo.Builder(context, "lunbooster_custom_icon")
+                .setShortLabel(context.getString(R.string.app_name))
+                .setLongLabel(context.getString(R.string.app_name))
+                .setIcon(icon)
+                .setIntent(launchIntent)
+                .build()
+            sm.requestPinShortcut(shortcut, null)
+        }.getOrDefault(false)
     }
 }

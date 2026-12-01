@@ -33,6 +33,7 @@ class SystemTelemetryEngine(private val context: Context) {
         context.getSystemService(Context.POWER_SERVICE) as? PowerManager
     private val connectivityManager =
         context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+    private val cpuCoresCount = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
 
     @Volatile
     private var lastPingTimestampMs: Long = 0L
@@ -40,8 +41,38 @@ class SystemTelemetryEngine(private val context: Context) {
     @Volatile
     private var cachedPingMs: Int? = null
 
-    fun captureSnapshot(measureNetworkPing: Boolean = false): TelemetrySnapshot {
+    @Volatile
+    private var lastSlowMetricsMs: Long = 0L
 
+    @Volatile
+    private var cachedSelfRamMb: Float = 18.0f
+
+    @Volatile
+    private var cachedAppCacheMb: Float = 0f
+
+    @Volatile
+    private var cachedStorageUsedGb: Float = 0f
+
+    @Volatile
+    private var cachedStorageTotalGb: Float = 64f
+
+    @Volatile
+    private var cpuSysfsChecked: Boolean = false
+
+    @Volatile
+    private var cpuSysfsReadable: Boolean = true
+
+    @Volatile
+    private var cachedMaxCpuKhz: Long = 0L
+
+    fun invalidateSlowMetricsCache() {
+        lastSlowMetricsMs = 0L
+    }
+
+    fun captureSnapshot(
+        measureNetworkPing: Boolean = false,
+        forceRefreshSlowMetrics: Boolean = false
+    ): TelemetrySnapshot {
         val memInfo = ActivityManager.MemoryInfo()
         activityManager.getMemoryInfo(memInfo)
         val totalMb = (memInfo.totalMem / (1024L * 1024L)).coerceAtLeast(1L)
@@ -50,9 +81,21 @@ class SystemTelemetryEngine(private val context: Context) {
         val ramPercentExact = ((usedMb.toFloat() / totalMb.toFloat()) * 100f).coerceIn(0f, 100f)
         val ramPercent = ramPercentExact.roundToInt().coerceIn(0, 100)
 
-        val selfMem = Debug.MemoryInfo()
-        Debug.getMemoryInfo(selfMem)
-        val selfRamMb = (selfMem.totalPss / 1024f).coerceAtLeast(1f)
+        val nowElapsed = SystemClock.elapsedRealtime()
+        if (forceRefreshSlowMetrics || lastSlowMetricsMs == 0L || nowElapsed - lastSlowMetricsMs >= 15_000L) {
+            lastSlowMetricsMs = nowElapsed
+            val selfMem = Debug.MemoryInfo()
+            Debug.getMemoryInfo(selfMem)
+            cachedSelfRamMb = (selfMem.totalPss / 1024f).coerceAtLeast(1f)
+
+            val cacheBytes = calculateDirectoryBytes(context.cacheDir) +
+                (context.externalCacheDir?.let { calculateDirectoryBytes(it) } ?: 0L)
+            cachedAppCacheMb = (cacheBytes / (1024f * 1024f)).coerceAtLeast(0f)
+
+            val (usedGb, totalGb) = readInternalStorageGb()
+            cachedStorageUsedGb = usedGb
+            cachedStorageTotalGb = totalGb
+        }
 
         val batteryIntent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val level = batteryIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
@@ -99,8 +142,7 @@ class SystemTelemetryEngine(private val context: Context) {
             ((batteryPercent / 100f) * 340f).roundToInt().coerceIn(10, 480)
         }
 
-        val cpuCores = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
-        val (curMhz, maxMhz) = readCpuFrequencies(cpuCores)
+        val (curMhz, maxMhz) = readCpuFrequencies(cpuCoresCount)
         val cpuReadable = curMhz > 0
         val cpuLoadPercent = if (cpuReadable && maxMhz > 0) {
             ((curMhz.toFloat() / maxMhz.toFloat()) * 100f).roundToInt().coerceIn(1, 100)
@@ -109,14 +151,7 @@ class SystemTelemetryEngine(private val context: Context) {
         }
 
         val thermalLevel = computeThermalLevel(tempCelsius)
-
-        val cacheBytes = calculateDirectoryBytes(context.cacheDir) +
-            (context.externalCacheDir?.let { calculateDirectoryBytes(it) } ?: 0L)
-        val appCacheMb = (cacheBytes / (1024f * 1024f)).coerceAtLeast(0f)
-
         val pingMs = if (measureNetworkPing) measureRealPingMs() else cachedPingMs
-
-        val (storageUsedGb, storageTotalGb) = readInternalStorageGb()
         val networkType = detectNetworkType()
 
         return TelemetrySnapshot(
@@ -126,7 +161,7 @@ class SystemTelemetryEngine(private val context: Context) {
             ramPercent = ramPercent,
             ramPercentExact = ramPercentExact,
             isLowMemory = memInfo.lowMemory,
-            cpuCores = cpuCores,
+            cpuCores = cpuCoresCount,
             cpuCurrentMhz = curMhz,
             cpuMaxMhz = maxMhz,
             cpuFreqReadable = cpuReadable,
@@ -141,11 +176,11 @@ class SystemTelemetryEngine(private val context: Context) {
             batteryPowerWatts = powerWatts,
             batteryHealthCode = healthCode,
             estimatedGamingMinutes = estimatedMinutes,
-            appCacheMb = appCacheMb,
+            appCacheMb = cachedAppCacheMb,
             pingMs = pingMs,
-            selfRamMb = selfRamMb,
-            storageUsedGb = storageUsedGb,
-            storageTotalGb = storageTotalGb,
+            selfRamMb = cachedSelfRamMb,
+            storageUsedGb = cachedStorageUsedGb,
+            storageTotalGb = cachedStorageTotalGb,
             networkType = networkType
         )
     }
@@ -241,7 +276,7 @@ class SystemTelemetryEngine(private val context: Context) {
         }
 
         val now = SystemClock.elapsedRealtime()
-        if (now - lastPingTimestampMs < 4000L && cachedPingMs != null) {
+        if (now - lastPingTimestampMs < 5000L && cachedPingMs != null) {
             return cachedPingMs
         }
         lastPingTimestampMs = now
@@ -249,7 +284,7 @@ class SystemTelemetryEngine(private val context: Context) {
         val measured = runCatching {
             val start = SystemClock.elapsedRealtime()
             Socket().use { socket ->
-                socket.connect(InetSocketAddress("1.1.1.1", 443), 900)
+                socket.connect(InetSocketAddress("1.1.1.1", 443), 650)
             }
             (SystemClock.elapsedRealtime() - start).toInt().coerceAtLeast(1)
         }.getOrNull()
@@ -259,13 +294,17 @@ class SystemTelemetryEngine(private val context: Context) {
     }
 
     private fun readCpuFrequencies(cores: Int): Pair<Int, Int> {
+        if (cpuSysfsChecked && !cpuSysfsReadable) {
+            return 0 to 0
+        }
+
         var sumCurKhz = 0L
         var countCur = 0
-        var maxKhz = 0L
+        var maxKhz = cachedMaxCpuKhz
 
-        for (i in 0 until cores.coerceAtMost(12)) {
+        val maxCoresToSample = cores.coerceAtMost(8)
+        for (i in 0 until maxCoresToSample) {
             val curFile = File("/sys/devices/system/cpu/cpu$i/cpufreq/scaling_cur_freq")
-            val maxFile = File("/sys/devices/system/cpu/cpu$i/cpufreq/cpuinfo_max_freq")
             runCatching {
                 if (curFile.canRead()) {
                     val v = curFile.readText().trim().toLongOrNull()
@@ -275,17 +314,29 @@ class SystemTelemetryEngine(private val context: Context) {
                     }
                 }
             }
-            runCatching {
-                if (maxFile.canRead()) {
-                    val v = maxFile.readText().trim().toLongOrNull()
-                    if (v != null && v > maxKhz) {
-                        maxKhz = v
+            if (maxKhz == 0L) {
+                val maxFile = File("/sys/devices/system/cpu/cpu$i/cpufreq/cpuinfo_max_freq")
+                runCatching {
+                    if (maxFile.canRead()) {
+                        val v = maxFile.readText().trim().toLongOrNull()
+                        if (v != null && v > maxKhz) {
+                            maxKhz = v
+                        }
                     }
                 }
             }
         }
 
-        val curMhz = if (countCur > 0) ((sumCurKhz / countCur) / 1000L).toInt() else 0
+        cpuSysfsChecked = true
+        if (countCur == 0) {
+            cpuSysfsReadable = false
+            return 0 to 0
+        }
+        if (maxKhz > 0L) {
+            cachedMaxCpuKhz = maxKhz
+        }
+
+        val curMhz = ((sumCurKhz / countCur) / 1000L).toInt()
         val maxMhz = if (maxKhz > 0) (maxKhz / 1000L).toInt() else 0
         return curMhz to maxMhz
     }

@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.util.LruCache
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -28,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +53,20 @@ import com.example.R
 import com.example.data.model.TelemetrySample
 import com.example.data.model.ThermalLevel
 import com.example.ui.theme.TelemetryNumberLarge
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+private object AppIconBitmapCache {
+    private val cache = LruCache<String, ImageBitmap>(128)
+
+    fun get(packageName: String): ImageBitmap? = synchronized(cache) {
+        cache.get(packageName)
+    }
+
+    fun put(packageName: String, bitmap: ImageBitmap) = synchronized(cache) {
+        cache.put(packageName, bitmap)
+    }
+}
 
 @Composable
 fun PastelArcGauge(
@@ -65,13 +81,16 @@ fun PastelArcGauge(
     val animatedProgress by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessLow
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow
         ),
         label = "arc_gauge_progress"
     )
 
     val secondaryColor = MaterialTheme.colorScheme.secondary
+    val arcBrush = remember(secondaryColor, accentColor) {
+        Brush.sweepGradient(colors = listOf(secondaryColor, accentColor, accentColor))
+    }
 
     Box(
         modifier = modifier.size(size),
@@ -82,6 +101,7 @@ fun PastelArcGauge(
             val inset = strokeWidth / 2f + 4f
             val arcSize = Size(this.size.width - inset * 2, this.size.height - inset * 2)
             val topLeft = Offset(inset, inset)
+            val strokeStyle = Stroke(width = strokeWidth, cap = StrokeCap.Round)
 
             drawArc(
                 color = trackColor,
@@ -90,19 +110,17 @@ fun PastelArcGauge(
                 useCenter = false,
                 topLeft = topLeft,
                 size = arcSize,
-                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                style = strokeStyle
             )
 
             drawArc(
-                brush = Brush.sweepGradient(
-                    colors = listOf(secondaryColor, accentColor, accentColor)
-                ),
+                brush = arcBrush,
                 startAngle = 145f,
                 sweepAngle = 250f * animatedProgress,
                 useCenter = false,
                 topLeft = topLeft,
                 size = arcSize,
-                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                style = strokeStyle
             )
         }
 
@@ -129,6 +147,12 @@ fun PastelSparklineChart(
     val tempColor = MaterialTheme.colorScheme.tertiary
     val ramColor = MaterialTheme.colorScheme.primary
     val gridColor = MaterialTheme.colorScheme.outlineVariant
+    val ramPath = remember { Path() }
+    val ramFill = remember { Path() }
+    val tempPath = remember { Path() }
+    val fillBrush = remember(ramColor) {
+        Brush.verticalGradient(colors = listOf(ramColor.copy(alpha = 0.22f), Color.Transparent))
+    }
 
     Canvas(
         modifier = modifier
@@ -153,8 +177,10 @@ fun PastelSparklineChart(
 
         val stepX = w / (samples.size - 1).coerceAtLeast(1)
 
-        val ramPath = Path()
-        val ramFill = Path()
+        ramPath.reset()
+        ramFill.reset()
+        tempPath.reset()
+
         samples.forEachIndexed { idx, s ->
             val x = idx * stepX
             val normalized = (s.ramPercent / 100f).coerceIn(0f, 1f)
@@ -177,19 +203,13 @@ fun PastelSparklineChart(
             }
         }
 
-        drawPath(
-            path = ramFill,
-            brush = Brush.verticalGradient(
-                colors = listOf(ramColor.copy(alpha = 0.22f), Color.Transparent)
-            )
-        )
+        drawPath(path = ramFill, brush = fillBrush)
         drawPath(
             path = ramPath,
             color = ramColor,
             style = Stroke(width = 5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
 
-        val tempPath = Path()
         samples.forEachIndexed { idx, s ->
             val x = idx * stepX
             val normalized = ((s.tempCelsius - 22f) / 28f).coerceIn(0f, 1f)
@@ -275,16 +295,28 @@ fun AppIconThumbnail(
     size: Dp = 46.dp
 ) {
     val context = LocalContext.current
-    val bitmap: ImageBitmap? = remember(packageName) {
-        runCatching {
-            val drawable = context.packageManager.getApplicationIcon(packageName)
-            drawableToBitmap(drawable, 84).asImageBitmap()
-        }.getOrNull()
+    val bitmap by produceState<ImageBitmap?>(
+        initialValue = AppIconBitmapCache.get(packageName),
+        key1 = packageName
+    ) {
+        if (value == null) {
+            val loaded = withContext(Dispatchers.IO) {
+                runCatching {
+                    val drawable = context.packageManager.getApplicationIcon(packageName)
+                    drawableToBitmap(drawable, 84).asImageBitmap()
+                }.getOrNull()
+            }
+            if (loaded != null) {
+                AppIconBitmapCache.put(packageName, loaded)
+                value = loaded
+            }
+        }
     }
 
-    if (bitmap != null) {
+    val activeBitmap = bitmap
+    if (activeBitmap != null) {
         Image(
-            bitmap = bitmap,
+            bitmap = activeBitmap,
             contentDescription = label,
             modifier = modifier
                 .size(size)
@@ -309,7 +341,10 @@ fun AppIconThumbnail(
 
 private fun drawableToBitmap(drawable: Drawable, sizePx: Int): Bitmap {
     if (drawable is BitmapDrawable && drawable.bitmap != null) {
-        return drawable.bitmap
+        val src = drawable.bitmap
+        if (src.width <= sizePx * 2 && src.height <= sizePx * 2) {
+            return src
+        }
     }
     val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bmp)

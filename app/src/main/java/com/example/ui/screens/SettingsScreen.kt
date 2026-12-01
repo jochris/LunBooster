@@ -1,5 +1,10 @@
 package com.example.ui.screens
 
+import android.graphics.Bitmap
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -54,16 +59,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.QuickChatAppEntity
-import com.example.data.model.AppIconVariant
 import com.example.data.model.AppUpdateInfo
 import com.example.data.model.DarkModeOption
 import com.example.data.model.InstalledAppInfo
@@ -84,7 +89,10 @@ fun SettingsScreen(
     installedApps: List<InstalledAppInfo>,
     onSelectPalette: (ThemePalette) -> Unit,
     onSelectDarkMode: (DarkModeOption) -> Unit,
-    onSelectIconVariant: (AppIconVariant) -> Unit,
+    customAppIcon: Bitmap? = null,
+    onUploadCustomIcon: (Uri) -> Unit = {},
+    onResetCustomIcon: () -> Unit = {},
+    onPinCustomIconShortcut: () -> Unit = {},
     onSelectOverlayStyle: (OverlayStyle) -> Unit,
     onSelectOverlaySide: (OverlaySide) -> Unit,
     onToggleQuickChatApp: (QuickChatAppEntity, Boolean) -> Unit,
@@ -96,18 +104,22 @@ fun SettingsScreen(
     onGrantNotifications: () -> Unit,
     onOpenFreeformSettings: () -> Unit,
     onPinWidget: () -> Unit,
-    currentAppVersion: String = "1.0.0",
-    githubRepo: String = "",
+    currentAppVersion: String = "1.2.0",
     availableUpdate: AppUpdateInfo? = null,
     isCheckingUpdate: Boolean = false,
-    onSaveGitHubRepoAndCheck: (String) -> Unit = {},
     onCheckForUpdates: () -> Unit = {},
-    onTestUpdateNotification: () -> Unit = {},
     onDownloadUpdate: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showChatPicker by remember { mutableStateOf(false) }
-    var repoInput by remember(githubRepo) { mutableStateOf(githubRepo) }
+    val iconPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+        onResult = { uri ->
+            if (uri != null) {
+                onUploadCustomIcon(uri)
+            }
+        }
+    )
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -242,63 +254,98 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        val iconChoices = listOf(
-                            Triple(AppIconVariant.LAVENDER, R.string.icon_lavender, R.drawable.ic_launcher_logo),
-                            Triple(AppIconVariant.MINT, R.string.icon_mint, R.drawable.ic_launcher_mint),
-                            Triple(AppIconVariant.SAKURA, R.string.icon_sakura, R.drawable.ic_launcher_sakura),
-                            Triple(AppIconVariant.MIDNIGHT, R.string.icon_midnight, R.drawable.ic_launcher_midnight)
-                        )
-                        iconChoices.forEach { (variant, nameRes, drawableRes) ->
-                            val selected = preferences.iconVariant == variant
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Box(
                                 modifier = Modifier
-                                    .weight(1f)
+                                    .size(58.dp)
                                     .clip(RoundedCornerShape(16.dp))
-                                    .clickable { onSelectIconVariant(variant) }
-                                    .padding(vertical = 6.dp)
-                                    .testTag("app_icon_${variant.name.lowercase()}")
+                                    .background(Color.White)
+                                    .border(
+                                        width = 1.5.dp,
+                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                                        shape = RoundedCornerShape(16.dp)
+                                    )
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(54.dp)
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .border(
-                                            width = if (selected) 2.5.dp else 1.dp,
-                                            color = if (selected) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.outlineVariant
-                                            },
-                                            shape = RoundedCornerShape(16.dp)
-                                        )
-                                ) {
+                                if (customAppIcon != null) {
                                     Image(
-                                        painter = painterResource(id = drawableRes),
-                                        contentDescription = stringResource(nameRes),
+                                        bitmap = customAppIcon.asImageBitmap(),
+                                        contentDescription = stringResource(R.string.icon_custom_label),
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Image(
+                                        painter = painterResource(id = R.drawable.ic_launcher_logo),
+                                        contentDescription = stringResource(R.string.icon_default_label),
+                                        contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize()
                                     )
                                 }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = stringResource(nameRes),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.primary
+                                    text = if (customAppIcon != null) {
+                                        stringResource(R.string.icon_custom_label)
                                     } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                        stringResource(R.string.icon_default_label)
                                     },
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold
                                 )
+                                Text(
+                                    text = stringResource(R.string.icon_custom_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilledTonalButton(
+                                onClick = {
+                                    iconPickerLauncher.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                    )
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                modifier = Modifier.testTag("upload_custom_icon_button")
+                            ) {
+                                Text(stringResource(R.string.icon_upload_btn))
+                            }
+
+                            if (customAppIcon != null) {
+                                FilledTonalButton(
+                                    onClick = onPinCustomIconShortcut,
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                    modifier = Modifier.testTag("pin_custom_icon_shortcut_button")
+                                ) {
+                                    Text(stringResource(R.string.icon_pin_shortcut_btn))
+                                }
+
+                                TextButton(
+                                    onClick = onResetCustomIcon,
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                    modifier = Modifier.testTag("reset_custom_icon_button")
+                                ) {
+                                    Text(stringResource(R.string.icon_reset_btn))
+                                }
                             }
                         }
                     }

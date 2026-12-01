@@ -3,6 +3,8 @@ package com.example.ui.viewmodel
 import android.app.Application
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -94,7 +96,7 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
         initialValue = emptyList()
     )
 
-    private val _telemetry = MutableStateFlow(telemetryEngine.captureSnapshot())
+    private val _telemetry = MutableStateFlow(TelemetrySnapshot())
     val telemetry: StateFlow<TelemetrySnapshot> = _telemetry.asStateFlow()
 
     private val _telemetryHistory = MutableStateFlow<List<TelemetrySample>>(emptyList())
@@ -132,6 +134,9 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
     private val _githubRepo = MutableStateFlow(appUpdateManager.getGitHubRepo())
     val githubRepo: StateFlow<String> = _githubRepo.asStateFlow()
 
+    private val _customAppIcon = MutableStateFlow<Bitmap?>(null)
+    val customAppIcon: StateFlow<Bitmap?> = _customAppIcon.asStateFlow()
+
     val currentAppVersion: String = appUpdateManager.getCurrentVersionName()
 
     private var telemetryJob: Job? = null
@@ -139,6 +144,9 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
 
     init {
         thermalNotifier.ensureChannels()
+        viewModelScope.launch(Dispatchers.IO) {
+            _customAppIcon.value = boostEngine.loadCustomAppIconBitmap()
+        }
         refreshInstalledAppsAndSeed()
         startTelemetryPolling()
         checkForAppUpdates(userInitiated = false)
@@ -209,7 +217,7 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
                     thresholdC = currentPrefs.thermalThresholdCelsius,
                     enabled = currentPrefs.thermalAlertEnabled
                 )
-                delay(2000)
+                delay(2500)
             }
         }
     }
@@ -252,7 +260,9 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
                         triggerSource = triggerSource
                     )
                 )
-                _telemetry.value = withContext(Dispatchers.IO) { telemetryEngine.captureSnapshot() }
+                _telemetry.value = withContext(Dispatchers.IO) {
+                    telemetryEngine.captureSnapshot(forceRefreshSlowMetrics = true)
+                }
                 LunBoosterWidgetProvider.requestRefreshAll(appContext)
                 _snackbarMessage.value = appContext.getString(
                     R.string.boost_summary_format,
@@ -268,7 +278,9 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
     fun cleanCacheOnly() {
         viewModelScope.launch {
             val cleaned = boostEngine.cleanAppCache()
-            _telemetry.value = withContext(Dispatchers.IO) { telemetryEngine.captureSnapshot() }
+            _telemetry.value = withContext(Dispatchers.IO) {
+                telemetryEngine.captureSnapshot(forceRefreshSlowMetrics = true)
+            }
             _snackbarMessage.value = appContext.getString(R.string.boost_summary_format, 0, cleaned)
         }
     }
@@ -442,12 +454,30 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch { repository.setDarkModeOption(option) }
     }
 
-    fun selectAppIcon(variant: AppIconVariant) {
+    fun uploadCustomAppIcon(uri: Uri) {
         viewModelScope.launch {
-            repository.setIconVariant(variant)
-            boostEngine.switchAppIcon(variant)
-            _snackbarMessage.value = appContext.getString(R.string.icon_changed_note)
+            val savedBitmap = boostEngine.saveCustomAppIcon(uri)
+            if (savedBitmap != null) {
+                _customAppIcon.value = savedBitmap
+                FloatingBoosterService.refreshStyle(appContext)
+                _snackbarMessage.value = appContext.getString(R.string.icon_changed_note)
+            } else {
+                _snackbarMessage.value = appContext.getString(R.string.icon_upload_failed_note)
+            }
         }
+    }
+
+    fun resetCustomAppIcon() {
+        viewModelScope.launch {
+            boostEngine.resetCustomAppIcon()
+            _customAppIcon.value = null
+            FloatingBoosterService.refreshStyle(appContext)
+            _snackbarMessage.value = appContext.getString(R.string.icon_reset_note)
+        }
+    }
+
+    fun pinCustomIconShortcut() {
+        boostEngine.pinCustomAppIconShortcut(_customAppIcon.value)
     }
 
     fun setOverlayStyle(style: OverlayStyle) {

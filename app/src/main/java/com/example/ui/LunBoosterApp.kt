@@ -108,7 +108,7 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
     val availableUpdate by viewModel.availableUpdate.collectAsStateWithLifecycle()
     val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsStateWithLifecycle()
-    val githubRepo by viewModel.githubRepo.collectAsStateWithLifecycle()
+    val customAppIcon by viewModel.customAppIcon.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     val navController = rememberNavController()
@@ -235,22 +235,10 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                         navController = navController,
                         startDestination = ROUTE_DASHBOARD,
                         modifier = Modifier.weight(1f),
-                        enterTransition = {
-                            fadeIn(animationSpec = tween(220)) + slideIntoContainer(
-                                towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                                animationSpec = tween(220),
-                                initialOffset = { it / 16 }
-                            )
-                        },
-                        exitTransition = {
-                            fadeOut(animationSpec = tween(180))
-                        },
-                        popEnterTransition = {
-                            fadeIn(animationSpec = tween(220))
-                        },
-                        popExitTransition = {
-                            fadeOut(animationSpec = tween(180))
-                        }
+                        enterTransition = { fadeIn(animationSpec = tween(140)) },
+                        exitTransition = { fadeOut(animationSpec = tween(110)) },
+                        popEnterTransition = { fadeIn(animationSpec = tween(140)) },
+                        popExitTransition = { fadeOut(animationSpec = tween(110)) }
                     ) {
                         composable(ROUTE_DASHBOARD) {
                             DashboardScreen(
@@ -314,7 +302,10 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                                 installedApps = installedApps,
                                 onSelectPalette = { viewModel.setThemePalette(it) },
                                 onSelectDarkMode = { viewModel.setDarkModeOption(it) },
-                                onSelectIconVariant = { viewModel.selectAppIcon(it) },
+                                customAppIcon = customAppIcon,
+                                onUploadCustomIcon = { viewModel.uploadCustomAppIcon(it) },
+                                onResetCustomIcon = { viewModel.resetCustomAppIcon() },
+                                onPinCustomIconShortcut = { viewModel.pinCustomIconShortcut() },
                                 onSelectOverlayStyle = { viewModel.setOverlayStyle(it) },
                                 onSelectOverlaySide = { viewModel.setOverlaySide(it) },
                                 onToggleQuickChatApp = { app, enabled ->
@@ -329,19 +320,9 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                                 onOpenFreeformSettings = { viewModel.openDeveloperOptionsForFreeform() },
                                 onPinWidget = { viewModel.requestPinHomeWidget() },
                                 currentAppVersion = viewModel.currentAppVersion,
-                                githubRepo = githubRepo,
                                 availableUpdate = availableUpdate,
                                 isCheckingUpdate = isCheckingUpdate,
-                                onSaveGitHubRepoAndCheck = { viewModel.saveGitHubRepoAndCheck(it) },
                                 onCheckForUpdates = { viewModel.checkForAppUpdates(userInitiated = true) },
-                                onTestUpdateNotification = {
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                        !permissions.hasNotificationPermission
-                                    ) {
-                                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    }
-                                    viewModel.triggerTestUpdateNotification()
-                                },
                                 onDownloadUpdate = { viewModel.downloadLatestUpdate() }
                             )
                         }
