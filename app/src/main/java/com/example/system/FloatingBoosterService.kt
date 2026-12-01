@@ -15,6 +15,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
+import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
@@ -101,7 +102,9 @@ class FloatingBoosterService : Service() {
     private var ramStatView: TextView? = null
     private var tempStatView: TextView? = null
     private var pingStatView: TextView? = null
-    private var focusButtonView: TextView? = null
+    private var focusButtonContainer: LinearLayout? = null
+    private var focusButtonIcon: ImageView? = null
+    private var focusButtonText: TextView? = null
     private var shownFreeformHint = false
 
     private var batteryReceiverRegistered = false
@@ -394,6 +397,18 @@ class FloatingBoosterService : Service() {
         val enabledChats = withContext(Dispatchers.IO) {
             database.quickChatAppDao().getEnabledNow()
         }
+        val chatIcons = withContext(Dispatchers.IO) {
+            enabledChats.associate { app ->
+                app.packageName to runCatching {
+                    packageManager.getApplicationIcon(app.packageName)
+                }.getOrNull()
+            }
+        }
+        val customBitmap = withContext(Dispatchers.IO) {
+            boostEngine.loadCustomAppIconBitmap()
+        }
+        val activeGame = boostEngine.getActiveGamingSession()
+        val isOutsideGame = boostEngine.isOutsideActiveGame()
 
         val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -403,7 +418,7 @@ class FloatingBoosterService : Service() {
         }
 
         val params = WindowManager.LayoutParams(
-            dp(296),
+            dp(304),
             WindowManager.LayoutParams.WRAP_CONTENT,
             overlayType,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
@@ -418,21 +433,25 @@ class FloatingBoosterService : Service() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(14))
+            setPadding(dp(14), dp(14), dp(14), dp(14))
             background = GradientDrawable().apply {
-                setColor(Color.argb(245, 29, 27, 42))
-                cornerRadius = dp(24).toFloat()
-                setStroke(dp(1), Color.argb(180, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+                setColor(Color.argb(248, 24, 23, 36))
+                cornerRadius = dp(22).toFloat()
+                setStroke(
+                    dp(1),
+                    Color.argb(165, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+                )
             }
-            elevation = dp(10).toFloat()
+            elevation = dp(12).toFloat()
         }
 
-        val customBitmap = withContext(Dispatchers.IO) {
-            boostEngine.loadCustomAppIconBitmap()
-        }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
         val headerLogo = ImageView(this).apply {
             if (customBitmap != null) {
@@ -446,23 +465,43 @@ class FloatingBoosterService : Service() {
                 cornerRadius = dp(8).toFloat()
             }
             clipToOutline = true
-            layoutParams = LinearLayout.LayoutParams(dp(24), dp(24)).apply {
-                marginEnd = dp(8)
+            layoutParams = LinearLayout.LayoutParams(dp(28), dp(28)).apply {
+                marginEnd = dp(10)
             }
             contentDescription = getString(R.string.app_name)
+        }
+
+        val titleColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         val title = TextView(this).apply {
             text = getString(R.string.app_name)
             setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setTypeface(null, Typeface.BOLD)
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
         }
-        val collapseBtn = makePillButton("—", Color.argb(50, 255, 255, 255), Color.WHITE) {
+        titleColumn.addView(title)
+
+        if (activeGame != null && activeGame.gameName.isNotBlank()) {
+            val subtitle = TextView(this).apply {
+                text = activeGame.gameName
+                setTextColor(Color.rgb(140, 227, 194))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            }
+            titleColumn.addView(subtitle)
+        }
+
+        val collapseBtn = makePillButton("—", Color.argb(42, 255, 255, 255), Color.WHITE) {
             serviceScope.launch { showCollapsedHandle() }
         }
         header.addView(headerLogo)
-        header.addView(title)
+        header.addView(titleColumn)
         header.addView(collapseBtn)
         root.addView(header)
 
@@ -471,11 +510,11 @@ class FloatingBoosterService : Service() {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(10) }
+            ).apply { topMargin = dp(12) }
         }
-        val ramCard = createMetricBox(getString(R.string.widget_ram), accentColor)
-        val tempCard = createMetricBox(getString(R.string.widget_temp), Color.rgb(242, 163, 121))
-        val pingCard = createMetricBox(getString(R.string.badge_ping), Color.rgb(140, 227, 194))
+        val ramCard = createMetricBox(getString(R.string.widget_ram), accentColor, includeMarginEnd = true)
+        val tempCard = createMetricBox(getString(R.string.widget_temp), Color.rgb(242, 163, 121), includeMarginEnd = true)
+        val pingCard = createMetricBox(getString(R.string.badge_ping), Color.rgb(140, 227, 194), includeMarginEnd = false)
         ramStatView = ramCard.second
         tempStatView = tempCard.second
         pingStatView = pingCard.second
@@ -492,56 +531,45 @@ class FloatingBoosterService : Service() {
             ).apply { topMargin = dp(10) }
         }
 
-        val boostBtn = TextView(this).apply {
-            text = getString(R.string.widget_boost_btn)
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setTypeface(null, Typeface.BOLD)
-            gravity = Gravity.CENTER
-            compoundDrawablePadding = dp(6)
-            ContextCompat.getDrawable(context, R.drawable.ic_lun_boost_rocket)?.mutate()?.let { d ->
-                d.setBounds(0, 0, dp(16), dp(16))
-                d.setTint(Color.WHITE)
-                setCompoundDrawables(d, null, null, null)
-            }
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = GradientDrawable().apply {
-                setColor(accentColor)
-                cornerRadius = dp(14).toFloat()
-            }
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            setOnClickListener {
-                serviceScope.launch {
-                    val result = boostEngine.performBoost(cleanCache = true)
-                    withContext(Dispatchers.IO) {
-                        database.boostSessionLogDao().insertLog(
-                            BoostSessionLogEntity(
-                                ramFreedMb = result.ramFreedMb,
-                                cacheCleanedMb = result.cacheCleanedMb,
-                                temperatureBeforeC = result.tempBeforeC,
-                                temperatureAfterC = result.tempAfterC,
-                                triggerSource = "Overlay"
-                            )
+        val boostBtn = createIconActionButton(
+            label = getString(R.string.widget_boost_btn),
+            iconRes = R.drawable.ic_lun_boost_rocket,
+            textColor = Color.WHITE,
+            iconTint = Color.WHITE,
+            bgColor = accentColor,
+            strokeColor = null,
+            heightDp = 38,
+            weight = 1f,
+            marginStartDp = 0
+        ) {
+            serviceScope.launch {
+                val result = boostEngine.performBoost(cleanCache = true)
+                withContext(Dispatchers.IO) {
+                    database.boostSessionLogDao().insertLog(
+                        BoostSessionLogEntity(
+                            ramFreedMb = result.ramFreedMb,
+                            cacheCleanedMb = result.cacheCleanedMb,
+                            temperatureBeforeC = result.tempBeforeC,
+                            temperatureAfterC = result.tempAfterC,
+                            triggerSource = "Overlay"
                         )
-                    }
-                    LunBoosterWidgetProvider.requestRefreshAll(applicationContext)
-                    Toast.makeText(
-                        applicationContext,
-                        getString(R.string.overlay_boost_done, result.ramFreedMb),
-                        Toast.LENGTH_SHORT
-                    ).show()
-                    updatePanelTelemetry()
+                    )
                 }
+                LunBoosterWidgetProvider.requestRefreshAll(applicationContext)
+                Toast.makeText(
+                    applicationContext,
+                    getString(R.string.overlay_boost_done, result.ramFreedMb),
+                    Toast.LENGTH_SHORT
+                ).show()
+                updatePanelTelemetry()
             }
         }
 
-        val focusBtn = TextView(this).apply {
-            text = getString(R.string.focus_mode_title)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setTypeface(null, Typeface.BOLD)
+        val focusContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+            setPadding(dp(10), 0, dp(10), 0)
+            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply {
                 marginStart = dp(8)
             }
             setOnClickListener {
@@ -553,29 +581,51 @@ class FloatingBoosterService : Service() {
                 }
             }
         }
-        focusButtonView = focusBtn
+        val focusIcon = ImageView(this).apply {
+            setImageResource(R.drawable.ic_lun_focus_shield)
+            layoutParams = LinearLayout.LayoutParams(dp(15), dp(15)).apply {
+                marginEnd = dp(6)
+            }
+        }
+        val focusText = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTypeface(null, Typeface.BOLD)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        focusContainer.addView(focusIcon)
+        focusContainer.addView(focusText)
+
+        focusButtonContainer = focusContainer
+        focusButtonIcon = focusIcon
+        focusButtonText = focusText
         updateFocusButtonStyle(containerColor, accentColor)
 
         actionsRow.addView(boostBtn)
-        actionsRow.addView(focusBtn)
+        actionsRow.addView(focusContainer)
         root.addView(actionsRow)
 
-        val chatLabel = TextView(this).apply {
-            text = getString(R.string.overlay_quick_chat_label)
-            setTextColor(Color.rgb(190, 185, 215))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            setTypeface(null, Typeface.BOLD)
+        val chatHeaderRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(12) }
         }
-        root.addView(chatLabel)
+        val chatLabel = TextView(this).apply {
+            text = getString(R.string.overlay_quick_chat_label)
+            setTextColor(Color.rgb(185, 180, 210))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setTypeface(null, Typeface.BOLD)
+        }
+        chatHeaderRow.addView(chatLabel)
+        root.addView(chatHeaderRow)
 
         if (enabledChats.isEmpty()) {
             val hint = TextView(this).apply {
                 text = getString(R.string.overlay_no_chat_apps)
-                setTextColor(Color.rgb(165, 160, 190))
+                setTextColor(Color.rgb(155, 150, 180))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                 setPadding(0, dp(6), 0, dp(4))
             }
@@ -591,25 +641,27 @@ class FloatingBoosterService : Service() {
             val chatRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
             }
-            enabledChats.forEach { chatApp ->
+            enabledChats.forEachIndexed { index, chatApp ->
+                val isLast = index == enabledChats.lastIndex
                 val item = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER_HORIZONTAL
-                    setPadding(dp(8), dp(6), dp(8), dp(6))
+                    setPadding(dp(6), dp(8), dp(6), dp(8))
                     background = GradientDrawable().apply {
-                        setColor(Color.argb(42, 255, 255, 255))
+                        setColor(Color.argb(34, 255, 255, 255))
                         cornerRadius = dp(14).toFloat()
+                        setStroke(dp(1), Color.argb(30, 255, 255, 255))
                     }
                     layoutParams = LinearLayout.LayoutParams(
                         dp(64),
                         LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply { marginEnd = dp(8) }
+                    ).apply {
+                        marginEnd = if (isLast) 0 else dp(8)
+                    }
 
                     val iconView = ImageView(context).apply {
                         layoutParams = LinearLayout.LayoutParams(dp(30), dp(30))
-                        val appIcon = runCatching {
-                            packageManager.getApplicationIcon(chatApp.packageName)
-                        }.getOrNull()
+                        val appIcon = chatIcons[chatApp.packageName]
                         if (appIcon != null) {
                             setImageDrawable(appIcon)
                         } else {
@@ -621,13 +673,14 @@ class FloatingBoosterService : Service() {
                     val nameView = TextView(context).apply {
                         text = chatApp.label
                         maxLines = 1
-                        setTextColor(Color.WHITE)
+                        ellipsize = TextUtils.TruncateAt.END
+                        setTextColor(Color.rgb(235, 233, 245))
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
                         gravity = Gravity.CENTER
                         layoutParams = LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.MATCH_PARENT,
                             LinearLayout.LayoutParams.WRAP_CONTENT
-                        ).apply { topMargin = dp(4) }
+                        ).apply { topMargin = dp(5) }
                     }
                     addView(iconView)
                     addView(nameView)
@@ -654,34 +707,25 @@ class FloatingBoosterService : Service() {
             root.addView(scrollView)
         }
 
-        val activeGame = boostEngine.getActiveGamingSession()
-        if (activeGame != null && activeGame.packageName.isNotBlank()) {
-            val backToGameBtn = TextView(this).apply {
-                text = getString(R.string.overlay_back_to_game, activeGame.gameName)
-                setTextColor(Color.WHITE)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                setTypeface(null, Typeface.BOLD)
-                gravity = Gravity.CENTER
-                compoundDrawablePadding = dp(6)
-                ContextCompat.getDrawable(context, R.drawable.ic_lun_nav_games)?.mutate()?.let { d ->
-                    d.setBounds(0, 0, dp(15), dp(15))
-                    d.setTint(Color.WHITE)
-                    setCompoundDrawables(d, null, null, null)
-                }
-                setPadding(dp(12), dp(8), dp(12), dp(8))
-                background = GradientDrawable().apply {
-                    setColor(Color.argb(65, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
-                    cornerRadius = dp(12).toFloat()
-                    setStroke(dp(1), Color.argb(140, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
-                }
+        if (activeGame != null && activeGame.packageName.isNotBlank() && isOutsideGame) {
+            val backToGameBtn = createIconActionButton(
+                label = getString(R.string.overlay_back_to_game, activeGame.gameName),
+                iconRes = R.drawable.ic_lun_nav_games,
+                textColor = Color.WHITE,
+                iconTint = Color.WHITE,
+                bgColor = Color.argb(72, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)),
+                strokeColor = Color.argb(160, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)),
+                heightDp = 36,
+                weight = 0f,
+                marginStartDp = 0
+            ) {
+                boostEngine.launchGame(activeGame.packageName)
+                serviceScope.launch { showCollapsedHandle() }
+            }.apply {
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
+                    dp(36)
                 ).apply { topMargin = dp(10) }
-                setOnClickListener {
-                    boostEngine.launchGame(activeGame.packageName)
-                    serviceScope.launch { showCollapsedHandle() }
-                }
             }
             root.addView(backToGameBtn)
         }
@@ -695,53 +739,52 @@ class FloatingBoosterService : Service() {
             ).apply { topMargin = dp(10) }
         }
 
-        val restoreBtn = TextView(this).apply {
-            text = getString(R.string.restore_normal_button)
-            setTextColor(Color.rgb(140, 227, 194))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            setTypeface(null, Typeface.BOLD)
-            gravity = Gravity.CENTER
-            compoundDrawablePadding = dp(5)
-            ContextCompat.getDrawable(context, R.drawable.ic_lun_restore_normal)?.mutate()?.let { d ->
-                d.setBounds(0, 0, dp(14), dp(14))
-                d.setTint(Color.rgb(140, 227, 194))
-                setCompoundDrawables(d, null, null, null)
-            }
-            setPadding(dp(10), dp(7), dp(10), dp(7))
-            background = GradientDrawable().apply {
-                setColor(Color.argb(38, 140, 227, 194))
-                cornerRadius = dp(12).toFloat()
-            }
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.2f)
-            setOnClickListener {
-                boostEngine.restoreNormalMode(stopOverlay = false)
-                Toast.makeText(
-                    applicationContext,
-                    getString(R.string.restore_normal_done),
-                    Toast.LENGTH_SHORT
-                ).show()
-                stopOverlayAndSelf()
-            }
+        val mintColor = Color.rgb(140, 227, 194)
+        val restoreBtn = createIconActionButton(
+            label = getString(R.string.restore_normal_button),
+            iconRes = R.drawable.ic_lun_restore_normal,
+            textColor = mintColor,
+            iconTint = mintColor,
+            bgColor = Color.argb(34, 140, 227, 194),
+            strokeColor = Color.argb(75, 140, 227, 194),
+            heightDp = 34,
+            weight = 1f,
+            marginStartDp = 0,
+            textSizeSp = 11f,
+            iconSizeDp = 13
+        ) {
+            boostEngine.restoreNormalMode(stopOverlay = false)
+            Toast.makeText(
+                applicationContext,
+                getString(R.string.restore_normal_done),
+                Toast.LENGTH_SHORT
+            ).show()
+            stopOverlayAndSelf()
         }
 
-        val openAppBtn = TextView(this).apply {
-            text = getString(R.string.overlay_open_app)
-            setTextColor(Color.rgb(197, 187, 255))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            gravity = Gravity.CENTER
-            setPadding(dp(8), dp(7), dp(8), dp(7))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginStart = dp(6)
-            }
-            setOnClickListener {
-                startActivity(
-                    Intent(applicationContext, MainActivity::class.java).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                    }
-                )
-                serviceScope.launch { showCollapsedHandle() }
-            }
+        val openAppColor = Color.rgb(205, 196, 255)
+        val openAppBtn = createIconActionButton(
+            label = getString(R.string.overlay_open_app),
+            iconRes = R.drawable.ic_lun_nav_dashboard,
+            textColor = openAppColor,
+            iconTint = openAppColor,
+            bgColor = Color.argb(30, 255, 255, 255),
+            strokeColor = Color.argb(55, 255, 255, 255),
+            heightDp = 34,
+            weight = 1f,
+            marginStartDp = 8,
+            textSizeSp = 11f,
+            iconSizeDp = 13
+        ) {
+            boostEngine.markOutsideActiveGame(true)
+            startActivity(
+                Intent(applicationContext, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                }
+            )
+            serviceScope.launch { showCollapsedHandle() }
         }
+
         footerRow.addView(restoreBtn)
         footerRow.addView(openAppBtn)
         root.addView(footerRow)
@@ -755,6 +798,57 @@ class FloatingBoosterService : Service() {
                 updatePanelTelemetry()
                 delay(2000)
             }
+        }
+    }
+
+    private fun createIconActionButton(
+        label: String,
+        iconRes: Int,
+        textColor: Int,
+        iconTint: Int,
+        bgColor: Int,
+        strokeColor: Int?,
+        heightDp: Int,
+        weight: Float,
+        marginStartDp: Int,
+        textSizeSp: Float = 12f,
+        iconSizeDp: Int = 15,
+        onClick: () -> Unit
+    ): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(10), 0, dp(10), 0)
+            background = GradientDrawable().apply {
+                setColor(bgColor)
+                cornerRadius = dp(12).toFloat()
+                if (strokeColor != null) {
+                    setStroke(dp(1), strokeColor)
+                }
+            }
+            if (weight > 0f) {
+                layoutParams = LinearLayout.LayoutParams(0, dp(heightDp), weight).apply {
+                    marginStart = dp(marginStartDp)
+                }
+            }
+            val icon = ImageView(context).apply {
+                setImageResource(iconRes)
+                setColorFilter(iconTint)
+                layoutParams = LinearLayout.LayoutParams(dp(iconSizeDp), dp(iconSizeDp)).apply {
+                    marginEnd = dp(6)
+                }
+            }
+            val text = TextView(context).apply {
+                text = label
+                setTextColor(textColor)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, textSizeSp)
+                setTypeface(null, Typeface.BOLD)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            }
+            addView(icon)
+            addView(text)
+            setOnClickListener { onClick() }
         }
     }
 
@@ -772,46 +866,58 @@ class FloatingBoosterService : Service() {
     private fun updateFocusButtonStyle(containerColor: Int, accentColor: Int) {
         val active = boostEngine.isFocusModeActive()
         val fgColor = if (active) Color.rgb(20, 28, 25) else Color.WHITE
-        focusButtonView?.apply {
+        focusButtonText?.apply {
             text = if (active) "DND ON" else getString(R.string.focus_mode_title)
             setTextColor(fgColor)
-            compoundDrawablePadding = dp(6)
-            ContextCompat.getDrawable(context, R.drawable.ic_lun_focus_shield)?.mutate()?.let { d ->
-                d.setBounds(0, 0, dp(16), dp(16))
-                d.setTint(fgColor)
-                setCompoundDrawables(d, null, null, null)
-            }
-            background = GradientDrawable().apply {
-                setColor(if (active) Color.rgb(140, 227, 194) else Color.argb(45, 255, 255, 255))
-                cornerRadius = dp(14).toFloat()
-                if (!active) setStroke(dp(1), Color.argb(90, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+        }
+        focusButtonIcon?.setColorFilter(fgColor)
+        focusButtonContainer?.background = GradientDrawable().apply {
+            setColor(if (active) Color.rgb(140, 227, 194) else Color.argb(40, 255, 255, 255))
+            cornerRadius = dp(12).toFloat()
+            if (!active) {
+                setStroke(
+                    dp(1),
+                    Color.argb(95, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+                )
             }
         }
     }
 
-    private fun createMetricBox(label: String, valueColor: Int): Pair<LinearLayout, TextView> {
+    private fun createMetricBox(
+        label: String,
+        valueColor: Int,
+        includeMarginEnd: Boolean
+    ): Pair<LinearLayout, TextView> {
         val valueTv = TextView(this).apply {
             text = "--"
             setTextColor(valueColor)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
             setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
+            maxLines = 1
             gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(2) }
         }
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(6), dp(8), dp(6), dp(8))
             background = GradientDrawable().apply {
-                setColor(Color.argb(38, 255, 255, 255))
-                cornerRadius = dp(14).toFloat()
+                setColor(Color.argb(34, 255, 255, 255))
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), Color.argb(26, 255, 255, 255))
             }
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginEnd = dp(6)
+                marginEnd = if (includeMarginEnd) dp(6) else 0
             }
             addView(TextView(context).apply {
                 text = label
-                setTextColor(Color.rgb(180, 175, 205))
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+                setTextColor(Color.rgb(175, 170, 200))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
+                setTypeface(null, Typeface.BOLD)
+                maxLines = 1
                 gravity = Gravity.CENTER
             })
             addView(valueTv)
@@ -830,15 +936,11 @@ class FloatingBoosterService : Service() {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
         setTypeface(null, Typeface.BOLD)
         gravity = Gravity.CENTER
-        setPadding(dp(10), dp(4), dp(10), dp(4))
         background = GradientDrawable().apply {
             setColor(bgColor)
             cornerRadius = dp(10).toFloat()
         }
-        layoutParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        )
+        layoutParams = LinearLayout.LayoutParams(dp(32), dp(28))
         setOnClickListener { onClick() }
     }
 
@@ -852,7 +954,9 @@ class FloatingBoosterService : Service() {
         ramStatView = null
         tempStatView = null
         pingStatView = null
-        focusButtonView = null
+        focusButtonContainer = null
+        focusButtonIcon = null
+        focusButtonText = null
     }
 
     private fun paletteColors(palette: ThemePalette): Pair<Int, Int> = when (palette) {

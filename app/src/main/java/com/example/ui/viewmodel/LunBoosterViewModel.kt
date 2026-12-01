@@ -172,11 +172,14 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
         val session = boostEngine.getActiveGamingSession()
         if (hasLeftAppSinceLaunch &&
             session != null &&
-            session.autoRestoreOnReturn &&
             System.currentTimeMillis() - session.startedAtMs >= 2500L
         ) {
-            hasLeftAppSinceLaunch = false
-            restoreNormalMode(stopOverlay = session.overlayStarted)
+            if (session.autoRestoreOnReturn) {
+                hasLeftAppSinceLaunch = false
+                restoreNormalMode(stopOverlay = session.overlayStarted)
+            } else {
+                boostEngine.markOutsideActiveGame(true)
+            }
         }
     }
 

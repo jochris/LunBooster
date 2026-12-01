@@ -58,6 +58,7 @@ class BoostAndFocusEngine(
         private const val KEY_SYNC_PAUSED = "sync_paused"
         private const val KEY_PREV_SYNC_AUTO = "prev_sync_auto"
         private const val KEY_OVERLAY_STARTED = "overlay_started"
+        private const val KEY_OUTSIDE_GAME = "outside_game"
 
         private val KNOWN_MESSENGER_PACKAGES = listOf(
             "com.whatsapp",
@@ -204,6 +205,7 @@ class BoostAndFocusEngine(
             .putBoolean(KEY_DND_CHANGED, dndChanged)
             .putBoolean(KEY_SYNC_PAUSED, syncPaused)
             .putBoolean(KEY_OVERLAY_STARTED, overlayStarted)
+            .putBoolean(KEY_OUTSIDE_GAME, false)
             .apply()
 
         return ActiveGamingSession(
@@ -215,6 +217,16 @@ class BoostAndFocusEngine(
             syncPaused = syncPaused,
             overlayStarted = overlayStarted
         )
+    }
+
+    fun markOutsideActiveGame(outside: Boolean) {
+        if (!sessionPrefs.getBoolean(KEY_ACTIVE, false)) return
+        sessionPrefs.edit().putBoolean(KEY_OUTSIDE_GAME, outside).apply()
+    }
+
+    fun isOutsideActiveGame(): Boolean {
+        return sessionPrefs.getBoolean(KEY_ACTIVE, false) &&
+            sessionPrefs.getBoolean(KEY_OUTSIDE_GAME, false)
     }
 
     fun getActiveGamingSession(): ActiveGamingSession? {
@@ -256,6 +268,7 @@ class BoostAndFocusEngine(
             .remove(KEY_DND_CHANGED)
             .remove(KEY_SYNC_PAUSED)
             .remove(KEY_OVERLAY_STARTED)
+            .remove(KEY_OUTSIDE_GAME)
             .apply()
 
         return active != null || hadDnd || hadSyncSaved
@@ -350,7 +363,10 @@ class BoostAndFocusEngine(
                 true
             }.getOrDefault(false)
 
-            if (freeformAttempt) return true
+            if (freeformAttempt) {
+                markOutsideActiveGame(true)
+                return true
+            }
         }
 
         return runCatching {
@@ -358,6 +374,7 @@ class BoostAndFocusEngine(
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             } ?: return false
             context.startActivity(fallbackIntent)
+            markOutsideActiveGame(true)
             true
         }.getOrDefault(false)
     }
@@ -367,6 +384,7 @@ class BoostAndFocusEngine(
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return runCatching {
             context.startActivity(intent)
+            markOutsideActiveGame(false)
             true
         }.getOrDefault(false)
     }
