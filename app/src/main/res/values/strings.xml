@@ -125,7 +125,7 @@
     <string name="overlay_side_left">Left</string>
     <string name="overlay_side_right">Right</string>
     <string name="freeform_support_yes">Freeform floating windows are enabled on this device.</string>
-    <string name="freeform_support_fallback">Freeform is off on this device, so chat apps open fullscreen. Enable \"Enable freeform windows\" in Developer Options for pop-up windows.</string>
+    <string name="freeform_support_fallback">Floating window mode is off. Open Developer Options, scroll down to the Apps section, turn on \"Enable freeform windows\" (Aktifkan jendela berformat bebas) and \"Force activities to be resizable\", then restart your phone once.</string>
     <string name="freeform_open_settings_btn">Developer Options</string>
     <string name="section_quick_chat">Quick Chat Apps</string>
     <string name="quick_chat_desc">Select messaging apps to show in the floating panel.</string>
@@ -155,7 +155,7 @@
     <string name="overlay_no_chat_apps">Add chat apps in Settings</string>
     <string name="overlay_open_app">Open App</string>
     <string name="overlay_back_to_game">Back to %1$s</string>
-    <string name="overlay_freeform_hint_toast">Freeform is off on this device. Use the panel button to return to your game.</string>
+    <string name="overlay_freeform_hint_toast">Turn on \"Enable freeform windows\" (Aktifkan jendela berformat bebas) in Developer Options and restart your phone for pop-up windows.</string>
 
     <string name="widget_description">RAM, temperature, and battery status</string>
     <string name="widget_boost_btn">Optimize</string>

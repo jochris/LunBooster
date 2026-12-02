@@ -124,9 +124,9 @@
     <string name="overlay_side_label">Posisi</string>
     <string name="overlay_side_left">Kiri</string>
     <string name="overlay_side_right">Kanan</string>
-    <string name="freeform_support_yes">Jendela mengambang (Freeform) aktif di perangkat ini.</string>
-    <string name="freeform_support_fallback">Freeform belum aktif di perangkat ini, sehingga aplikasi chat dibuka penuh. Aktifkan \"Enable freeform windows\" di Opsi Developer untuk tampilan mengambang.</string>
-    <string name="freeform_open_settings_btn">Opsi Developer</string>
+    <string name="freeform_support_yes">Jendela berformat bebas (Freeform) sudah aktif di perangkat ini.</string>
+    <string name="freeform_support_fallback">Jendela mengambang belum aktif. Buka Opsi Pengembang, gulir ke bagian Aplikasi paling bawah, nyalakan \"Aktifkan jendela berformat bebas\" (serta \"Paksa aktivitas agar dapat diubah ukurannya\" jika ada), lalu restart HP sekali.</string>
+    <string name="freeform_open_settings_btn">Opsi Pengembang</string>
     <string name="section_quick_chat">Aplikasi Pesan Cepat</string>
     <string name="quick_chat_desc">Pilih aplikasi pesan yang ditampilkan di panel mengambang.</string>
     <string name="manage_chat_apps">Tambah App</string>
@@ -155,7 +155,7 @@
     <string name="overlay_no_chat_apps">Tambahkan aplikasi pesan di Pengaturan</string>
     <string name="overlay_open_app">Buka App</string>
     <string name="overlay_back_to_game">Kembali ke %1$s</string>
-    <string name="overlay_freeform_hint_toast">Freeform belum aktif — gunakan tombol panel untuk kembali ke game.</string>
+    <string name="overlay_freeform_hint_toast">Nyalakan \"Aktifkan jendela berformat bebas\" di Opsi Pengembang lalu restart HP untuk tampilan mengambang.</string>
 
     <string name="widget_description">Status RAM, suhu, dan baterai</string>
     <string name="widget_boost_btn">Optimalkan</string>

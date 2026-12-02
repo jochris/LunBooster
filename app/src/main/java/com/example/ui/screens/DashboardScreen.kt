@@ -925,7 +925,7 @@ private fun BoostLogRow(log: BoostSessionLogEntity) {
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        painter = painterResource(id = R.drawable.ic_lun_boost_rocket),
+                        painter = painterResource(id = R.drawable.ic_lun_sparkle_history),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.size(18.dp)

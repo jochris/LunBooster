@@ -304,7 +304,9 @@ class BoostAndFocusEngine(
         val pm = context.packageManager
         val hasFeature = pm.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT)
         val devFreeformEnabled = runCatching {
-            Settings.Global.getInt(context.contentResolver, "enable_freeform_support", 0) == 1
+            val cr = context.contentResolver
+            Settings.Global.getInt(cr, "enable_freeform_support", 0) == 1 ||
+                Settings.Global.getInt(cr, "force_resizable_activities", 0) == 1
         }.getOrDefault(false)
         return hasFeature || devFreeformEnabled
     }
@@ -352,12 +354,22 @@ class BoostAndFocusEngine(
             val freeformAttempt = runCatching {
                 val options = ActivityOptions.makeBasic()
                 options.setLaunchBounds(bounds)
+                runCatching {
+                    val method = ActivityOptions::class.java.getMethod(
+                        "setLaunchWindowingMode",
+                        Int::class.javaPrimitiveType
+                    )
+                    method.invoke(options, 5)
+                }
                 val bundle = options.toBundle().apply {
-
                     putInt("android.activity.windowingMode", 5)
                 }
                 val freeformIntent = Intent(launchIntent).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+                    addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
+                            Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT
+                    )
                 }
                 context.startActivity(freeformIntent, bundle)
                 true
