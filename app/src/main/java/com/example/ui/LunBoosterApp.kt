@@ -104,6 +104,7 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
     val isFocusModeActive by viewModel.isFocusModeActive.collectAsStateWithLifecycle()
     val isFloatingOverlayActive by viewModel.isFloatingOverlayActive.collectAsStateWithLifecycle()
     val activeGamingSession by viewModel.activeGamingSession.collectAsStateWithLifecycle()
+    val lastSessionSummary by viewModel.lastSessionSummary.collectAsStateWithLifecycle()
     val permissions by viewModel.permissions.collectAsStateWithLifecycle()
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
     val availableUpdate by viewModel.availableUpdate.collectAsStateWithLifecycle()
@@ -260,6 +261,8 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                                 onQuickLaunchGame = { viewModel.launchGameWithProfile(it) },
                                 onNavigateToGames = { navigateTo(ROUTE_GAMES) },
                                 onRestoreNormal = { viewModel.restoreNormalMode() },
+                                lastSessionSummary = lastSessionSummary,
+                                onDismissSessionSummary = { viewModel.dismissSessionSummary() },
                                 availableUpdate = availableUpdate,
                                 onDownloadUpdate = { viewModel.downloadLatestUpdate() },
                                 onDismissUpdate = { viewModel.dismissUpdateBanner() },
@@ -308,6 +311,10 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                                 onPinCustomIconShortcut = { viewModel.pinCustomIconShortcut() },
                                 onSelectOverlayStyle = { viewModel.setOverlayStyle(it) },
                                 onSelectOverlaySide = { viewModel.setOverlaySide(it) },
+                                onToggleMiniHud = { viewModel.setMiniHudEnabled(it) },
+                                onToggleCrosshair = { viewModel.setCrosshairEnabled(it) },
+                                onSelectCrosshairStyle = { viewModel.setCrosshairStyle(it) },
+                                onSelectCrosshairColor = { viewModel.setCrosshairColor(it) },
                                 onToggleQuickChatApp = { app, enabled ->
                                     viewModel.toggleQuickChatApp(app, enabled)
                                 },
@@ -316,6 +323,7 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                                 onTestLaunchQuickChat = { viewModel.testLaunchQuickChat(it) },
                                 onGrantDnd = { viewModel.openDndPermissionSettings() },
                                 onGrantOverlay = { viewModel.openOverlayPermissionSettings() },
+                                onGrantWriteSettings = { viewModel.openWriteSettingsPermissionSettings() },
                                 onGrantNotifications = requestNotificationPermission,
                                 onOpenFreeformSettings = { viewModel.openDeveloperOptionsForFreeform() },
                                 onPinWidget = { viewModel.requestPinHomeWidget() },

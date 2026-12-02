@@ -286,6 +286,18 @@ private fun GameProfileCard(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.weight(1f)
                 ) {
+                    if (profile.totalPlaytimeMinutes > 0) {
+                        val playLabel = if (profile.totalPlaytimeMinutes >= 60) {
+                            stringResource(
+                                R.string.playtime_hours_mins_format,
+                                profile.totalPlaytimeMinutes / 60,
+                                profile.totalPlaytimeMinutes % 60
+                            )
+                        } else {
+                            stringResource(R.string.playtime_mins_format, profile.totalPlaytimeMinutes)
+                        }
+                        MiniFeatureBadge(R.drawable.ic_lun_timer_play, playLabel)
+                    }
                     if (profile.enableFocusMode) {
                         MiniFeatureBadge(R.drawable.ic_lun_focus_shield, "DND")
                     }
@@ -294,6 +306,12 @@ private fun GameProfileCard(
                     }
                     if (profile.pauseAutoSync) {
                         MiniFeatureBadge(R.drawable.ic_lun_cleaner_broom, stringResource(R.string.badge_nosync))
+                    }
+                    if (profile.lockBrightness) {
+                        MiniFeatureBadge(
+                            R.drawable.ic_lun_brightness_lock,
+                            stringResource(R.string.badge_brightness_lock, profile.targetBrightnessPercent)
+                        )
                     }
                     if (profile.autoRestoreOnExit) {
                         MiniFeatureBadge(R.drawable.ic_lun_restore_normal, stringResource(R.string.badge_restore))
@@ -526,6 +544,11 @@ private fun GameProfileEditorSheet(
                 label = stringResource(R.string.profile_autorestore_toggle),
                 checked = draft.autoRestoreOnExit,
                 onCheckedChange = { draft = draft.copy(autoRestoreOnExit = it) }
+            )
+            ProfileSwitchRow(
+                label = stringResource(R.string.profile_lock_brightness_toggle),
+                checked = draft.lockBrightness,
+                onCheckedChange = { draft = draft.copy(lockBrightness = it) }
             )
 
             Column {

@@ -9,6 +9,8 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.model.AppIconVariant
+import com.example.data.model.CrosshairColor
+import com.example.data.model.CrosshairStyle
 import com.example.data.model.DarkModeOption
 import com.example.data.model.OverlaySide
 import com.example.data.model.OverlayStyle
@@ -33,6 +35,10 @@ class UserPreferencesRepository(private val context: Context) {
         val THERMAL_ALERT_ENABLED = booleanPreferencesKey("thermal_alert_enabled")
         val THERMAL_THRESHOLD = floatPreferencesKey("thermal_threshold")
         val AUTO_CACHE_CLEAN = booleanPreferencesKey("auto_cache_clean")
+        val MINI_HUD_ENABLED = booleanPreferencesKey("mini_hud_enabled")
+        val CROSSHAIR_ENABLED = booleanPreferencesKey("crosshair_enabled")
+        val CROSSHAIR_STYLE = stringPreferencesKey("crosshair_style")
+        val CROSSHAIR_COLOR = stringPreferencesKey("crosshair_color")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.lunBoosterDataStore.data.map { prefs ->
@@ -49,7 +55,13 @@ class UserPreferencesRepository(private val context: Context) {
                 ?: OverlaySide.RIGHT,
             thermalAlertEnabled = prefs[Keys.THERMAL_ALERT_ENABLED] ?: true,
             thermalThresholdCelsius = prefs[Keys.THERMAL_THRESHOLD] ?: 40f,
-            autoCacheCleanOnStart = prefs[Keys.AUTO_CACHE_CLEAN] ?: true
+            autoCacheCleanOnStart = prefs[Keys.AUTO_CACHE_CLEAN] ?: true,
+            miniHudEnabled = prefs[Keys.MINI_HUD_ENABLED] ?: false,
+            crosshairEnabled = prefs[Keys.CROSSHAIR_ENABLED] ?: false,
+            crosshairStyle = prefs[Keys.CROSSHAIR_STYLE]?.let { runCatching { CrosshairStyle.valueOf(it) }.getOrNull() }
+                ?: CrosshairStyle.CROSS_DOT,
+            crosshairColor = prefs[Keys.CROSSHAIR_COLOR]?.let { runCatching { CrosshairColor.valueOf(it) }.getOrNull() }
+                ?: CrosshairColor.NEON_GREEN
         )
     }
 
@@ -87,5 +99,21 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setAutoCacheCleanOnStart(enabled: Boolean) {
         context.lunBoosterDataStore.edit { it[Keys.AUTO_CACHE_CLEAN] = enabled }
+    }
+
+    suspend fun setMiniHudEnabled(enabled: Boolean) {
+        context.lunBoosterDataStore.edit { it[Keys.MINI_HUD_ENABLED] = enabled }
+    }
+
+    suspend fun setCrosshairEnabled(enabled: Boolean) {
+        context.lunBoosterDataStore.edit { it[Keys.CROSSHAIR_ENABLED] = enabled }
+    }
+
+    suspend fun setCrosshairStyle(style: CrosshairStyle) {
+        context.lunBoosterDataStore.edit { it[Keys.CROSSHAIR_STYLE] = style.name }
+    }
+
+    suspend fun setCrosshairColor(color: CrosshairColor) {
+        context.lunBoosterDataStore.edit { it[Keys.CROSSHAIR_COLOR] = color.name }
     }
 }

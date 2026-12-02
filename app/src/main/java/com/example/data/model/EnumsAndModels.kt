@@ -57,6 +57,30 @@ enum class GameGenrePreset {
     CUSTOM
 }
 
+enum class CrosshairStyle {
+    CROSS_DOT,
+    CIRCLE_DOT,
+    CHEVRON,
+    DOT_ONLY
+}
+
+enum class CrosshairColor(val argb: Int) {
+    NEON_GREEN(0xFF00FF66.toInt()),
+    CYAN(0xFF00E5FF.toInt()),
+    RED_CORAL(0xFFFF4D6D.toInt()),
+    GOLD(0xFFFFD60A.toInt())
+}
+
+data class GameSessionSummary(
+    val gameName: String,
+    val packageName: String,
+    val durationMinutes: Int,
+    val startTempC: Float,
+    val endTempC: Float,
+    val batteryDrainPercent: Int,
+    val ramFreedMb: Int
+)
+
 data class ActiveGamingSession(
     val gameName: String,
     val packageName: String,
@@ -64,7 +88,8 @@ data class ActiveGamingSession(
     val autoRestoreOnReturn: Boolean,
     val dndChanged: Boolean,
     val syncPaused: Boolean,
-    val overlayStarted: Boolean
+    val overlayStarted: Boolean,
+    val brightnessLocked: Boolean = false
 )
 
 data class UserPreferences(
@@ -75,7 +100,11 @@ data class UserPreferences(
     val overlaySide: OverlaySide = OverlaySide.RIGHT,
     val thermalAlertEnabled: Boolean = true,
     val thermalThresholdCelsius: Float = 40f,
-    val autoCacheCleanOnStart: Boolean = true
+    val autoCacheCleanOnStart: Boolean = true,
+    val miniHudEnabled: Boolean = false,
+    val crosshairEnabled: Boolean = false,
+    val crosshairStyle: CrosshairStyle = CrosshairStyle.CROSS_DOT,
+    val crosshairColor: CrosshairColor = CrosshairColor.NEON_GREEN
 )
 
 data class TelemetrySample(

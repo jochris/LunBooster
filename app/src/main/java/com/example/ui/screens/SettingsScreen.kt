@@ -70,6 +70,8 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.QuickChatAppEntity
 import com.example.data.model.AppUpdateInfo
+import com.example.data.model.CrosshairColor
+import com.example.data.model.CrosshairStyle
 import com.example.data.model.DarkModeOption
 import com.example.data.model.InstalledAppInfo
 import com.example.data.model.OverlaySide
@@ -95,12 +97,17 @@ fun SettingsScreen(
     onPinCustomIconShortcut: () -> Unit = {},
     onSelectOverlayStyle: (OverlayStyle) -> Unit,
     onSelectOverlaySide: (OverlaySide) -> Unit,
+    onToggleMiniHud: (Boolean) -> Unit = {},
+    onToggleCrosshair: (Boolean) -> Unit = {},
+    onSelectCrosshairStyle: (CrosshairStyle) -> Unit = {},
+    onSelectCrosshairColor: (CrosshairColor) -> Unit = {},
     onToggleQuickChatApp: (QuickChatAppEntity, Boolean) -> Unit,
     onAddQuickChatApp: (InstalledAppInfo) -> Unit,
     onRemoveQuickChatApp: (String) -> Unit,
     onTestLaunchQuickChat: (QuickChatAppEntity) -> Unit,
     onGrantDnd: () -> Unit,
     onGrantOverlay: () -> Unit,
+    onGrantWriteSettings: () -> Unit = {},
     onGrantNotifications: () -> Unit,
     onOpenFreeformSettings: () -> Unit,
     onPinWidget: () -> Unit,
@@ -416,6 +423,137 @@ fun SettingsScreen(
                             )
                         }
 
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f).padding(end = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_lun_mini_hud),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Column {
+                                    Text(
+                                        text = stringResource(R.string.mini_hud_title),
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.mini_hud_desc),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Switch(
+                                checked = preferences.miniHudEnabled,
+                                onCheckedChange = onToggleMiniHud,
+                                modifier = Modifier.testTag("toggle_mini_hud_switch")
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f).padding(end = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_lun_crosshair),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Column {
+                                    Text(
+                                        text = stringResource(R.string.crosshair_title),
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.crosshair_desc),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Switch(
+                                checked = preferences.crosshairEnabled,
+                                onCheckedChange = onToggleCrosshair,
+                                modifier = Modifier.testTag("toggle_crosshair_switch")
+                            )
+                        }
+
+                        Text(
+                            text = stringResource(R.string.crosshair_style_label),
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(
+                                CrosshairStyle.CROSS_DOT to R.string.crosshair_style_cross,
+                                CrosshairStyle.CIRCLE_DOT to R.string.crosshair_style_circle,
+                                CrosshairStyle.CHEVRON to R.string.crosshair_style_chevron,
+                                CrosshairStyle.DOT_ONLY to R.string.crosshair_style_dot
+                            ).forEach { (style, labelRes) ->
+                                FilterChip(
+                                    selected = preferences.crosshairStyle == style,
+                                    onClick = { onSelectCrosshairStyle(style) },
+                                    label = { Text(stringResource(labelRes)) },
+                                    modifier = Modifier.testTag("crosshair_style_${style.name.lowercase()}")
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = stringResource(R.string.crosshair_color_label),
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            listOf(
+                                CrosshairColor.NEON_GREEN to Color(0xFF00F59B),
+                                CrosshairColor.CYAN to Color(0xFF00E5FF),
+                                CrosshairColor.RED_CORAL to Color(0xFFFF4D6D),
+                                CrosshairColor.GOLD to Color(0xFFFFD166)
+                            ).forEach { (colorEnum, swatchColor) ->
+                                val selected = preferences.crosshairColor == colorEnum
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(swatchColor)
+                                        .border(
+                                            width = if (selected) 3.dp else 1.dp,
+                                            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant,
+                                            shape = CircleShape
+                                        )
+                                        .clickable { onSelectCrosshairColor(colorEnum) }
+                                        .testTag("crosshair_color_${colorEnum.name.lowercase()}"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (selected) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Check,
+                                            contentDescription = null,
+                                            tint = Color(0xFF141824),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         Surface(
                             color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
                             shape = RoundedCornerShape(12.dp),
@@ -555,6 +693,11 @@ fun SettingsScreen(
                             label = stringResource(R.string.perm_overlay_label),
                             granted = permissions.hasOverlayPermission,
                             onGrant = onGrantOverlay
+                        )
+                        PermissionRow(
+                            label = stringResource(R.string.perm_write_settings_label),
+                            granted = permissions.hasWriteSettingsPermission,
+                            onGrant = onGrantWriteSettings
                         )
                         PermissionRow(
                             label = stringResource(R.string.perm_notifications_label),

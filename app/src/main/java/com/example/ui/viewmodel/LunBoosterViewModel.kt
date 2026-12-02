@@ -18,9 +18,12 @@ import com.example.data.model.ActiveGamingSession
 import com.example.data.model.AppIconVariant
 import com.example.data.model.AppUpdateInfo
 import com.example.data.model.BoostResult
+import com.example.data.model.CrosshairColor
+import com.example.data.model.CrosshairStyle
 import com.example.data.model.DarkModeOption
 import com.example.data.model.DeviceFastfetchInfo
 import com.example.data.model.GameGenrePreset
+import com.example.data.model.GameSessionSummary
 import com.example.data.model.InstalledAppInfo
 import com.example.data.model.OverlaySide
 import com.example.data.model.OverlayStyle
@@ -52,7 +55,8 @@ data class PermissionsStatus(
     val hasDndAccess: Boolean = false,
     val hasOverlayPermission: Boolean = false,
     val hasNotificationPermission: Boolean = true,
-    val supportsFreeformWindow: Boolean = false
+    val supportsFreeformWindow: Boolean = false,
+    val hasWriteSettingsPermission: Boolean = false
 )
 
 class LunBoosterViewModel(application: Application) : AndroidViewModel(application) {
@@ -119,6 +123,9 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
     private val _activeGamingSession = MutableStateFlow(boostEngine.getActiveGamingSession())
     val activeGamingSession: StateFlow<ActiveGamingSession?> = _activeGamingSession.asStateFlow()
 
+    private val _lastSessionSummary = MutableStateFlow<GameSessionSummary?>(null)
+    val lastSessionSummary: StateFlow<GameSessionSummary?> = _lastSessionSummary.asStateFlow()
+
     private val _permissions = MutableStateFlow(readPermissions())
     val permissions: StateFlow<PermissionsStatus> = _permissions.asStateFlow()
 
@@ -156,7 +163,8 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
         hasDndAccess = boostEngine.hasDndPermission(),
         hasOverlayPermission = boostEngine.hasOverlayPermission(),
         hasNotificationPermission = thermalNotifier.hasNotificationPermission(),
-        supportsFreeformWindow = boostEngine.supportsFreeformWindows()
+        supportsFreeformWindow = boostEngine.supportsFreeformWindows(),
+        hasWriteSettingsPermission = boostEngine.hasWriteSettingsPermission()
     )
 
     fun refreshSystemStatus() {
@@ -319,6 +327,8 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
 
     fun openOverlayPermissionSettings() = boostEngine.openOverlayPermissionSettings()
 
+    fun openWriteSettingsPermissionSettings() = boostEngine.openWriteSettingsPermissionSettings()
+
     fun openDeveloperOptionsForFreeform() = boostEngine.openDeveloperOptionsForFreeform()
 
     fun addAppToGameSpace(app: InstalledAppInfo) {
@@ -352,7 +362,18 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
     fun applyGenrePreset(current: GameProfileEntity, preset: GameGenrePreset): GameProfileEntity =
         boostEngine.applyGenrePreset(current, preset, _telemetry.value)
 
+    fun dismissSessionSummary() {
+        _lastSessionSummary.value = null
+    }
+
     fun restoreNormalMode(stopOverlay: Boolean = true) {
+        val summary = boostEngine.buildEndedSessionSummary(_telemetry.value)
+        if (summary != null) {
+            _lastSessionSummary.value = summary
+            viewModelScope.launch {
+                repository.recordPlaytimeSession(summary.packageName, summary.durationMinutes)
+            }
+        }
         val restored = boostEngine.restoreNormalMode(stopOverlay = stopOverlay)
         _activeGamingSession.value = null
         _isFocusModeActive.value = boostEngine.isFocusModeActive()
@@ -392,6 +413,11 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
                 syncPaused = boostEngine.pauseBackgroundAutoSync()
             }
 
+            var brightnessLocked = false
+            if (profile.lockBrightness && boostEngine.hasWriteSettingsPermission()) {
+                brightnessLocked = boostEngine.setBrightnessLock(true, profile.targetBrightnessPercent)
+            }
+
             var overlayStarted = false
             if (profile.launchFloatingOverlay && boostEngine.hasOverlayPermission()) {
                 FloatingBoosterService.start(appContext)
@@ -399,11 +425,16 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
             }
 
             hasLeftAppSinceLaunch = false
+            val currentSnapshot = _telemetry.value
             _activeGamingSession.value = boostEngine.beginGamingSession(
                 profile = profile,
                 dndChanged = dndChanged,
                 syncPaused = syncPaused,
-                overlayStarted = overlayStarted
+                overlayStarted = overlayStarted,
+                brightnessLocked = brightnessLocked,
+                startTempC = currentSnapshot.temperatureCelsius,
+                startBatteryPct = currentSnapshot.batteryPercent,
+                ramFreedMb = result.ramFreedMb
             )
 
             LunBoosterWidgetProvider.requestRefreshAll(appContext)
@@ -493,6 +524,50 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
     fun setOverlaySide(side: OverlaySide) {
         viewModelScope.launch {
             repository.setOverlaySide(side)
+            FloatingBoosterService.refreshStyle(appContext)
+        }
+    }
+
+    fun setMiniHudEnabled(enabled: Boolean) {
+        if (enabled && !boostEngine.hasOverlayPermission()) {
+            boostEngine.openOverlayPermissionSettings()
+            return
+        }
+        viewModelScope.launch {
+            repository.setMiniHudEnabled(enabled)
+            if (enabled && boostEngine.hasOverlayPermission() && !FloatingBoosterService.isRunning.value) {
+                FloatingBoosterService.start(appContext)
+            } else {
+                FloatingBoosterService.refreshStyle(appContext)
+            }
+        }
+    }
+
+    fun setCrosshairEnabled(enabled: Boolean) {
+        if (enabled && !boostEngine.hasOverlayPermission()) {
+            boostEngine.openOverlayPermissionSettings()
+            return
+        }
+        viewModelScope.launch {
+            repository.setCrosshairEnabled(enabled)
+            if (enabled && boostEngine.hasOverlayPermission() && !FloatingBoosterService.isRunning.value) {
+                FloatingBoosterService.start(appContext)
+            } else {
+                FloatingBoosterService.refreshStyle(appContext)
+            }
+        }
+    }
+
+    fun setCrosshairStyle(style: CrosshairStyle) {
+        viewModelScope.launch {
+            repository.setCrosshairStyle(style)
+            FloatingBoosterService.refreshStyle(appContext)
+        }
+    }
+
+    fun setCrosshairColor(color: CrosshairColor) {
+        viewModelScope.launch {
+            repository.setCrosshairColor(color)
             FloatingBoosterService.refreshStyle(appContext)
         }
     }

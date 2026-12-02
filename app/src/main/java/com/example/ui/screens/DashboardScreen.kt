@@ -70,6 +70,7 @@ import com.example.data.local.GameProfileEntity
 import com.example.data.model.ActiveGamingSession
 import com.example.data.model.AppUpdateInfo
 import com.example.data.model.DeviceFastfetchInfo
+import com.example.data.model.GameSessionSummary
 import com.example.data.model.TelemetrySnapshot
 import com.example.data.model.UserPreferences
 import com.example.ui.components.AppIconThumbnail
@@ -105,6 +106,8 @@ fun DashboardScreen(
     onQuickLaunchGame: (GameProfileEntity) -> Unit,
     onNavigateToGames: () -> Unit,
     onRestoreNormal: () -> Unit,
+    lastSessionSummary: GameSessionSummary? = null,
+    onDismissSessionSummary: () -> Unit = {},
     availableUpdate: AppUpdateInfo? = null,
     onDownloadUpdate: () -> Unit = {},
     onDismissUpdate: () -> Unit = {},
@@ -323,6 +326,73 @@ fun DashboardScreen(
                                 Text(
                                     text = stringResource(R.string.restore_normal_button),
                                     style = MaterialTheme.typography.labelMedium
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                AnimatedVisibility(visible = lastSessionSummary != null) {
+                    val summary = lastSessionSummary ?: return@AnimatedVisibility
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.tertiaryContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("session_summary_card")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.18f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_lun_timer_play),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.session_summary_title, summary.gameName),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                                )
+                                Text(
+                                    text = stringResource(
+                                        R.string.session_summary_body,
+                                        summary.durationMinutes,
+                                        summary.startTempC,
+                                        summary.endTempC,
+                                        summary.batteryDrainPercent,
+                                        summary.ramFreedMb
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.88f)
+                                )
+                            }
+                            TextButton(
+                                onClick = onDismissSessionSummary,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.testTag("dismiss_session_summary_button")
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.session_summary_dismiss),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer
                                 )
                             }
                         }

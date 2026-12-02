@@ -220,4 +220,32 @@
     <string name="fastfetch_thermal">Suhu</string>
     <string name="fastfetch_network">Jaringan</string>
     <string name="fastfetch_app_ram">RAM Aplikasi</string>
+
+    <string name="mini_hud_title">Mini HUD FPS &amp; Ping</string>
+    <string name="mini_hud_desc">Tampilkan indikator kecil FPS, ping, dan suhu secara real-time di pojok layar.</string>
+    <string name="mini_hud_short">HUD FPS</string>
+    <string name="crosshair_title">Crosshair (Titik Bidik)</string>
+    <string name="crosshair_desc">Tampilkan titik bidik di tengah layar untuk membantu membidik di game FPS.</string>
+    <string name="crosshair_short">Bidik</string>
+    <string name="crosshair_style_label">Bentuk Crosshair</string>
+    <string name="crosshair_color_label">Warna Crosshair</string>
+    <string name="crosshair_style_cross">Silang</string>
+    <string name="crosshair_style_circle">Lingkaran</string>
+    <string name="crosshair_style_chevron">Panah</string>
+    <string name="crosshair_style_dot">Titik</string>
+    <string name="perm_write_settings_label">Ubah Pengaturan Sistem (Kunci Kecerahan)</string>
+    <string name="profile_lock_brightness_toggle">Kunci kecerahan layar saat bermain (anti-redup otomatis)</string>
+    <string name="brightness_lock_short">Cerah</string>
+    <string name="brightness_locked_toast">Kecerahan layar dikunci (%1$d%%)</string>
+    <string name="brightness_unlocked_toast">Kecerahan layar dikembalikan ke semula</string>
+    <string name="badge_brightness_lock">Kunci %1$d%%</string>
+    <string name="playtime_mins_format">Main %1$dm</string>
+    <string name="playtime_hours_mins_format">Main %1$dj %2$dm</string>
+    <string name="session_summary_title">Ringkasan Sesi • %1$s</string>
+    <string name="session_summary_body">Durasi %1$d mnt • Suhu %2$.1f°C → %3$.1f°C • Baterai -%4$d%% • +%5$d MB RAM</string>
+    <string name="session_summary_dismiss">Tutup</string>
+    <string name="quick_tile_label">LunBooster</string>
+    <string name="quick_tile_subtitle_idle">Ketuk Optimalkan</string>
+    <string name="quick_tile_subtitle_active">Panel Aktif</string>
+    <string name="quick_tile_boost_toast">LunBooster: +%1$d MB RAM dibebaskan</string>
 </resources>

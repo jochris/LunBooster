@@ -8,7 +8,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -17,6 +19,7 @@ import android.os.IBinder
 import android.provider.Settings
 import android.text.TextUtils
 import android.util.TypedValue
+import android.view.Choreographer
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -33,9 +36,12 @@ import com.example.R
 import com.example.data.local.BoostSessionLogEntity
 import com.example.data.local.LunBoosterDatabase
 import com.example.data.local.UserPreferencesRepository
+import com.example.data.model.CrosshairColor
+import com.example.data.model.CrosshairStyle
 import com.example.data.model.OverlaySide
 import com.example.data.model.OverlayStyle
 import com.example.data.model.ThemePalette
+import com.example.data.model.UserPreferences
 import com.example.widget.LunBoosterWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -97,7 +103,32 @@ class FloatingBoosterService : Service() {
 
     private var handleView: View? = null
     private var panelView: View? = null
+    private var miniHudView: View? = null
+    private var miniHudTextView: TextView? = null
+    private var crosshairView: CrosshairOverlayView? = null
     private var panelRefreshJob: Job? = null
+    private var miniHudRefreshJob: Job? = null
+
+    private var fpsTrackingActive = false
+    private var frameCount = 0
+    private var lastFpsSampleNs = 0L
+    private var currentMeasuredFps = 60
+    private val fpsFrameCallback = object : Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            if (!fpsTrackingActive) return
+            if (lastFpsSampleNs == 0L) {
+                lastFpsSampleNs = frameTimeNanos
+            }
+            frameCount++
+            val elapsedNs = frameTimeNanos - lastFpsSampleNs
+            if (elapsedNs >= 1_000_000_000L) {
+                currentMeasuredFps = ((frameCount * 1_000_000_000L) / elapsedNs).toInt().coerceIn(1, 144)
+                frameCount = 0
+                lastFpsSampleNs = frameTimeNanos
+            }
+            Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
 
     private var ramStatView: TextView? = null
     private var tempStatView: TextView? = null
@@ -152,8 +183,13 @@ class FloatingBoosterService : Service() {
             ACTION_REFRESH_STYLE -> {
                 if (Settings.canDrawOverlays(this)) {
                     serviceScope.launch {
+                        val wasExpanded = panelView != null
                         removeViews()
-                        showCollapsedHandle()
+                        if (wasExpanded) {
+                            showExpandedPanel()
+                        } else {
+                            showCollapsedHandle()
+                        }
                     }
                 }
                 return START_STICKY
@@ -182,6 +218,8 @@ class FloatingBoosterService : Service() {
         serviceScope.launch {
             if (handleView == null && panelView == null) {
                 showCollapsedHandle()
+            } else {
+                syncAuxiliaryOverlays(prefsRepository.getSnapshot())
             }
         }
 
@@ -194,6 +232,7 @@ class FloatingBoosterService : Service() {
         _isRunning.value = false
         unregisterThermalReceiver()
         panelRefreshJob?.cancel()
+        removeAuxiliaryOverlays()
         removeViews()
         serviceScope.cancel()
         super.onDestroy()
@@ -201,6 +240,7 @@ class FloatingBoosterService : Service() {
 
     private fun stopOverlayAndSelf() {
         _isRunning.value = false
+        removeAuxiliaryOverlays()
         removeViews()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -259,7 +299,8 @@ class FloatingBoosterService : Service() {
     private suspend fun showCollapsedHandle() {
         removeViews()
         val prefs = prefsRepository.getSnapshot()
-        val (accentColor, containerColor) = paletteColors(prefs.themePalette)
+        syncAuxiliaryOverlays(prefs)
+        val (accentColor, _) = paletteColors(prefs.themePalette)
         val isLeft = prefs.overlaySide == OverlaySide.LEFT
 
         val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -393,6 +434,7 @@ class FloatingBoosterService : Service() {
     private suspend fun showExpandedPanel() {
         removeViews()
         val prefs = prefsRepository.getSnapshot()
+        syncAuxiliaryOverlays(prefs)
         val (accentColor, containerColor) = paletteColors(prefs.themePalette)
         val enabledChats = withContext(Dispatchers.IO) {
             database.quickChatAppDao().getEnabledNow()
@@ -605,6 +647,92 @@ class FloatingBoosterService : Service() {
         actionsRow.addView(focusContainer)
         root.addView(actionsRow)
 
+        val toolsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) }
+        }
+        val mintActiveBg = Color.rgb(140, 227, 194)
+        val darkText = Color.rgb(20, 28, 25)
+        val inactiveBg = Color.argb(34, 255, 255, 255)
+        val inactiveStroke = Color.argb(70, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+
+        val hudActive = prefs.miniHudEnabled
+        val hudBtn = createIconActionButton(
+            label = getString(R.string.mini_hud_short),
+            iconRes = R.drawable.ic_lun_mini_hud,
+            textColor = if (hudActive) darkText else Color.WHITE,
+            iconTint = if (hudActive) darkText else Color.WHITE,
+            bgColor = if (hudActive) mintActiveBg else inactiveBg,
+            strokeColor = if (hudActive) null else inactiveStroke,
+            heightDp = 33,
+            weight = 1f,
+            marginStartDp = 0,
+            textSizeSp = 10.5f,
+            iconSizeDp = 13
+        ) {
+            serviceScope.launch {
+                prefsRepository.setMiniHudEnabled(!prefs.miniHudEnabled)
+                showExpandedPanel()
+            }
+        }
+
+        val crosshairActive = prefs.crosshairEnabled
+        val crosshairBtn = createIconActionButton(
+            label = getString(R.string.crosshair_short),
+            iconRes = R.drawable.ic_lun_crosshair,
+            textColor = if (crosshairActive) darkText else Color.WHITE,
+            iconTint = if (crosshairActive) darkText else Color.WHITE,
+            bgColor = if (crosshairActive) mintActiveBg else inactiveBg,
+            strokeColor = if (crosshairActive) null else inactiveStroke,
+            heightDp = 33,
+            weight = 1f,
+            marginStartDp = 6,
+            textSizeSp = 10.5f,
+            iconSizeDp = 13
+        ) {
+            serviceScope.launch {
+                prefsRepository.setCrosshairEnabled(!prefs.crosshairEnabled)
+                showExpandedPanel()
+            }
+        }
+
+        val brightLocked = boostEngine.isBrightnessLocked()
+        val brightBtn = createIconActionButton(
+            label = getString(R.string.brightness_lock_short),
+            iconRes = R.drawable.ic_lun_brightness_lock,
+            textColor = if (brightLocked) darkText else Color.WHITE,
+            iconTint = if (brightLocked) darkText else Color.WHITE,
+            bgColor = if (brightLocked) mintActiveBg else inactiveBg,
+            strokeColor = if (brightLocked) null else inactiveStroke,
+            heightDp = 33,
+            weight = 1f,
+            marginStartDp = 6,
+            textSizeSp = 10.5f,
+            iconSizeDp = 13
+        ) {
+            if (!boostEngine.hasWriteSettingsPermission()) {
+                boostEngine.openWriteSettingsPermissionSettings()
+            } else {
+                val targetState = !boostEngine.isBrightnessLocked()
+                boostEngine.setBrightnessLock(targetState, 80)
+                Toast.makeText(
+                    applicationContext,
+                    if (targetState) getString(R.string.brightness_locked_toast, 80)
+                    else getString(R.string.brightness_unlocked_toast),
+                    Toast.LENGTH_SHORT
+                ).show()
+                serviceScope.launch { showExpandedPanel() }
+            }
+        }
+
+        toolsRow.addView(hudBtn)
+        toolsRow.addView(crosshairBtn)
+        toolsRow.addView(brightBtn)
+        root.addView(toolsRow)
+
         val chatHeaderRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -801,6 +929,147 @@ class FloatingBoosterService : Service() {
         }
     }
 
+    private fun syncAuxiliaryOverlays(prefs: UserPreferences) {
+        val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else {
+            @Suppress("DEPRECATION")
+            WindowManager.LayoutParams.TYPE_PHONE
+        }
+
+        if (prefs.miniHudEnabled) {
+            if (miniHudView == null) {
+                val (accentColor, _) = paletteColors(prefs.themePalette)
+                val hudParams = WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.WRAP_CONTENT,
+                    WindowManager.LayoutParams.WRAP_CONTENT,
+                    overlayType,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                    PixelFormat.TRANSLUCENT
+                ).apply {
+                    gravity = Gravity.TOP or Gravity.START
+                    x = dp(14)
+                    y = dp(42)
+                }
+                val hudTv = TextView(this).apply {
+                    text = "60 FPS • --ms • --°C"
+                    setTextColor(Color.WHITE)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                    setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
+                    setPadding(dp(10), dp(5), dp(10), dp(5))
+                    background = GradientDrawable().apply {
+                        setColor(Color.argb(210, 20, 19, 32))
+                        cornerRadius = dp(12).toFloat()
+                        setStroke(
+                            dp(1),
+                            Color.argb(175, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+                        )
+                    }
+                }
+                var initX = 0
+                var initY = 0
+                var downRawX = 0f
+                var downRawY = 0f
+                hudTv.setOnTouchListener { v, ev ->
+                    when (ev.action) {
+                        MotionEvent.ACTION_DOWN -> {
+                            initX = hudParams.x
+                            initY = hudParams.y
+                            downRawX = ev.rawX
+                            downRawY = ev.rawY
+                            true
+                        }
+                        MotionEvent.ACTION_MOVE -> {
+                            hudParams.x = (initX + (ev.rawX - downRawX).toInt()).coerceAtLeast(0)
+                            hudParams.y = (initY + (ev.rawY - downRawY).toInt()).coerceAtLeast(0)
+                            runCatching { windowManager.updateViewLayout(v, hudParams) }
+                            true
+                        }
+                        else -> false
+                    }
+                }
+                miniHudView = hudTv
+                miniHudTextView = hudTv
+                runCatching { windowManager.addView(hudTv, hudParams) }
+            }
+            if (!fpsTrackingActive) {
+                fpsTrackingActive = true
+                frameCount = 0
+                lastFpsSampleNs = 0L
+                Choreographer.getInstance().postFrameCallback(fpsFrameCallback)
+            }
+            if (miniHudRefreshJob?.isActive != true) {
+                miniHudRefreshJob = serviceScope.launch {
+                    while (isActive && miniHudView != null) {
+                        val snap = withContext(Dispatchers.IO) {
+                            telemetryEngine.captureSnapshot(measureNetworkPing = true)
+                        }
+                        val pingStr = snap.pingMs?.let { "${it}ms" } ?: "--ms"
+                        miniHudTextView?.text = String.format(
+                            "%d FPS • %s • %.1f°C",
+                            currentMeasuredFps,
+                            pingStr,
+                            snap.temperatureCelsius
+                        )
+                        delay(1200)
+                    }
+                }
+            }
+        } else {
+            stopMiniHudOverlay()
+        }
+
+        if (prefs.crosshairEnabled) {
+            val sizePx = dp(28)
+            val existing = crosshairView
+            if (existing == null) {
+                val chParams = WindowManager.LayoutParams(
+                    sizePx,
+                    sizePx,
+                    overlayType,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                    PixelFormat.TRANSLUCENT
+                ).apply {
+                    gravity = Gravity.CENTER
+                }
+                val chView = CrosshairOverlayView(
+                    context = this,
+                    style = prefs.crosshairStyle,
+                    colorArgb = prefs.crosshairColor.argb
+                )
+                crosshairView = chView
+                runCatching { windowManager.addView(chView, chParams) }
+            } else {
+                existing.updateSpec(prefs.crosshairStyle, prefs.crosshairColor.argb)
+            }
+        } else {
+            stopCrosshairOverlay()
+        }
+    }
+
+    private fun stopMiniHudOverlay() {
+        fpsTrackingActive = false
+        Choreographer.getInstance().removeFrameCallback(fpsFrameCallback)
+        miniHudRefreshJob?.cancel()
+        miniHudRefreshJob = null
+        miniHudView?.let { runCatching { windowManager.removeView(it) } }
+        miniHudView = null
+        miniHudTextView = null
+    }
+
+    private fun stopCrosshairOverlay() {
+        crosshairView?.let { runCatching { windowManager.removeView(it) } }
+        crosshairView = null
+    }
+
+    private fun removeAuxiliaryOverlays() {
+        stopMiniHudOverlay()
+        stopCrosshairOverlay()
+    }
+
     private fun createIconActionButton(
         label: String,
         iconRes: Int,
@@ -818,7 +1087,7 @@ class FloatingBoosterService : Service() {
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(10), 0, dp(10), 0)
+            setPadding(dp(8), 0, dp(8), 0)
             background = GradientDrawable().apply {
                 setColor(bgColor)
                 cornerRadius = dp(12).toFloat()
@@ -835,7 +1104,7 @@ class FloatingBoosterService : Service() {
                 setImageResource(iconRes)
                 setColorFilter(iconTint)
                 layoutParams = LinearLayout.LayoutParams(dp(iconSizeDp), dp(iconSizeDp)).apply {
-                    marginEnd = dp(6)
+                    marginEnd = dp(5)
                 }
             }
             val text = TextView(context).apply {
@@ -972,4 +1241,76 @@ class FloatingBoosterService : Service() {
             value.toFloat(),
             resources.displayMetrics
         ).toInt()
+}
+
+private class CrosshairOverlayView(
+    context: Context,
+    private var style: CrosshairStyle,
+    private var colorArgb: Int
+) : View(context) {
+
+    private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val outlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        color = Color.argb(180, 0, 0, 0)
+    }
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
+
+    fun updateSpec(newStyle: CrosshairStyle, newColorArgb: Int) {
+        style = newStyle
+        colorArgb = newColorArgb
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val cx = width / 2f
+        val cy = height / 2f
+        val r = (width.coerceAtMost(height) / 2f) * 0.78f
+        val density = resources.displayMetrics.density
+
+        strokePaint.color = colorArgb
+        strokePaint.strokeWidth = 2f * density
+        outlinePaint.strokeWidth = 3.6f * density
+        fillPaint.color = colorArgb
+
+        when (style) {
+            CrosshairStyle.CROSS_DOT -> {
+                val gap = 4f * density
+                canvas.drawLine(cx - r, cy, cx - gap, cy, outlinePaint)
+                canvas.drawLine(cx + gap, cy, cx + r, cy, outlinePaint)
+                canvas.drawLine(cx, cy - r, cx, cy - gap, outlinePaint)
+                canvas.drawLine(cx, cy + gap, cx, cy + r, outlinePaint)
+
+                canvas.drawLine(cx - r, cy, cx - gap, cy, strokePaint)
+                canvas.drawLine(cx + gap, cy, cx + r, cy, strokePaint)
+                canvas.drawLine(cx, cy - r, cx, cy - gap, strokePaint)
+                canvas.drawLine(cx, cy + gap, cx, cy + r, strokePaint)
+                canvas.drawCircle(cx, cy, 1.8f * density, fillPaint)
+            }
+            CrosshairStyle.CIRCLE_DOT -> {
+                canvas.drawCircle(cx, cy, r * 0.72f, outlinePaint)
+                canvas.drawCircle(cx, cy, r * 0.72f, strokePaint)
+                canvas.drawCircle(cx, cy, 2.2f * density, fillPaint)
+            }
+            CrosshairStyle.CHEVRON -> {
+                val arm = r * 0.65f
+                canvas.drawLine(cx - arm, cy + arm * 0.55f, cx, cy - arm * 0.35f, outlinePaint)
+                canvas.drawLine(cx, cy - arm * 0.35f, cx + arm, cy + arm * 0.55f, outlinePaint)
+                canvas.drawLine(cx - arm, cy + arm * 0.55f, cx, cy - arm * 0.35f, strokePaint)
+                canvas.drawLine(cx, cy - arm * 0.35f, cx + arm, cy + arm * 0.55f, strokePaint)
+                canvas.drawCircle(cx, cy + arm * 0.65f, 1.8f * density, fillPaint)
+            }
+            CrosshairStyle.DOT_ONLY -> {
+                canvas.drawCircle(cx, cy, 3.2f * density, outlinePaint)
+                canvas.drawCircle(cx, cy, 2.8f * density, fillPaint)
+            }
+        }
+    }
 }

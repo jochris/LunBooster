@@ -8,6 +8,8 @@ import com.example.data.local.QuickChatAppDao
 import com.example.data.local.QuickChatAppEntity
 import com.example.data.local.UserPreferencesRepository
 import com.example.data.model.AppIconVariant
+import com.example.data.model.CrosshairColor
+import com.example.data.model.CrosshairStyle
 import com.example.data.model.DarkModeOption
 import com.example.data.model.OverlaySide
 import com.example.data.model.OverlayStyle
@@ -41,6 +43,12 @@ class LunBoosterRepository(
         gameProfileDao.updateLastPlayed(packageName, System.currentTimeMillis())
     }
 
+    suspend fun recordPlaytimeSession(packageName: String, addedMinutes: Int) {
+        if (addedMinutes > 0) {
+            gameProfileDao.recordPlaytimeSession(packageName, addedMinutes)
+        }
+    }
+
     suspend fun seedQuickChatApps(apps: List<QuickChatAppEntity>) {
         if (apps.isNotEmpty()) {
             quickChatAppDao.insertAllIgnore(apps)
@@ -68,4 +76,8 @@ class LunBoosterRepository(
     suspend fun setThermalAlertEnabled(enabled: Boolean) = preferencesRepository.setThermalAlertEnabled(enabled)
     suspend fun setThermalThresholdCelsius(threshold: Float) = preferencesRepository.setThermalThresholdCelsius(threshold)
     suspend fun setAutoCacheCleanOnStart(enabled: Boolean) = preferencesRepository.setAutoCacheCleanOnStart(enabled)
+    suspend fun setMiniHudEnabled(enabled: Boolean) = preferencesRepository.setMiniHudEnabled(enabled)
+    suspend fun setCrosshairEnabled(enabled: Boolean) = preferencesRepository.setCrosshairEnabled(enabled)
+    suspend fun setCrosshairStyle(style: CrosshairStyle) = preferencesRepository.setCrosshairStyle(style)
+    suspend fun setCrosshairColor(color: CrosshairColor) = preferencesRepository.setCrosshairColor(color)
 }

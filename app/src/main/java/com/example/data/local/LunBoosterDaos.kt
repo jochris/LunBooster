@@ -25,6 +25,9 @@ interface GameProfileDao {
 
     @Query("UPDATE game_profiles SET lastPlayedAt = :timestamp WHERE packageName = :packageName")
     suspend fun updateLastPlayed(packageName: String, timestamp: Long)
+
+    @Query("UPDATE game_profiles SET totalPlaytimeMinutes = totalPlaytimeMinutes + :addedMinutes, lastSessionMinutes = :addedMinutes WHERE packageName = :packageName")
+    suspend fun recordPlaytimeSession(packageName: String, addedMinutes: Int)
 }
 
 @Dao

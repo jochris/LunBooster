@@ -19,6 +19,9 @@ data class GameProfileEntity(
     val pauseAutoSync: Boolean = false,
     val autoRestoreOnExit: Boolean = true,
     val targetBrightnessPercent: Int = 75,
+    val lockBrightness: Boolean = true,
+    val totalPlaytimeMinutes: Int = 0,
+    val lastSessionMinutes: Int = 0,
     val lastPlayedAt: Long = 0L,
     val isPinned: Boolean = false
 )

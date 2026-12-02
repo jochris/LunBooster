@@ -25,6 +25,7 @@ import com.example.data.local.QuickChatAppEntity
 import com.example.data.model.ActiveGamingSession
 import com.example.data.model.BoostResult
 import com.example.data.model.GameGenrePreset
+import com.example.data.model.GameSessionSummary
 import com.example.data.model.GraphicsPreset
 import com.example.data.model.InstalledAppInfo
 import com.example.data.model.PerformanceMode
@@ -59,6 +60,12 @@ class BoostAndFocusEngine(
         private const val KEY_PREV_SYNC_AUTO = "prev_sync_auto"
         private const val KEY_OVERLAY_STARTED = "overlay_started"
         private const val KEY_OUTSIDE_GAME = "outside_game"
+        private const val KEY_BRIGHTNESS_LOCKED = "brightness_locked"
+        private const val KEY_PREV_BRIGHTNESS_MODE = "prev_brightness_mode"
+        private const val KEY_PREV_BRIGHTNESS_VALUE = "prev_brightness_value"
+        private const val KEY_START_TEMP = "start_temp_c"
+        private const val KEY_START_BATTERY = "start_battery_pct"
+        private const val KEY_SESSION_RAM_FREED = "session_ram_freed_mb"
 
         private val KNOWN_MESSENGER_PACKAGES = listOf(
             "com.whatsapp",
@@ -189,11 +196,74 @@ class BoostAndFocusEngine(
         }
     }
 
+    fun hasWriteSettingsPermission(): Boolean = Settings.System.canWrite(context)
+
+    fun openWriteSettingsPermissionSettings() {
+        val intent = Intent(
+            Settings.ACTION_MANAGE_WRITE_SETTINGS,
+            Uri.parse("package:${context.packageName}")
+        ).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { context.startActivity(intent) }
+    }
+
+    fun isBrightnessLocked(): Boolean = sessionPrefs.getBoolean(KEY_BRIGHTNESS_LOCKED, false)
+
+    fun setBrightnessLock(enabled: Boolean, targetPercent: Int = 78): Boolean {
+        if (!hasWriteSettingsPermission()) return false
+        return runCatching {
+            val cr = context.contentResolver
+            if (enabled) {
+                if (!sessionPrefs.contains(KEY_PREV_BRIGHTNESS_MODE)) {
+                    val prevMode = runCatching {
+                        Settings.System.getInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE)
+                    }.getOrDefault(Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC)
+                    val prevVal = runCatching {
+                        Settings.System.getInt(cr, Settings.System.SCREEN_BRIGHTNESS)
+                    }.getOrDefault(150)
+                    sessionPrefs.edit()
+                        .putInt(KEY_PREV_BRIGHTNESS_MODE, prevMode)
+                        .putInt(KEY_PREV_BRIGHTNESS_VALUE, prevVal)
+                        .apply()
+                }
+                val scaled = ((targetPercent.coerceIn(15, 100) * 255) / 100).coerceIn(25, 255)
+                Settings.System.putInt(
+                    cr,
+                    Settings.System.SCREEN_BRIGHTNESS_MODE,
+                    Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+                )
+                Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, scaled)
+                sessionPrefs.edit().putBoolean(KEY_BRIGHTNESS_LOCKED, true).apply()
+            } else {
+                if (sessionPrefs.contains(KEY_PREV_BRIGHTNESS_MODE)) {
+                    val prevMode = sessionPrefs.getInt(
+                        KEY_PREV_BRIGHTNESS_MODE,
+                        Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
+                    )
+                    val prevVal = sessionPrefs.getInt(KEY_PREV_BRIGHTNESS_VALUE, 150)
+                    Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, prevVal)
+                    Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, prevMode)
+                }
+                sessionPrefs.edit()
+                    .remove(KEY_PREV_BRIGHTNESS_MODE)
+                    .remove(KEY_PREV_BRIGHTNESS_VALUE)
+                    .remove(KEY_BRIGHTNESS_LOCKED)
+                    .apply()
+            }
+            true
+        }.getOrDefault(false)
+    }
+
     fun beginGamingSession(
         profile: GameProfileEntity,
         dndChanged: Boolean,
         syncPaused: Boolean,
-        overlayStarted: Boolean
+        overlayStarted: Boolean,
+        brightnessLocked: Boolean = false,
+        startTempC: Float = 34f,
+        startBatteryPct: Int = 100,
+        ramFreedMb: Int = 0
     ): ActiveGamingSession {
         val now = System.currentTimeMillis()
         sessionPrefs.edit()
@@ -206,6 +276,10 @@ class BoostAndFocusEngine(
             .putBoolean(KEY_SYNC_PAUSED, syncPaused)
             .putBoolean(KEY_OVERLAY_STARTED, overlayStarted)
             .putBoolean(KEY_OUTSIDE_GAME, false)
+            .putBoolean(KEY_BRIGHTNESS_LOCKED, brightnessLocked)
+            .putFloat(KEY_START_TEMP, startTempC)
+            .putInt(KEY_START_BATTERY, startBatteryPct)
+            .putInt(KEY_SESSION_RAM_FREED, ramFreedMb)
             .apply()
 
         return ActiveGamingSession(
@@ -215,7 +289,27 @@ class BoostAndFocusEngine(
             autoRestoreOnReturn = profile.autoRestoreOnExit,
             dndChanged = dndChanged,
             syncPaused = syncPaused,
-            overlayStarted = overlayStarted
+            overlayStarted = overlayStarted,
+            brightnessLocked = brightnessLocked
+        )
+    }
+
+    fun buildEndedSessionSummary(currentSnapshot: TelemetrySnapshot): GameSessionSummary? {
+        val active = getActiveGamingSession() ?: return null
+        val elapsedMs = (System.currentTimeMillis() - active.startedAtMs).coerceAtLeast(0L)
+        val durationMins = ((elapsedMs + 30_000L) / 60_000L).toInt().coerceAtLeast(1)
+        val startTemp = sessionPrefs.getFloat(KEY_START_TEMP, currentSnapshot.temperatureCelsius)
+        val startBattery = sessionPrefs.getInt(KEY_START_BATTERY, currentSnapshot.batteryPercent)
+        val batteryDrain = (startBattery - currentSnapshot.batteryPercent).coerceAtLeast(0)
+        val ramFreed = sessionPrefs.getInt(KEY_SESSION_RAM_FREED, 0)
+        return GameSessionSummary(
+            gameName = active.gameName.ifBlank { "Game" },
+            packageName = active.packageName,
+            durationMinutes = durationMins,
+            startTempC = startTemp,
+            endTempC = currentSnapshot.temperatureCelsius,
+            batteryDrainPercent = batteryDrain,
+            ramFreedMb = ramFreed
         )
     }
 
@@ -238,7 +332,8 @@ class BoostAndFocusEngine(
             autoRestoreOnReturn = sessionPrefs.getBoolean(KEY_AUTO_RESTORE, true),
             dndChanged = sessionPrefs.getBoolean(KEY_DND_CHANGED, false),
             syncPaused = sessionPrefs.getBoolean(KEY_SYNC_PAUSED, false),
-            overlayStarted = sessionPrefs.getBoolean(KEY_OVERLAY_STARTED, false)
+            overlayStarted = sessionPrefs.getBoolean(KEY_OVERLAY_STARTED, false),
+            brightnessLocked = sessionPrefs.getBoolean(KEY_BRIGHTNESS_LOCKED, false)
         )
     }
 
@@ -246,6 +341,7 @@ class BoostAndFocusEngine(
         val active = getActiveGamingSession()
         val hadDnd = isFocusModeActive()
         val hadSyncSaved = sessionPrefs.contains(KEY_PREV_SYNC_AUTO)
+        val hadBrightnessLocked = isBrightnessLocked() || sessionPrefs.contains(KEY_PREV_BRIGHTNESS_MODE)
 
         if (active?.dndChanged == true || hadDnd) {
             setFocusMode(false)
@@ -253,6 +349,10 @@ class BoostAndFocusEngine(
 
         if (active?.syncPaused == true || hadSyncSaved) {
             restoreBackgroundAutoSync()
+        }
+
+        if (active?.brightnessLocked == true || hadBrightnessLocked) {
+            setBrightnessLock(false)
         }
 
         if (stopOverlay && FloatingBoosterService.isRunning.value) {
@@ -269,9 +369,13 @@ class BoostAndFocusEngine(
             .remove(KEY_SYNC_PAUSED)
             .remove(KEY_OVERLAY_STARTED)
             .remove(KEY_OUTSIDE_GAME)
+            .remove(KEY_BRIGHTNESS_LOCKED)
+            .remove(KEY_START_TEMP)
+            .remove(KEY_START_BATTERY)
+            .remove(KEY_SESSION_RAM_FREED)
             .apply()
 
-        return active != null || hadDnd || hadSyncSaved
+        return active != null || hadDnd || hadSyncSaved || hadBrightnessLocked
     }
 
     fun openDndSettings() {

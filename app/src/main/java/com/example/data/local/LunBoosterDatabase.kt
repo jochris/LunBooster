@@ -11,7 +11,7 @@ import androidx.room.RoomDatabase
         QuickChatAppEntity::class,
         BoostSessionLogEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class LunBoosterDatabase : RoomDatabase() {

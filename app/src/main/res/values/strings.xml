@@ -220,4 +220,32 @@
     <string name="fastfetch_thermal">Thermal</string>
     <string name="fastfetch_network">Network</string>
     <string name="fastfetch_app_ram">App Footprint</string>
+
+    <string name="mini_hud_title">Mini FPS &amp; Ping HUD</string>
+    <string name="mini_hud_desc">Show a compact draggable FPS, ping, and temperature counter in the corner.</string>
+    <string name="mini_hud_short">HUD FPS</string>
+    <string name="crosshair_title">Custom Crosshair</string>
+    <string name="crosshair_desc">Show an aim reticle in the center of the screen for FPS games.</string>
+    <string name="crosshair_short">Crosshair</string>
+    <string name="crosshair_style_label">Crosshair Shape</string>
+    <string name="crosshair_color_label">Crosshair Color</string>
+    <string name="crosshair_style_cross">Cross</string>
+    <string name="crosshair_style_circle">Circle</string>
+    <string name="crosshair_style_chevron">Chevron</string>
+    <string name="crosshair_style_dot">Dot</string>
+    <string name="perm_write_settings_label">Modify System Settings (Brightness Lock)</string>
+    <string name="profile_lock_brightness_toggle">Lock screen brightness while playing</string>
+    <string name="brightness_lock_short">Lock Bright</string>
+    <string name="brightness_locked_toast">Screen brightness locked (%1$d%%)</string>
+    <string name="brightness_unlocked_toast">Auto-brightness restored</string>
+    <string name="badge_brightness_lock">Locked %1$d%%</string>
+    <string name="playtime_mins_format">%1$dm played</string>
+    <string name="playtime_hours_mins_format">%1$dh %2$dm played</string>
+    <string name="session_summary_title">Session Summary • %1$s</string>
+    <string name="session_summary_body">Duration %1$dm • Temp %2$.1f°C → %3$.1f°C • Battery -%4$d%% • +%5$d MB RAM</string>
+    <string name="session_summary_dismiss">Got It</string>
+    <string name="quick_tile_label">LunBooster</string>
+    <string name="quick_tile_subtitle_idle">Tap to Optimize</string>
+    <string name="quick_tile_subtitle_active">Panel Active</string>
+    <string name="quick_tile_boost_toast">LunBooster: +%1$d MB RAM freed</string>
 </resources>
