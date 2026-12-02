@@ -28,7 +28,6 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
-import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
@@ -44,7 +43,6 @@ import com.example.R
 import com.example.data.local.BoostSessionLogEntity
 import com.example.data.local.LunBoosterDatabase
 import com.example.data.local.UserPreferencesRepository
-import com.example.data.model.CrosshairColor
 import com.example.data.model.CrosshairStyle
 import com.example.data.model.OverlaySide
 import com.example.data.model.OverlayStyle
@@ -62,6 +60,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
@@ -102,6 +102,9 @@ class FloatingBoosterService : Service() {
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val overlayMutex = Mutex()
+    private val attachedMainViews = mutableListOf<View>()
+
     private lateinit var windowManager: WindowManager
     private lateinit var telemetryEngine: SystemTelemetryEngine
     private lateinit var boostEngine: BoostAndFocusEngine
@@ -213,7 +216,6 @@ class FloatingBoosterService : Service() {
                 if (Settings.canDrawOverlays(this)) {
                     serviceScope.launch {
                         val wasExpanded = panelView != null
-                        removeViews()
                         if (wasExpanded) {
                             showExpandedPanel(animateDrop = false)
                         } else {
@@ -245,7 +247,7 @@ class FloatingBoosterService : Service() {
         registerThermalReceiver()
 
         serviceScope.launch {
-            if (handleView == null && panelView == null) {
+            if (handleView == null && panelView == null && attachedMainViews.isEmpty()) {
                 showCollapsedHandle()
             } else {
                 syncAuxiliaryOverlays(prefsRepository.getSnapshot())
@@ -338,751 +340,797 @@ class FloatingBoosterService : Service() {
             .build()
     }
 
+    private fun detachViewSafely(view: View?) {
+        if (view == null) return
+        runCatching { view.animate().cancel() }
+        val removedImmediate = runCatching {
+            windowManager.removeViewImmediate(view)
+            true
+        }.getOrDefault(false)
+        if (!removedImmediate) {
+            runCatching { windowManager.removeView(view) }
+        }
+    }
+
     private suspend fun showCollapsedHandle() {
-        removeViews()
-        val prefs = prefsRepository.getSnapshot()
-        syncAuxiliaryOverlays(prefs)
-        ensureFpsTracking(prefs)
-        val (accentColor, _) = paletteColors(prefs.themePalette)
-        val isLeft = prefs.overlaySide == OverlaySide.LEFT
-
-        val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        } else {
-            @Suppress("DEPRECATION")
-            WindowManager.LayoutParams.TYPE_PHONE
-        }
-
-        val defaultX = if (prefs.overlayStyle == OverlayStyle.EDGE_SIDEBAR) 0 else dp(10)
-        val defaultY = -dp(60)
-
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            overlayType,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = (if (isLeft) Gravity.START else Gravity.END) or Gravity.CENTER_VERTICAL
-            x = if (prefs.overlayStyle == OverlayStyle.EDGE_SIDEBAR) 0 else if (savedHandleX >= 0) savedHandleX else defaultX
-            y = if (savedHandleY != -1) savedHandleY else defaultY
-        }
-
-        val view: View = if (prefs.overlayStyle == OverlayStyle.EDGE_SIDEBAR) {
-            TacticalEdgeBladeView(
-                context = this,
-                accentColor = accentColor,
-                isLeft = isLeft,
-                widthPx = dp(13),
-                heightPx = dp(84)
-            )
-        } else {
-            val customBitmap = withContext(Dispatchers.IO) {
-                boostEngine.loadCustomAppIconBitmap()
-            }
-            LinearLayout(this).apply {
-                gravity = Gravity.CENTER
-                val size = dp(50)
-                layoutParams = LinearLayout.LayoutParams(size, size)
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(Color.argb(238, 12, 15, 23))
-                    setStroke(dp(2), accentColor)
+        overlayMutex.withLock {
+            removeViews()
+            val prefs = prefsRepository.getSnapshot()
+            val customBitmap = if (prefs.overlayStyle == OverlayStyle.FLOATING_BUBBLE) {
+                withContext(Dispatchers.IO) {
+                    boostEngine.loadCustomAppIconBitmap()
                 }
-                elevation = dp(8).toFloat()
-                val icon = ImageView(context).apply {
-                    if (customBitmap != null) {
-                        setImageBitmap(customBitmap)
-                    } else {
-                        setImageResource(R.drawable.ic_launcher_logo)
-                    }
-                    scaleType = ImageView.ScaleType.CENTER_CROP
+            } else {
+                null
+            }
+            removeViews()
+            syncAuxiliaryOverlays(prefs)
+            ensureFpsTracking(prefs)
+            val (accentColor, _) = paletteColors(prefs.themePalette)
+            val isLeft = prefs.overlaySide == OverlaySide.LEFT
+
+            val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            } else {
+                @Suppress("DEPRECATION")
+                WindowManager.LayoutParams.TYPE_PHONE
+            }
+
+            val defaultX = if (prefs.overlayStyle == OverlayStyle.EDGE_SIDEBAR) 0 else dp(10)
+            val defaultY = -dp(60)
+
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                overlayType,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = (if (isLeft) Gravity.START else Gravity.END) or Gravity.CENTER_VERTICAL
+                x = if (prefs.overlayStyle == OverlayStyle.EDGE_SIDEBAR) 0 else if (savedHandleX >= 0) savedHandleX else defaultX
+                y = if (savedHandleY != -1) savedHandleY else defaultY
+            }
+
+            val view: View = if (prefs.overlayStyle == OverlayStyle.EDGE_SIDEBAR) {
+                TacticalEdgeBladeView(
+                    context = this,
+                    accentColor = accentColor,
+                    isLeft = isLeft,
+                    widthPx = dp(13),
+                    heightPx = dp(84)
+                )
+            } else {
+                LinearLayout(this).apply {
+                    gravity = Gravity.CENTER
+                    val size = dp(50)
+                    layoutParams = LinearLayout.LayoutParams(size, size)
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.OVAL
-                        setColor(Color.argb(255, 18, 22, 32))
+                        setColor(Color.argb(238, 12, 15, 23))
+                        setStroke(dp(2), accentColor)
                     }
-                    clipToOutline = true
-                    layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
-                    contentDescription = getString(R.string.app_name)
-                }
-                addView(icon)
-            }
-        }
-
-        var initialY = 0
-        var initialX = 0
-        var touchY = 0f
-        var touchX = 0f
-        var moved = false
-
-        view.setOnTouchListener { v, event ->
-            when (event.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    initialY = params.y
-                    initialX = params.x
-                    touchY = event.rawY
-                    touchX = event.rawX
-                    moved = false
-                    true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val dy = (event.rawY - touchY).toInt()
-                    val dx = (event.rawX - touchX).toInt()
-                    if (abs(dy) > dp(6) || abs(dx) > dp(6)) {
-                        moved = true
-                    }
-                    if (prefs.overlayStyle == OverlayStyle.FLOATING_BUBBLE) {
-                        params.y = initialY + dy
-                        params.x = (if (isLeft) initialX + dx else initialX - dx).coerceAtLeast(0)
-                        savedHandleX = params.x
-                        savedHandleY = params.y
-                    } else {
-                        val inwardSwipe = if (isLeft) dx > dp(22) else dx < -dp(22)
-                        val downwardPull = dy > dp(34) && abs(dx) > dp(10)
-                        if (inwardSwipe || downwardPull) {
-                            serviceScope.launch { showExpandedPanel(animateDrop = true) }
-                            return@setOnTouchListener true
+                    elevation = dp(8).toFloat()
+                    val icon = ImageView(context).apply {
+                        if (customBitmap != null) {
+                            setImageBitmap(customBitmap)
+                        } else {
+                            setImageResource(R.drawable.ic_launcher_logo)
                         }
-                        params.y = initialY + dy
-                        savedHandleY = params.y
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        background = GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(Color.argb(255, 18, 22, 32))
+                        }
+                        clipToOutline = true
+                        layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
+                        contentDescription = getString(R.string.app_name)
                     }
-                    runCatching { windowManager.updateViewLayout(v, params) }
-                    true
+                    addView(icon)
                 }
-                MotionEvent.ACTION_UP -> {
-                    if (!moved) {
-                        serviceScope.launch { showExpandedPanel(animateDrop = true) }
-                    }
-                    true
-                }
-                else -> false
             }
-        }
 
-        handleView = view
-        runCatching { windowManager.addView(view, params) }
+            var initialY = 0
+            var initialX = 0
+            var touchY = 0f
+            var touchX = 0f
+            var moved = false
+            var gestureConsumed = false
+
+            view.setOnTouchListener { v, event ->
+                when (event.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        initialY = params.y
+                        initialX = params.x
+                        touchY = event.rawY
+                        touchX = event.rawX
+                        moved = false
+                        gestureConsumed = false
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        if (gestureConsumed) return@setOnTouchListener true
+                        val dy = (event.rawY - touchY).toInt()
+                        val dx = (event.rawX - touchX).toInt()
+                        if (abs(dy) > dp(6) || abs(dx) > dp(6)) {
+                            moved = true
+                        }
+                        if (prefs.overlayStyle == OverlayStyle.FLOATING_BUBBLE) {
+                            params.y = initialY + dy
+                            params.x = (if (isLeft) initialX + dx else initialX - dx).coerceAtLeast(0)
+                            savedHandleX = params.x
+                            savedHandleY = params.y
+                        } else {
+                            val inwardSwipe = if (isLeft) dx > dp(22) else dx < -dp(22)
+                            val downwardPull = dy > dp(34) && abs(dx) > dp(10)
+                            if (inwardSwipe || downwardPull) {
+                                gestureConsumed = true
+                                serviceScope.launch { showExpandedPanel(animateDrop = true) }
+                                return@setOnTouchListener true
+                            }
+                            params.y = initialY + dy
+                            savedHandleY = params.y
+                        }
+                        runCatching { windowManager.updateViewLayout(v, params) }
+                        true
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        if (!gestureConsumed && !moved) {
+                            gestureConsumed = true
+                            serviceScope.launch { showExpandedPanel(animateDrop = true) }
+                        }
+                        true
+                    }
+                    else -> false
+                }
+            }
+
+            handleView = view
+            attachedMainViews.add(view)
+            runCatching { windowManager.addView(view, params) }
+        }
     }
 
     private suspend fun showExpandedPanel(animateDrop: Boolean = true) {
-        removeViews()
-        val prefs = prefsRepository.getSnapshot()
-        syncAuxiliaryOverlays(prefs)
-        val (accentColor, _) = paletteColors(prefs.themePalette)
-        val cyanNeon = Color.rgb(0, 229, 255)
-        val amberNeon = Color.rgb(255, 184, 48)
-        val emeraldNeon = Color.rgb(0, 245, 160)
+        overlayMutex.withLock {
+            removeViews()
+            val prefs = prefsRepository.getSnapshot()
+            val (accentColor, _) = paletteColors(prefs.themePalette)
+            val cyanNeon = Color.rgb(0, 229, 255)
+            val amberNeon = Color.rgb(255, 184, 48)
+            val emeraldNeon = Color.rgb(0, 245, 160)
 
-        val enabledChats = withContext(Dispatchers.IO) {
-            database.quickChatAppDao().getEnabledNow()
-        }
-        val chatIcons = withContext(Dispatchers.IO) {
-            enabledChats.associate { app ->
-                app.packageName to runCatching {
-                    packageManager.getApplicationIcon(app.packageName)
-                }.getOrNull()
+            val enabledChats = withContext(Dispatchers.IO) {
+                database.quickChatAppDao().getEnabledNow()
             }
-        }
-        val customBitmap = withContext(Dispatchers.IO) {
-            boostEngine.loadCustomAppIconBitmap()
-        }
-        val activeGame = boostEngine.getActiveGamingSession()
+            val chatIcons = withContext(Dispatchers.IO) {
+                enabledChats.associate { app ->
+                    app.packageName to runCatching {
+                        packageManager.getApplicationIcon(app.packageName)
+                    }.getOrNull()
+                }
+            }
+            val customBitmap = withContext(Dispatchers.IO) {
+                boostEngine.loadCustomAppIconBitmap()
+            }
+            val initialSnapshot = withContext(Dispatchers.IO) {
+                telemetryEngine.captureSnapshot(measureNetworkPing = false)
+            }
+            val activeGame = boostEngine.getActiveGamingSession()
 
-        val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        } else {
-            @Suppress("DEPRECATION")
-            WindowManager.LayoutParams.TYPE_PHONE
-        }
+            removeViews()
+            syncAuxiliaryOverlays(prefs)
 
-        val metrics = resources.displayMetrics
-        val maxConsoleWidth = metrics.widthPixels.coerceAtMost(dp(640))
+            val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            } else {
+                @Suppress("DEPRECATION")
+                WindowManager.LayoutParams.TYPE_PHONE
+            }
 
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            overlayType,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            x = 0
-            y = 0
-        }
+            val metrics = resources.displayMetrics
+            val maxConsoleWidth = metrics.widthPixels.coerceAtMost(dp(640))
 
-        val outerWrapper = FrameLayout(this).apply {
-            setPadding(dp(10), dp(6), dp(10), dp(10))
-        }
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                overlayType,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                x = 0
+                y = 0
+            }
 
-        val consoleRoot = TacticalTopConsoleLayout(
-            context = this,
-            accentColor = accentColor,
-            secondaryColor = cyanNeon,
-            cutPx = dp(22).toFloat()
-        ).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(14))
-            layoutParams = FrameLayout.LayoutParams(
-                maxConsoleWidth,
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            )
-            elevation = dp(18).toFloat()
-        }
+            val outerWrapper = FrameLayout(this).apply {
+                setPadding(dp(10), dp(6), dp(10), dp(10))
+            }
 
-        val collapseWithSlideUp: () -> Unit = {
-            consoleRoot.animate()
-                .translationY(-consoleRoot.height.toFloat().coerceAtLeast(dp(260).toFloat()))
-                .alpha(0f)
-                .setDuration(150L)
-                .setInterpolator(AccelerateInterpolator())
-                .withEndAction {
+            val consoleRoot = TacticalTopConsoleLayout(
+                context = this,
+                accentColor = accentColor,
+                secondaryColor = cyanNeon,
+                cutPx = dp(22).toFloat()
+            ).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(16), dp(14), dp(16), dp(14))
+                layoutParams = FrameLayout.LayoutParams(
+                    maxConsoleWidth,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                )
+                elevation = dp(18).toFloat()
+            }
+
+            var closingInProgress = false
+            val collapseImmediately: () -> Unit = {
+                if (!closingInProgress) {
+                    closingInProgress = true
+                    detachViewSafely(outerWrapper)
                     serviceScope.launch { showCollapsedHandle() }
                 }
-                .start()
-        }
-
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        }
-
-        val headerLogo = ImageView(this).apply {
-            if (customBitmap != null) {
-                setImageBitmap(customBitmap)
-            } else {
-                setImageResource(R.drawable.ic_launcher_logo)
             }
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            background = GradientDrawable().apply {
-                setColor(Color.rgb(18, 22, 34))
-                cornerRadius = dp(10).toFloat()
-                setStroke(dp(1), Color.argb(190, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
-            }
-            clipToOutline = true
-            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply {
-                marginEnd = dp(10)
-            }
-            contentDescription = getString(R.string.app_name)
-        }
 
-        val titleColumn = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-
-        val title = TextView(this).apply {
-            text = getString(R.string.app_name)
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            typeface = axgcDisplayTypeface
-            letterSpacing = 0.04f
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-        }
-        titleColumn.addView(title)
-
-        val subtitleText = if (activeGame != null && activeGame.gameName.isNotBlank()) {
-            activeGame.gameName
-        } else {
-            getString(R.string.floating_panel_title)
-        }
-        val subtitle = TextView(this).apply {
-            text = subtitleText
-            setTextColor(Color.rgb(168, 178, 202))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
-            typeface = axgcUiTypeface
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-        }
-        titleColumn.addView(subtitle)
-
-        val liveBadge = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(9), dp(4), dp(9), dp(4))
-            background = GradientDrawable().apply {
-                setColor(Color.argb(30, 0, 245, 160))
-                cornerRadius = dp(20).toFloat()
-                setStroke(dp(1), Color.argb(110, 0, 245, 160))
-            }
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                marginEnd = dp(8)
-            }
-            val dot = View(context).apply {
-                layoutParams = LinearLayout.LayoutParams(dp(6), dp(6)).apply {
-                    marginEnd = dp(5)
-                }
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(emeraldNeon)
-                }
-            }
-            val label = TextView(context).apply {
-                text = "ACTIVE"
-                setTextColor(emeraldNeon)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f)
-                typeface = axgcTechTypeface
-                letterSpacing = 0.06f
-            }
-            addView(dot)
-            addView(label)
-        }
-
-        val collapseBtn = makeTacticalIconButton("▲", accentColor, collapseWithSlideUp)
-
-        header.addView(headerLogo)
-        header.addView(titleColumn)
-        header.addView(liveBadge)
-        header.addView(collapseBtn)
-        consoleRoot.addView(header)
-
-        val statsRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(12) }
-        }
-        val fpsCard = createMetricBox("FPS", cyanNeon, includeMarginEnd = true)
-        val ramCard = createMetricBox(getString(R.string.widget_ram).uppercase(), accentColor, includeMarginEnd = true)
-        val tempCard = createMetricBox(getString(R.string.widget_temp).uppercase(), amberNeon, includeMarginEnd = true)
-        val pingCard = createMetricBox(getString(R.string.badge_ping).uppercase(), emeraldNeon, includeMarginEnd = false)
-
-        fpsStatView = fpsCard.second
-        ramStatView = ramCard.second
-        tempStatView = tempCard.second
-        pingStatView = pingCard.second
-
-        statsRow.addView(fpsCard.first)
-        statsRow.addView(ramCard.first)
-        statsRow.addView(tempCard.first)
-        statsRow.addView(pingCard.first)
-        consoleRoot.addView(statsRow)
-
-        val actionsRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(10) }
-        }
-
-        val boostBtn = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(dp(12), 0, dp(12), 0)
-            background = GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(
-                    accentColor,
-                    Color.argb(
-                        255,
-                        (Color.red(accentColor) * 0.82f).toInt(),
-                        (Color.green(accentColor) * 0.82f).toInt(),
-                        (Color.blue(accentColor) * 0.92f).toInt()
-                    )
-                )
-            ).apply {
-                cornerRadius = dp(11).toFloat()
-                setStroke(dp(1), Color.argb(135, 255, 255, 255))
-            }
-            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1.15f)
-            val icon = ImageView(context).apply {
-                setImageResource(R.drawable.ic_lun_boost_rocket)
-                setColorFilter(Color.WHITE)
-                layoutParams = LinearLayout.LayoutParams(dp(16), dp(16)).apply {
-                    marginEnd = dp(7)
-                }
-            }
-            val label = TextView(context).apply {
-                text = getString(R.string.widget_boost_btn).uppercase()
-                setTextColor(Color.WHITE)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                typeface = axgcDisplayTypeface
-                letterSpacing = 0.05f
-                maxLines = 1
-            }
-            addView(icon)
-            addView(label)
-            setOnClickListener {
-                serviceScope.launch {
-                    val result = boostEngine.performBoost(cleanCache = true)
-                    withContext(Dispatchers.IO) {
-                        database.boostSessionLogDao().insertLog(
-                            BoostSessionLogEntity(
-                                ramFreedMb = result.ramFreedMb,
-                                cacheCleanedMb = result.cacheCleanedMb,
-                                temperatureBeforeC = result.tempBeforeC,
-                                temperatureAfterC = result.tempAfterC,
-                                triggerSource = "Overlay"
-                            )
-                        )
-                    }
-                    LunBoosterWidgetProvider.requestRefreshAll(applicationContext)
-                    Toast.makeText(
-                        applicationContext,
-                        getString(R.string.overlay_boost_done, result.ramFreedMb),
-                        Toast.LENGTH_SHORT
-                    ).show()
-                    updatePanelTelemetry()
-                }
-            }
-        }
-
-        val focusContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(dp(10), 0, dp(10), 0)
-            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply {
-                marginStart = dp(8)
-            }
-            setOnClickListener {
-                if (!boostEngine.hasDndPermission()) {
-                    boostEngine.openDndSettings()
+            outerWrapper.setOnTouchListener { _, event ->
+                if (event.action == MotionEvent.ACTION_OUTSIDE) {
+                    collapseImmediately()
+                    true
                 } else {
-                    boostEngine.setFocusMode(!boostEngine.isFocusModeActive())
-                    updateFocusButtonStyle(cyanNeon, accentColor)
+                    false
                 }
             }
-        }
-        val focusIcon = ImageView(this).apply {
-            setImageResource(R.drawable.ic_lun_focus_shield)
-            layoutParams = LinearLayout.LayoutParams(dp(15), dp(15)).apply {
-                marginEnd = dp(6)
-            }
-        }
-        val focusText = TextView(this).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-            typeface = axgcUiTypeface
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-        }
-        val focusDot = View(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(6), dp(6)).apply {
-                marginStart = dp(6)
-            }
-        }
-        focusContainer.addView(focusIcon)
-        focusContainer.addView(focusText)
-        focusContainer.addView(focusDot)
 
-        focusButtonContainer = focusContainer
-        focusButtonIcon = focusIcon
-        focusButtonText = focusText
-        focusStatusDot = focusDot
-        updateFocusButtonStyle(cyanNeon, accentColor)
-
-        actionsRow.addView(boostBtn)
-        actionsRow.addView(focusContainer)
-        consoleRoot.addView(actionsRow)
-
-        val toolsRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(8) }
-        }
-
-        val hudActive = prefs.miniHudEnabled
-        val hudTile = createToolToggleTile(
-            label = getString(R.string.mini_hud_short),
-            iconRes = R.drawable.ic_lun_mini_hud,
-            active = hudActive,
-            activeColor = cyanNeon,
-            accentColor = accentColor,
-            marginStartDp = 0
-        ) {
-            serviceScope.launch {
-                prefsRepository.setMiniHudEnabled(!prefs.miniHudEnabled)
-                showExpandedPanel(animateDrop = false)
-            }
-        }
-
-        val crosshairActive = prefs.crosshairEnabled
-        val crosshairTile = createToolToggleTile(
-            label = getString(R.string.crosshair_short),
-            iconRes = R.drawable.ic_lun_crosshair,
-            active = crosshairActive,
-            activeColor = cyanNeon,
-            accentColor = accentColor,
-            marginStartDp = 7
-        ) {
-            serviceScope.launch {
-                prefsRepository.setCrosshairEnabled(!prefs.crosshairEnabled)
-                showExpandedPanel(animateDrop = false)
-            }
-        }
-
-        val brightLocked = boostEngine.isBrightnessLocked()
-        val brightTile = createToolToggleTile(
-            label = getString(R.string.brightness_lock_short),
-            iconRes = R.drawable.ic_lun_brightness_lock,
-            active = brightLocked,
-            activeColor = amberNeon,
-            accentColor = accentColor,
-            marginStartDp = 7
-        ) {
-            if (!boostEngine.hasWriteSettingsPermission()) {
-                boostEngine.openWriteSettingsPermissionSettings()
-            } else {
-                val targetState = !boostEngine.isBrightnessLocked()
-                boostEngine.setBrightnessLock(targetState, 80)
-                Toast.makeText(
-                    applicationContext,
-                    if (targetState) getString(R.string.brightness_locked_toast, 80)
-                    else getString(R.string.brightness_unlocked_toast),
-                    Toast.LENGTH_SHORT
-                ).show()
-                serviceScope.launch { showExpandedPanel(animateDrop = false) }
-            }
-        }
-
-        toolsRow.addView(hudTile)
-        toolsRow.addView(crosshairTile)
-        toolsRow.addView(brightTile)
-        consoleRoot.addView(toolsRow)
-
-        val chatHeaderRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(11) }
-        }
-        val chatAccentBar = View(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(3), dp(12)).apply {
-                marginEnd = dp(6)
-            }
-            background = GradientDrawable().apply {
-                setColor(accentColor)
-                cornerRadius = dp(2).toFloat()
-            }
-        }
-        val chatLabel = TextView(this).apply {
-            text = getString(R.string.overlay_quick_chat_label).uppercase()
-            setTextColor(Color.rgb(190, 198, 218))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
-            typeface = axgcTechTypeface
-            letterSpacing = 0.06f
-        }
-        chatHeaderRow.addView(chatAccentBar)
-        chatHeaderRow.addView(chatLabel)
-        consoleRoot.addView(chatHeaderRow)
-
-        if (enabledChats.isEmpty()) {
-            val hint = TextView(this).apply {
-                text = getString(R.string.overlay_no_chat_apps)
-                setTextColor(Color.rgb(148, 156, 178))
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
-                typeface = axgcUiTypeface
-                setPadding(0, dp(4), 0, dp(2))
-            }
-            consoleRoot.addView(hint)
-        } else {
-            val scrollView = HorizontalScrollView(this).apply {
-                isHorizontalScrollBarEnabled = false
+            val header = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = dp(6) }
+                )
             }
-            val chatRow = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-            }
-            enabledChats.forEachIndexed { index, chatApp ->
-                val isLast = index == enabledChats.lastIndex
-                val item = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(10), dp(7), dp(11), dp(7))
-                    background = GradientDrawable().apply {
-                        setColor(Color.argb(30, 255, 255, 255))
-                        cornerRadius = dp(10).toFloat()
-                        setStroke(dp(1), Color.argb(55, 255, 255, 255))
-                    }
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply {
-                        marginEnd = if (isLast) 0 else dp(8)
-                    }
 
-                    val iconView = ImageView(context).apply {
-                        layoutParams = LinearLayout.LayoutParams(dp(22), dp(22)).apply {
-                            marginEnd = dp(7)
-                        }
-                        val appIcon = chatIcons[chatApp.packageName]
-                        if (appIcon != null) {
-                            setImageDrawable(appIcon)
-                        } else {
-                            setImageResource(R.drawable.ic_lun_bolt)
-                            setColorFilter(accentColor)
-                        }
-                        contentDescription = chatApp.label
-                    }
-                    val nameView = TextView(context).apply {
-                        text = chatApp.label
-                        maxLines = 1
-                        ellipsize = TextUtils.TruncateAt.END
-                        setTextColor(Color.rgb(238, 241, 248))
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
-                        typeface = axgcUiTypeface
-                    }
-                    addView(iconView)
-                    addView(nameView)
-
-                    setOnClickListener {
-                        boostEngine.launchAppInFloatingOrQuickSwitch(
-                            packageName = chatApp.packageName,
-                            preferFreeform = chatApp.preferFreeformWindow
-                        )
-                        if (!boostEngine.supportsFreeformWindows() && !shownFreeformHint) {
-                            shownFreeformHint = true
-                            Toast.makeText(
-                                applicationContext,
-                                getString(R.string.overlay_freeform_hint_toast),
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
-                        serviceScope.launch { showCollapsedHandle() }
-                    }
+            val headerLogo = ImageView(this).apply {
+                if (customBitmap != null) {
+                    setImageBitmap(customBitmap)
+                } else {
+                    setImageResource(R.drawable.ic_launcher_logo)
                 }
-                chatRow.addView(item)
-            }
-            scrollView.addView(chatRow)
-            consoleRoot.addView(scrollView)
-        }
-
-        val footerRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(10) }
-        }
-
-        val restoreBtn = createIconActionButton(
-            label = getString(R.string.restore_normal_button),
-            iconRes = R.drawable.ic_lun_restore_normal,
-            textColor = emeraldNeon,
-            iconTint = emeraldNeon,
-            bgColor = Color.argb(28, 0, 245, 160),
-            strokeColor = Color.argb(85, 0, 245, 160),
-            heightDp = 34,
-            weight = 1f,
-            marginStartDp = 0,
-            textSizeSp = 10.5f,
-            iconSizeDp = 13
-        ) {
-            boostEngine.restoreNormalMode(stopOverlay = false)
-            Toast.makeText(
-                applicationContext,
-                getString(R.string.restore_normal_done),
-                Toast.LENGTH_SHORT
-            ).show()
-            stopOverlayAndSelf()
-        }
-
-        val openAppBtn = createIconActionButton(
-            label = getString(R.string.overlay_open_app),
-            iconRes = R.drawable.ic_lun_nav_dashboard,
-            textColor = Color.rgb(228, 234, 246),
-            iconTint = cyanNeon,
-            bgColor = Color.argb(26, 255, 255, 255),
-            strokeColor = Color.argb(65, 255, 255, 255),
-            heightDp = 34,
-            weight = 1f,
-            marginStartDp = 8,
-            textSizeSp = 10.5f,
-            iconSizeDp = 13
-        ) {
-            boostEngine.markOutsideActiveGame(true)
-            startActivity(
-                Intent(applicationContext, MainActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                }
-            )
-            serviceScope.launch { showCollapsedHandle() }
-        }
-
-        footerRow.addView(restoreBtn)
-        footerRow.addView(openAppBtn)
-        consoleRoot.addView(footerRow)
-
-        val bottomGripBar = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(0, dp(10), 0, dp(2))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-            val pill = View(context).apply {
-                layoutParams = LinearLayout.LayoutParams(dp(48), dp(4))
+                scaleType = ImageView.ScaleType.CENTER_CROP
                 background = GradientDrawable().apply {
-                    setColor(Color.argb(190, 0, 229, 255))
+                    setColor(Color.rgb(18, 22, 34))
+                    cornerRadius = dp(10).toFloat()
+                    setStroke(dp(1), Color.argb(190, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+                }
+                clipToOutline = true
+                layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply {
+                    marginEnd = dp(10)
+                }
+                contentDescription = getString(R.string.app_name)
+            }
+
+            val titleColumn = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+
+            val title = TextView(this).apply {
+                text = getString(R.string.app_name)
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                typeface = axgcDisplayTypeface
+                letterSpacing = 0.04f
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            }
+            titleColumn.addView(title)
+
+            val subtitleText = if (activeGame != null && activeGame.gameName.isNotBlank()) {
+                activeGame.gameName
+            } else {
+                getString(R.string.floating_panel_title)
+            }
+            val subtitle = TextView(this).apply {
+                text = subtitleText
+                setTextColor(Color.rgb(168, 178, 202))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                typeface = axgcUiTypeface
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            }
+            titleColumn.addView(subtitle)
+
+            val liveBadge = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(9), dp(4), dp(9), dp(4))
+                background = GradientDrawable().apply {
+                    setColor(Color.argb(30, 0, 245, 160))
+                    cornerRadius = dp(20).toFloat()
+                    setStroke(dp(1), Color.argb(110, 0, 245, 160))
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    marginEnd = dp(8)
+                }
+                val dot = View(context).apply {
+                    layoutParams = LinearLayout.LayoutParams(dp(6), dp(6)).apply {
+                        marginEnd = dp(5)
+                    }
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(emeraldNeon)
+                    }
+                }
+                val label = TextView(context).apply {
+                    text = "ACTIVE"
+                    setTextColor(emeraldNeon)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f)
+                    typeface = axgcTechTypeface
+                    letterSpacing = 0.06f
+                }
+                addView(dot)
+                addView(label)
+            }
+
+            val collapseBtn = makeTacticalIconButton("✕", accentColor, collapseImmediately)
+
+            header.addView(headerLogo)
+            header.addView(titleColumn)
+            header.addView(liveBadge)
+            header.addView(collapseBtn)
+            consoleRoot.addView(header)
+
+            val statsRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(12) }
+            }
+            val fpsCard = createMetricBox("FPS", cyanNeon, includeMarginEnd = true)
+            val ramCard = createMetricBox(getString(R.string.widget_ram).uppercase(), accentColor, includeMarginEnd = true)
+            val tempCard = createMetricBox(getString(R.string.widget_temp).uppercase(), amberNeon, includeMarginEnd = true)
+            val pingCard = createMetricBox(getString(R.string.badge_ping).uppercase(), emeraldNeon, includeMarginEnd = false)
+
+            fpsCard.second.text = "$currentMeasuredFps"
+            ramCard.second.text = String.format("%.1f%%", initialSnapshot.ramPercentExact)
+            tempCard.second.text = String.format("%.1f°C", initialSnapshot.temperatureCelsius)
+            pingCard.second.text = initialSnapshot.pingMs?.let { "${it}ms" } ?: "--"
+
+            fpsStatView = fpsCard.second
+            ramStatView = ramCard.second
+            tempStatView = tempCard.second
+            pingStatView = pingCard.second
+
+            statsRow.addView(fpsCard.first)
+            statsRow.addView(ramCard.first)
+            statsRow.addView(tempCard.first)
+            statsRow.addView(pingCard.first)
+            consoleRoot.addView(statsRow)
+
+            val actionsRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(10) }
+            }
+
+            val boostBtn = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                setPadding(dp(12), 0, dp(12), 0)
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(
+                        accentColor,
+                        Color.argb(
+                            255,
+                            (Color.red(accentColor) * 0.82f).toInt(),
+                            (Color.green(accentColor) * 0.82f).toInt(),
+                            (Color.blue(accentColor) * 0.92f).toInt()
+                        )
+                    )
+                ).apply {
+                    cornerRadius = dp(11).toFloat()
+                    setStroke(dp(1), Color.argb(135, 255, 255, 255))
+                }
+                layoutParams = LinearLayout.LayoutParams(0, dp(40), 1.15f)
+                val icon = ImageView(context).apply {
+                    setImageResource(R.drawable.ic_lun_boost_rocket)
+                    setColorFilter(Color.WHITE)
+                    layoutParams = LinearLayout.LayoutParams(dp(16), dp(16)).apply {
+                        marginEnd = dp(7)
+                    }
+                }
+                val label = TextView(context).apply {
+                    text = getString(R.string.widget_boost_btn).uppercase()
+                    setTextColor(Color.WHITE)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                    typeface = axgcDisplayTypeface
+                    letterSpacing = 0.05f
+                    maxLines = 1
+                }
+                addView(icon)
+                addView(label)
+                setOnClickListener {
+                    serviceScope.launch {
+                        val result = boostEngine.performBoost(cleanCache = true)
+                        withContext(Dispatchers.IO) {
+                            database.boostSessionLogDao().insertLog(
+                                BoostSessionLogEntity(
+                                    ramFreedMb = result.ramFreedMb,
+                                    cacheCleanedMb = result.cacheCleanedMb,
+                                    temperatureBeforeC = result.tempBeforeC,
+                                    temperatureAfterC = result.tempAfterC,
+                                    triggerSource = "Overlay"
+                                )
+                            )
+                        }
+                        LunBoosterWidgetProvider.requestRefreshAll(applicationContext)
+                        Toast.makeText(
+                            applicationContext,
+                            getString(R.string.overlay_boost_done, result.ramFreedMb),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        updatePanelTelemetry()
+                    }
+                }
+            }
+
+            val focusContainer = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                setPadding(dp(10), 0, dp(10), 0)
+                layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply {
+                    marginStart = dp(8)
+                }
+                setOnClickListener {
+                    if (!boostEngine.hasDndPermission()) {
+                        boostEngine.openDndSettings()
+                    } else {
+                        boostEngine.setFocusMode(!boostEngine.isFocusModeActive())
+                        updateFocusButtonStyle(cyanNeon, accentColor)
+                    }
+                }
+            }
+            val focusIcon = ImageView(this).apply {
+                setImageResource(R.drawable.ic_lun_focus_shield)
+                layoutParams = LinearLayout.LayoutParams(dp(15), dp(15)).apply {
+                    marginEnd = dp(6)
+                }
+            }
+            val focusText = TextView(this).apply {
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                typeface = axgcUiTypeface
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            }
+            val focusDot = View(this).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(6), dp(6)).apply {
+                    marginStart = dp(6)
+                }
+            }
+            focusContainer.addView(focusIcon)
+            focusContainer.addView(focusText)
+            focusContainer.addView(focusDot)
+
+            focusButtonContainer = focusContainer
+            focusButtonIcon = focusIcon
+            focusButtonText = focusText
+            focusStatusDot = focusDot
+            updateFocusButtonStyle(cyanNeon, accentColor)
+
+            actionsRow.addView(boostBtn)
+            actionsRow.addView(focusContainer)
+            consoleRoot.addView(actionsRow)
+
+            val toolsRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(8) }
+            }
+
+            val hudActive = prefs.miniHudEnabled
+            val hudTile = createToolToggleTile(
+                label = getString(R.string.mini_hud_short),
+                iconRes = R.drawable.ic_lun_mini_hud,
+                active = hudActive,
+                activeColor = cyanNeon,
+                accentColor = accentColor,
+                marginStartDp = 0
+            ) {
+                serviceScope.launch {
+                    prefsRepository.setMiniHudEnabled(!prefs.miniHudEnabled)
+                    showExpandedPanel(animateDrop = false)
+                }
+            }
+
+            val crosshairActive = prefs.crosshairEnabled
+            val crosshairTile = createToolToggleTile(
+                label = getString(R.string.crosshair_short),
+                iconRes = R.drawable.ic_lun_crosshair,
+                active = crosshairActive,
+                activeColor = cyanNeon,
+                accentColor = accentColor,
+                marginStartDp = 7
+            ) {
+                serviceScope.launch {
+                    prefsRepository.setCrosshairEnabled(!prefs.crosshairEnabled)
+                    showExpandedPanel(animateDrop = false)
+                }
+            }
+
+            val brightLocked = boostEngine.isBrightnessLocked()
+            val brightTile = createToolToggleTile(
+                label = getString(R.string.brightness_lock_short),
+                iconRes = R.drawable.ic_lun_brightness_lock,
+                active = brightLocked,
+                activeColor = amberNeon,
+                accentColor = accentColor,
+                marginStartDp = 7
+            ) {
+                if (!boostEngine.hasWriteSettingsPermission()) {
+                    boostEngine.openWriteSettingsPermissionSettings()
+                } else {
+                    val targetState = !boostEngine.isBrightnessLocked()
+                    boostEngine.setBrightnessLock(targetState, 80)
+                    Toast.makeText(
+                        applicationContext,
+                        if (targetState) getString(R.string.brightness_locked_toast, 80)
+                        else getString(R.string.brightness_unlocked_toast),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    serviceScope.launch { showExpandedPanel(animateDrop = false) }
+                }
+            }
+
+            toolsRow.addView(hudTile)
+            toolsRow.addView(crosshairTile)
+            toolsRow.addView(brightTile)
+            consoleRoot.addView(toolsRow)
+
+            val chatHeaderRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(11) }
+            }
+            val chatAccentBar = View(this).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(3), dp(12)).apply {
+                    marginEnd = dp(6)
+                }
+                background = GradientDrawable().apply {
+                    setColor(accentColor)
                     cornerRadius = dp(2).toFloat()
                 }
             }
-            addView(pill)
-        }
+            val chatLabel = TextView(this).apply {
+                text = getString(R.string.overlay_quick_chat_label).uppercase()
+                setTextColor(Color.rgb(190, 198, 218))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+                typeface = axgcTechTypeface
+                letterSpacing = 0.06f
+            }
+            chatHeaderRow.addView(chatAccentBar)
+            chatHeaderRow.addView(chatLabel)
+            consoleRoot.addView(chatHeaderRow)
 
-        var swipeStartY = 0f
-        consoleRoot.setOnTouchListener { _, ev ->
-            when (ev.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    swipeStartY = ev.rawY
-                    false
+            if (enabledChats.isEmpty()) {
+                val hint = TextView(this).apply {
+                    text = getString(R.string.overlay_no_chat_apps)
+                    setTextColor(Color.rgb(148, 156, 178))
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                    typeface = axgcUiTypeface
+                    setPadding(0, dp(4), 0, dp(2))
                 }
-                MotionEvent.ACTION_MOVE -> {
-                    if (ev.rawY - swipeStartY < -dp(36)) {
-                        collapseWithSlideUp()
-                        true
-                    } else {
-                        false
+                consoleRoot.addView(hint)
+            } else {
+                val scrollView = HorizontalScrollView(this).apply {
+                    isHorizontalScrollBarEnabled = false
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { topMargin = dp(6) }
+                }
+                val chatRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                }
+                enabledChats.forEachIndexed { index, chatApp ->
+                    val isLast = index == enabledChats.lastIndex
+                    val item = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(dp(10), dp(7), dp(11), dp(7))
+                        background = GradientDrawable().apply {
+                            setColor(Color.argb(30, 255, 255, 255))
+                            cornerRadius = dp(10).toFloat()
+                            setStroke(dp(1), Color.argb(55, 255, 255, 255))
+                        }
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT
+                        ).apply {
+                            marginEnd = if (isLast) 0 else dp(8)
+                        }
+
+                        val iconView = ImageView(context).apply {
+                            layoutParams = LinearLayout.LayoutParams(dp(22), dp(22)).apply {
+                                marginEnd = dp(7)
+                            }
+                            val appIcon = chatIcons[chatApp.packageName]
+                            if (appIcon != null) {
+                                setImageDrawable(appIcon)
+                            } else {
+                                setImageResource(R.drawable.ic_lun_bolt)
+                                setColorFilter(accentColor)
+                            }
+                            contentDescription = chatApp.label
+                        }
+                        val nameView = TextView(context).apply {
+                            text = chatApp.label
+                            maxLines = 1
+                            ellipsize = TextUtils.TruncateAt.END
+                            setTextColor(Color.rgb(238, 241, 248))
+                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                            typeface = axgcUiTypeface
+                        }
+                        addView(iconView)
+                        addView(nameView)
+
+                        setOnClickListener {
+                            boostEngine.launchAppInFloatingOrQuickSwitch(
+                                packageName = chatApp.packageName,
+                                preferFreeform = chatApp.preferFreeformWindow
+                            )
+                            if (!boostEngine.supportsFreeformWindows() && !shownFreeformHint) {
+                                shownFreeformHint = true
+                                Toast.makeText(
+                                    applicationContext,
+                                    getString(R.string.overlay_freeform_hint_toast),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                            collapseImmediately()
+                        }
+                    }
+                    chatRow.addView(item)
+                }
+                scrollView.addView(chatRow)
+                consoleRoot.addView(scrollView)
+            }
+
+            val footerRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(10) }
+            }
+
+            val restoreBtn = createIconActionButton(
+                label = getString(R.string.restore_normal_button),
+                iconRes = R.drawable.ic_lun_restore_normal,
+                textColor = emeraldNeon,
+                iconTint = emeraldNeon,
+                bgColor = Color.argb(28, 0, 245, 160),
+                strokeColor = Color.argb(85, 0, 245, 160),
+                heightDp = 34,
+                weight = 1f,
+                marginStartDp = 0,
+                textSizeSp = 10.5f,
+                iconSizeDp = 13
+            ) {
+                detachViewSafely(outerWrapper)
+                boostEngine.restoreNormalMode(stopOverlay = false)
+                Toast.makeText(
+                    applicationContext,
+                    getString(R.string.restore_normal_done),
+                    Toast.LENGTH_SHORT
+                ).show()
+                stopOverlayAndSelf()
+            }
+
+            val openAppBtn = createIconActionButton(
+                label = getString(R.string.overlay_open_app),
+                iconRes = R.drawable.ic_lun_nav_dashboard,
+                textColor = Color.rgb(228, 234, 246),
+                iconTint = cyanNeon,
+                bgColor = Color.argb(26, 255, 255, 255),
+                strokeColor = Color.argb(65, 255, 255, 255),
+                heightDp = 34,
+                weight = 1f,
+                marginStartDp = 8,
+                textSizeSp = 10.5f,
+                iconSizeDp = 13
+            ) {
+                boostEngine.markOutsideActiveGame(true)
+                startActivity(
+                    Intent(applicationContext, MainActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    }
+                )
+                collapseImmediately()
+            }
+
+            footerRow.addView(restoreBtn)
+            footerRow.addView(openAppBtn)
+            consoleRoot.addView(footerRow)
+
+            val bottomGripBar = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(0, dp(10), 0, dp(4))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+                val pill = View(context).apply {
+                    layoutParams = LinearLayout.LayoutParams(dp(52), dp(4))
+                    background = GradientDrawable().apply {
+                        setColor(Color.argb(210, 0, 229, 255))
+                        cornerRadius = dp(2).toFloat()
                     }
                 }
-                else -> false
+                addView(pill)
             }
-        }
-        bottomGripBar.setOnClickListener { collapseWithSlideUp() }
-        consoleRoot.addView(bottomGripBar)
 
-        outerWrapper.addView(consoleRoot)
+            var swipeStartY = 0f
+            consoleRoot.setOnTouchListener { _, ev ->
+                when (ev.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        swipeStartY = ev.rawY
+                        false
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        if (ev.rawY - swipeStartY < -dp(32)) {
+                            collapseImmediately()
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    else -> false
+                }
+            }
+            bottomGripBar.setOnClickListener { collapseImmediately() }
+            consoleRoot.addView(bottomGripBar)
 
-        panelView = outerWrapper
-        ensureFpsTracking(prefs)
-        runCatching { windowManager.addView(outerWrapper, params) }
+            outerWrapper.addView(consoleRoot)
 
-        if (animateDrop) {
-            consoleRoot.translationY = -dp(260).toFloat()
-            consoleRoot.alpha = 0f
-            consoleRoot.animate()
-                .translationY(0f)
-                .alpha(1f)
-                .setDuration(190L)
-                .setInterpolator(DecelerateInterpolator())
-                .start()
-        }
+            panelView = outerWrapper
+            attachedMainViews.add(outerWrapper)
+            ensureFpsTracking(prefs)
+            runCatching { windowManager.addView(outerWrapper, params) }
 
-        panelRefreshJob?.cancel()
-        panelRefreshJob = serviceScope.launch {
-            while (isActive && panelView != null) {
-                updatePanelTelemetry()
-                delay(1800)
+            if (animateDrop) {
+                consoleRoot.translationY = -dp(240).toFloat()
+                consoleRoot.alpha = 0f
+                consoleRoot.animate()
+                    .translationY(0f)
+                    .alpha(1f)
+                    .setDuration(180L)
+                    .setInterpolator(DecelerateInterpolator())
+                    .start()
+            }
+
+            panelRefreshJob?.cancel()
+            panelRefreshJob = serviceScope.launch {
+                while (isActive && panelView != null) {
+                    updatePanelTelemetry()
+                    delay(1800)
+                }
             }
         }
     }
@@ -1274,13 +1322,13 @@ class FloatingBoosterService : Service() {
     private fun stopMiniHudOverlay() {
         miniHudRefreshJob?.cancel()
         miniHudRefreshJob = null
-        miniHudView?.let { runCatching { windowManager.removeView(it) } }
+        detachViewSafely(miniHudView)
         miniHudView = null
         miniHudTextView = null
     }
 
     private fun stopCrosshairOverlay() {
-        crosshairView?.let { runCatching { windowManager.removeView(it) } }
+        detachViewSafely(crosshairView)
         crosshairView = null
     }
 
@@ -1439,23 +1487,26 @@ class FloatingBoosterService : Service() {
     ): TextView = TextView(this).apply {
         this.text = text
         setTextColor(Color.WHITE)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
         typeface = axgcDisplayTypeface
         gravity = Gravity.CENTER
         background = GradientDrawable().apply {
-            setColor(Color.argb(38, 255, 255, 255))
+            setColor(Color.argb(45, 255, 255, 255))
             cornerRadius = dp(9).toFloat()
-            setStroke(dp(1), Color.argb(110, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+            setStroke(dp(1), Color.argb(120, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
         }
-        layoutParams = LinearLayout.LayoutParams(dp(32), dp(30))
+        layoutParams = LinearLayout.LayoutParams(dp(34), dp(32))
         setOnClickListener { onClick() }
     }
 
     private fun removeViews() {
         panelRefreshJob?.cancel()
         panelRefreshJob = null
-        handleView?.let { runCatching { windowManager.removeView(it) } }
-        panelView?.let { runCatching { windowManager.removeView(it) } }
+        detachViewSafely(handleView)
+        detachViewSafely(panelView)
+        val snapshotViews = attachedMainViews.toList()
+        attachedMainViews.clear()
+        snapshotViews.forEach { detachViewSafely(it) }
         handleView = null
         panelView = null
         fpsStatView = null
