@@ -79,8 +79,10 @@ import com.example.data.model.OverlayStyle
 import com.example.data.model.ThemePalette
 import com.example.data.model.UserPreferences
 import com.example.ui.components.AppIconThumbnail
+import com.example.ui.components.LunTacticalCard
 import com.example.ui.components.PastelSectionHeader
 import com.example.ui.viewmodel.PermissionsStatus
+import androidx.compose.foundation.shape.CutCornerShape
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -97,6 +99,7 @@ fun SettingsScreen(
     onPinCustomIconShortcut: () -> Unit = {},
     onSelectOverlayStyle: (OverlayStyle) -> Unit,
     onSelectOverlaySide: (OverlaySide) -> Unit,
+    onToggleAutoDetectGame: (Boolean) -> Unit = {},
     onToggleMiniHud: (Boolean) -> Unit = {},
     onToggleCrosshair: (Boolean) -> Unit = {},
     onSelectCrosshairStyle: (CrosshairStyle) -> Unit = {},
@@ -108,6 +111,7 @@ fun SettingsScreen(
     onGrantDnd: () -> Unit,
     onGrantOverlay: () -> Unit,
     onGrantWriteSettings: () -> Unit = {},
+    onGrantUsageStats: () -> Unit = {},
     onGrantNotifications: () -> Unit,
     onOpenFreeformSettings: () -> Unit,
     onPinWidget: () -> Unit,
@@ -142,7 +146,13 @@ fun SettingsScreen(
             item {
                 Column {
                     Text(
-                        text = stringResource(R.string.settings_title),
+                        text = "[ SYSTEM CONFIG // TACTICAL CONSOLE ]",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_title).uppercase(),
                         style = MaterialTheme.typography.headlineMedium
                     )
                     Text(
@@ -158,9 +168,10 @@ fun SettingsScreen(
             }
 
             item {
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                LunTacticalCard(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    chamferDp = 16.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -173,6 +184,16 @@ fun SettingsScreen(
                         )
 
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            PaletteCard(
+                                name = stringResource(R.string.palette_crimson),
+                                primaryDot = Color(0xFFFF2E55),
+                                secondaryDot = Color(0xFF00E5FF),
+                                selected = preferences.themePalette == ThemePalette.CRIMSON_MECHA,
+                                onClick = { onSelectPalette(ThemePalette.CRIMSON_MECHA) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("palette_crimson")
+                            )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -420,6 +441,41 @@ fun SettingsScreen(
                                 selected = preferences.overlaySide == OverlaySide.RIGHT,
                                 onClick = { onSelectOverlaySide(OverlaySide.RIGHT) },
                                 label = { Text(stringResource(R.string.overlay_side_right)) }
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f).padding(end = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_lun_auto_detect),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Column {
+                                    Text(
+                                        text = stringResource(R.string.auto_detect_title),
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.auto_detect_desc),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Switch(
+                                checked = preferences.autoDetectGameEnabled && permissions.hasUsageStatsPermission,
+                                onCheckedChange = onToggleAutoDetectGame,
+                                modifier = Modifier.testTag("toggle_auto_detect_switch")
                             )
                         }
 
@@ -698,6 +754,11 @@ fun SettingsScreen(
                             label = stringResource(R.string.perm_write_settings_label),
                             granted = permissions.hasWriteSettingsPermission,
                             onGrant = onGrantWriteSettings
+                        )
+                        PermissionRow(
+                            label = stringResource(R.string.perm_usage_stats_label),
+                            granted = permissions.hasUsageStatsPermission,
+                            onGrant = onGrantUsageStats
                         )
                         PermissionRow(
                             label = stringResource(R.string.perm_notifications_label),

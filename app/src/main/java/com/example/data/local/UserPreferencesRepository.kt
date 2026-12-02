@@ -27,8 +27,8 @@ private val Context.lunBoosterDataStore: DataStore<Preferences> by preferencesDa
 class UserPreferencesRepository(private val context: Context) {
 
     private object Keys {
-        val THEME_PALETTE = stringPreferencesKey("theme_palette")
-        val DARK_MODE = stringPreferencesKey("dark_mode")
+        val THEME_PALETTE = stringPreferencesKey("theme_palette_v2")
+        val DARK_MODE = stringPreferencesKey("dark_mode_v2")
         val ICON_VARIANT = stringPreferencesKey("icon_variant")
         val OVERLAY_STYLE = stringPreferencesKey("overlay_style")
         val OVERLAY_SIDE = stringPreferencesKey("overlay_side")
@@ -39,14 +39,15 @@ class UserPreferencesRepository(private val context: Context) {
         val CROSSHAIR_ENABLED = booleanPreferencesKey("crosshair_enabled")
         val CROSSHAIR_STYLE = stringPreferencesKey("crosshair_style")
         val CROSSHAIR_COLOR = stringPreferencesKey("crosshair_color")
+        val AUTO_DETECT_GAME_ENABLED = booleanPreferencesKey("auto_detect_game_enabled")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.lunBoosterDataStore.data.map { prefs ->
         UserPreferences(
             themePalette = prefs[Keys.THEME_PALETTE]?.let { runCatching { ThemePalette.valueOf(it) }.getOrNull() }
-                ?: ThemePalette.LAVENDER_MINT,
+                ?: ThemePalette.CRIMSON_MECHA,
             darkModeOption = prefs[Keys.DARK_MODE]?.let { runCatching { DarkModeOption.valueOf(it) }.getOrNull() }
-                ?: DarkModeOption.SYSTEM,
+                ?: DarkModeOption.DARK,
             iconVariant = prefs[Keys.ICON_VARIANT]?.let { runCatching { AppIconVariant.valueOf(it) }.getOrNull() }
                 ?: AppIconVariant.LAVENDER,
             overlayStyle = prefs[Keys.OVERLAY_STYLE]?.let { runCatching { OverlayStyle.valueOf(it) }.getOrNull() }
@@ -61,7 +62,8 @@ class UserPreferencesRepository(private val context: Context) {
             crosshairStyle = prefs[Keys.CROSSHAIR_STYLE]?.let { runCatching { CrosshairStyle.valueOf(it) }.getOrNull() }
                 ?: CrosshairStyle.CROSS_DOT,
             crosshairColor = prefs[Keys.CROSSHAIR_COLOR]?.let { runCatching { CrosshairColor.valueOf(it) }.getOrNull() }
-                ?: CrosshairColor.NEON_GREEN
+                ?: CrosshairColor.NEON_GREEN,
+            autoDetectGameEnabled = prefs[Keys.AUTO_DETECT_GAME_ENABLED] ?: false
         )
     }
 
@@ -115,5 +117,9 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setCrosshairColor(color: CrosshairColor) {
         context.lunBoosterDataStore.edit { it[Keys.CROSSHAIR_COLOR] = color.name }
+    }
+
+    suspend fun setAutoDetectGameEnabled(enabled: Boolean) {
+        context.lunBoosterDataStore.edit { it[Keys.AUTO_DETECT_GAME_ENABLED] = enabled }
     }
 }

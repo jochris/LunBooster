@@ -8,10 +8,15 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.annotation.DrawableRes
@@ -19,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
@@ -31,10 +37,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -45,6 +55,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.R
+import com.example.ui.components.LunMechaBackdrop
 import com.example.ui.screens.BatteryScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.GamesScreen
@@ -103,6 +114,7 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
     val isBoosting by viewModel.isBoosting.collectAsStateWithLifecycle()
     val isFocusModeActive by viewModel.isFocusModeActive.collectAsStateWithLifecycle()
     val isFloatingOverlayActive by viewModel.isFloatingOverlayActive.collectAsStateWithLifecycle()
+    val isSmartWatcherActive by viewModel.isSmartWatcherActive.collectAsStateWithLifecycle()
     val activeGamingSession by viewModel.activeGamingSession.collectAsStateWithLifecycle()
     val lastSessionSummary by viewModel.lastSessionSummary.collectAsStateWithLifecycle()
     val permissions by viewModel.permissions.collectAsStateWithLifecycle()
@@ -182,34 +194,68 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                 snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
                 bottomBar = {
                     if (!useNavigationRail) {
-                        NavigationBar(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            tonalElevation = 0.dp
-                        ) {
-                            NAV_DESTINATIONS.forEach { dest ->
-                                val selected = currentRoute == dest.route
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = { navigateTo(dest.route) },
-                                    icon = {
-                                        Icon(
-                                            painter = painterResource(id = dest.iconRes),
-                                            contentDescription = stringResource(dest.labelRes)
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(1.5.dp)
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            colors = listOf(
+                                                Color.Transparent,
+                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
+                                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.65f),
+                                                Color.Transparent
+                                            )
                                         )
-                                    },
-                                    label = { Text(stringResource(dest.labelRes)) },
-                                    modifier = Modifier.testTag(dest.testTag)
-                                )
+                                    )
+                            )
+                            NavigationBar(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.96f),
+                                tonalElevation = 0.dp
+                            ) {
+                                NAV_DESTINATIONS.forEach { dest ->
+                                    val selected = currentRoute == dest.route
+                                    NavigationBarItem(
+                                        selected = selected,
+                                        onClick = { navigateTo(dest.route) },
+                                        colors = NavigationBarItemDefaults.colors(
+                                            selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+                                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                                            indicatorColor = MaterialTheme.colorScheme.primary,
+                                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                        ),
+                                        icon = {
+                                            Icon(
+                                                painter = painterResource(id = dest.iconRes),
+                                                contentDescription = stringResource(dest.labelRes)
+                                            )
+                                        },
+                                        label = {
+                                            Text(
+                                                text = stringResource(dest.labelRes).uppercase(),
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                letterSpacing = 0.6.sp
+                                            )
+                                        },
+                                        modifier = Modifier.testTag(dest.testTag)
+                                    )
+                                }
                             }
                         }
                     }
                 }
             ) { innerPadding ->
-                Row(
+                Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
                 ) {
+                    LunMechaBackdrop(modifier = Modifier.fillMaxSize())
+                    Row(
+                        modifier = Modifier.fillMaxSize()
+                    ) {
                     if (useNavigationRail) {
                         NavigationRail(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
@@ -252,11 +298,13 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                                 isBoosting = isBoosting,
                                 isFocusModeActive = isFocusModeActive,
                                 isFloatingOverlayActive = isFloatingOverlayActive,
+                                isSmartWatcherActive = isSmartWatcherActive,
                                 onBoostClick = { viewModel.runBoost("Dashboard") },
                                 onCleanCacheClick = { viewModel.cleanCacheOnly() },
                                 onOpenStorageSettings = { viewModel.openSystemStorageSettings() },
                                 onToggleFocusMode = { viewModel.toggleFocusMode() },
                                 onToggleFloatingOverlay = { viewModel.toggleFloatingOverlay() },
+                                onToggleAutoDetectGame = { viewModel.toggleAutoDetectGame() },
                                 onToggleAutoCache = { viewModel.setAutoCacheCleanOnStart(it) },
                                 onQuickLaunchGame = { viewModel.launchGameWithProfile(it) },
                                 onNavigateToGames = { navigateTo(ROUTE_GAMES) },
@@ -311,6 +359,7 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                                 onPinCustomIconShortcut = { viewModel.pinCustomIconShortcut() },
                                 onSelectOverlayStyle = { viewModel.setOverlayStyle(it) },
                                 onSelectOverlaySide = { viewModel.setOverlaySide(it) },
+                                onToggleAutoDetectGame = { viewModel.setAutoDetectGameEnabled(it) },
                                 onToggleMiniHud = { viewModel.setMiniHudEnabled(it) },
                                 onToggleCrosshair = { viewModel.setCrosshairEnabled(it) },
                                 onSelectCrosshairStyle = { viewModel.setCrosshairStyle(it) },
@@ -324,6 +373,7 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                                 onGrantDnd = { viewModel.openDndPermissionSettings() },
                                 onGrantOverlay = { viewModel.openOverlayPermissionSettings() },
                                 onGrantWriteSettings = { viewModel.openWriteSettingsPermissionSettings() },
+                                onGrantUsageStats = { viewModel.openUsageStatsPermissionSettings() },
                                 onGrantNotifications = requestNotificationPermission,
                                 onOpenFreeformSettings = { viewModel.openDeveloperOptionsForFreeform() },
                                 onPinWidget = { viewModel.requestPinHomeWidget() },
@@ -334,6 +384,7 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                                 onDownloadUpdate = { viewModel.downloadLatestUpdate() }
                             )
                         }
+                    }
                     }
                 }
             }

@@ -248,4 +248,18 @@
     <string name="quick_tile_subtitle_idle">Tap to Optimize</string>
     <string name="quick_tile_subtitle_active">Panel Active</string>
     <string name="quick_tile_boost_toast">LunBooster: +%1$d MB RAM freed</string>
+    <string name="auto_detect_title">Smart Auto-Boost</string>
+    <string name="auto_detect_desc">Automatically detect when you open a game from your home screen, free RAM, and apply its game profile.</string>
+    <string name="auto_detect_active">Watching Games Automatically</string>
+    <string name="auto_detect_inactive">Tap to Enable Auto-Boost</string>
+    <string name="auto_detect_permission_needed">Grant Usage Access</string>
+    <string name="perm_usage_stats_label">Usage Access (Auto Game Detection)</string>
+    <string name="channel_watcher_name">Smart Auto-Boost</string>
+    <string name="channel_watcher_desc">Background service that detects game launches automatically</string>
+    <string name="watcher_notif_title">Smart Auto-Boost Active</string>
+    <string name="watcher_notif_idle">Ready • Waiting for a game to launch</string>
+    <string name="watcher_notif_playing">Boosting %1$s • Profile active</string>
+    <string name="watcher_notif_stop">Turn Off</string>
+    <string name="auto_boost_triggered_toast">Auto-Boost %1$s: +%2$d MB RAM freed</string>
+    <string name="palette_crimson">Mecha Crimson (Tactical)</string>
 </resources>

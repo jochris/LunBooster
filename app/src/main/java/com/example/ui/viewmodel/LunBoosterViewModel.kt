@@ -35,6 +35,7 @@ import com.example.data.repository.LunBoosterRepository
 import com.example.system.AppUpdateManager
 import com.example.system.BoostAndFocusEngine
 import com.example.system.FloatingBoosterService
+import com.example.system.SmartGameWatcherService
 import com.example.system.SystemTelemetryEngine
 import com.example.system.ThermalAlertNotifier
 import com.example.system.UpdateCheckResult
@@ -56,7 +57,8 @@ data class PermissionsStatus(
     val hasOverlayPermission: Boolean = false,
     val hasNotificationPermission: Boolean = true,
     val supportsFreeformWindow: Boolean = false,
-    val hasWriteSettingsPermission: Boolean = false
+    val hasWriteSettingsPermission: Boolean = false,
+    val hasUsageStatsPermission: Boolean = false
 )
 
 class LunBoosterViewModel(application: Application) : AndroidViewModel(application) {
@@ -120,6 +122,8 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
 
     val isFloatingOverlayActive: StateFlow<Boolean> = FloatingBoosterService.isRunning
 
+    val isSmartWatcherActive: StateFlow<Boolean> = SmartGameWatcherService.isRunning
+
     private val _activeGamingSession = MutableStateFlow(boostEngine.getActiveGamingSession())
     val activeGamingSession: StateFlow<ActiveGamingSession?> = _activeGamingSession.asStateFlow()
 
@@ -153,6 +157,18 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
         thermalNotifier.ensureChannels()
         viewModelScope.launch(Dispatchers.IO) {
             _customAppIcon.value = boostEngine.loadCustomAppIconBitmap()
+            val snapPrefs = repository.getPreferencesSnapshot()
+            if (snapPrefs.autoDetectGameEnabled &&
+                boostEngine.hasUsageStatsPermission() &&
+                !SmartGameWatcherService.isRunning.value
+            ) {
+                withContext(Dispatchers.Main) {
+                    SmartGameWatcherService.start(appContext)
+                }
+            }
+        }
+        boostEngine.consumePendingSessionSummary()?.let {
+            _lastSessionSummary.value = it
         }
         refreshInstalledAppsAndSeed()
         startTelemetryPolling()
@@ -164,13 +180,23 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
         hasOverlayPermission = boostEngine.hasOverlayPermission(),
         hasNotificationPermission = thermalNotifier.hasNotificationPermission(),
         supportsFreeformWindow = boostEngine.supportsFreeformWindows(),
-        hasWriteSettingsPermission = boostEngine.hasWriteSettingsPermission()
+        hasWriteSettingsPermission = boostEngine.hasWriteSettingsPermission(),
+        hasUsageStatsPermission = boostEngine.hasUsageStatsPermission()
     )
 
     fun refreshSystemStatus() {
         _permissions.value = readPermissions()
         _isFocusModeActive.value = boostEngine.isFocusModeActive()
         _activeGamingSession.value = boostEngine.getActiveGamingSession()
+        boostEngine.consumePendingSessionSummary()?.let {
+            _lastSessionSummary.value = it
+        }
+        if (preferences.value.autoDetectGameEnabled &&
+            boostEngine.hasUsageStatsPermission() &&
+            !SmartGameWatcherService.isRunning.value
+        ) {
+            SmartGameWatcherService.start(appContext)
+        }
     }
 
     fun getFastfetchInfo(): DeviceFastfetchInfo = telemetryEngine.captureFastfetchInfo()
@@ -328,6 +354,31 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
     fun openOverlayPermissionSettings() = boostEngine.openOverlayPermissionSettings()
 
     fun openWriteSettingsPermissionSettings() = boostEngine.openWriteSettingsPermissionSettings()
+
+    fun openUsageStatsPermissionSettings() = boostEngine.openUsageStatsPermissionSettings()
+
+    fun toggleAutoDetectGame() {
+        val currentlyActive = SmartGameWatcherService.isRunning.value || preferences.value.autoDetectGameEnabled
+        setAutoDetectGameEnabled(!currentlyActive)
+    }
+
+    fun setAutoDetectGameEnabled(enabled: Boolean) {
+        if (enabled && !boostEngine.hasUsageStatsPermission()) {
+            viewModelScope.launch {
+                repository.setAutoDetectGameEnabled(true)
+            }
+            boostEngine.openUsageStatsPermissionSettings()
+            return
+        }
+        viewModelScope.launch {
+            repository.setAutoDetectGameEnabled(enabled)
+            if (enabled) {
+                SmartGameWatcherService.start(appContext)
+            } else {
+                SmartGameWatcherService.stop(appContext)
+            }
+        }
+    }
 
     fun openDeveloperOptionsForFreeform() = boostEngine.openDeveloperOptionsForFreeform()
 

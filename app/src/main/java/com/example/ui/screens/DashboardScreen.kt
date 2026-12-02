@@ -14,12 +14,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,6 +32,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -74,6 +78,7 @@ import com.example.data.model.GameSessionSummary
 import com.example.data.model.TelemetrySnapshot
 import com.example.data.model.UserPreferences
 import com.example.ui.components.AppIconThumbnail
+import com.example.ui.components.LunTacticalCard
 import com.example.ui.components.PastelArcGauge
 import com.example.ui.components.PastelSectionHeader
 import com.example.ui.components.ThermalStatusChip
@@ -97,11 +102,13 @@ fun DashboardScreen(
     isBoosting: Boolean,
     isFocusModeActive: Boolean,
     isFloatingOverlayActive: Boolean,
+    isSmartWatcherActive: Boolean = false,
     onBoostClick: () -> Unit,
     onCleanCacheClick: () -> Unit,
     onOpenStorageSettings: () -> Unit,
     onToggleFocusMode: () -> Unit,
     onToggleFloatingOverlay: () -> Unit,
+    onToggleAutoDetectGame: () -> Unit = {},
     onToggleAutoCache: (Boolean) -> Unit,
     onQuickLaunchGame: (GameProfileEntity) -> Unit,
     onNavigateToGames: () -> Unit,
@@ -144,7 +151,13 @@ fun DashboardScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = stringResource(R.string.app_name),
+                                text = "[ LUN-CORE // TACTICAL GAME SPACE ]",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = stringResource(R.string.app_name).uppercase(),
                                 style = MaterialTheme.typography.headlineMedium,
                                 color = MaterialTheme.colorScheme.onBackground
                             )
@@ -163,11 +176,11 @@ fun DashboardScreen(
                     if (telemetry.selfRamMb > 0f) {
                         val isLight = telemetry.selfRamMb <= 80f
                         Surface(
-                            shape = RoundedCornerShape(50),
+                            shape = CutCornerShape(topStart = 8.dp, topEnd = 2.dp, bottomEnd = 8.dp, bottomStart = 2.dp),
                             color = if (isLight) {
-                                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f)
                             } else {
-                                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f)
+                                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.75f)
                             }
                         ) {
                             Row(
@@ -186,8 +199,8 @@ fun DashboardScreen(
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
-                                    text = stringResource(R.string.self_ram_badge_format, telemetry.selfRamMb) +
-                                        if (isLight) " • ${stringResource(R.string.self_ram_lightweight_tag)}" else "",
+                                    text = stringResource(R.string.self_ram_badge_format, telemetry.selfRamMb).uppercase() +
+                                        if (isLight) " // ${stringResource(R.string.self_ram_lightweight_tag).uppercase()}" else "",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (isLight) {
                                         MaterialTheme.colorScheme.onSecondaryContainer
@@ -419,17 +432,19 @@ fun DashboardScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         items(gameProfiles.take(8), key = { it.packageName }) { profile ->
-                            Surface(
-                                shape = RoundedCornerShape(18.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            LunTacticalCard(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                accentColor = MaterialTheme.colorScheme.primary,
+                                chamferDp = 12.dp,
+                                onClick = { onQuickLaunchGame(profile) },
                                 modifier = Modifier
-                                    .width(86.dp)
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .clickable { onQuickLaunchGame(profile) }
+                                    .width(92.dp)
                                     .testTag("quick_play_${profile.packageName}")
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 12.dp, horizontal = 8.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
@@ -439,9 +454,9 @@ fun DashboardScreen(
                                         size = 44.dp
                                     )
                                     Text(
-                                        text = profile.displayName,
+                                        text = profile.displayName.uppercase(),
                                         style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
+                                        fontWeight = FontWeight.Bold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -450,25 +465,27 @@ fun DashboardScreen(
                         }
 
                         item {
-                            Surface(
-                                shape = RoundedCornerShape(18.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                            LunTacticalCard(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                                accentColor = MaterialTheme.colorScheme.primary,
+                                chamferDp = 12.dp,
+                                onClick = onNavigateToGames,
                                 modifier = Modifier
-                                    .width(82.dp)
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .clickable(onClick = onNavigateToGames)
+                                    .width(86.dp)
                                     .testTag("quick_play_add_tile")
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 12.dp, horizontal = 8.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Box(
                                         modifier = Modifier
                                             .size(44.dp)
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                                            .clip(CutCornerShape(topStart = 10.dp, bottomEnd = 10.dp))
+                                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
@@ -478,10 +495,10 @@ fun DashboardScreen(
                                         )
                                     }
                                     Text(
-                                        text = stringResource(R.string.quick_play_add_tile),
+                                        text = stringResource(R.string.quick_play_add_tile).uppercase(),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.Bold
                                     )
                                 }
                             }
@@ -491,10 +508,11 @@ fun DashboardScreen(
             }
 
             item {
-                Surface(
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    tonalElevation = 1.dp,
+                LunTacticalCard(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    active = true,
+                    chamferDp = 20.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Box(modifier = Modifier.fillMaxWidth()) {
@@ -504,7 +522,7 @@ fun DashboardScreen(
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .matchParentSize()
-                                .alpha(0.20f)
+                                .alpha(0.14f)
                         )
                         Box(
                             modifier = Modifier
@@ -512,8 +530,8 @@ fun DashboardScreen(
                                 .background(
                                     Brush.verticalGradient(
                                         colors = listOf(
-                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                                            MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.90f)
+                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f),
+                                            MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.94f)
                                         )
                                     )
                                 )
@@ -528,7 +546,7 @@ fun DashboardScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
+                                    .clip(CutCornerShape(topStart = 12.dp, bottomEnd = 12.dp))
                                     .clickable { showFastfetchDialog = true }
                                     .padding(6.dp)
                                     .testTag("hero_telemetry_fastfetch_trigger"),
@@ -543,7 +561,7 @@ fun DashboardScreen(
                                         progress = telemetry.ramPercentExact / 100f,
                                         valueText = String.format("%.1f%%", telemetry.ramPercentExact),
                                         label = stringResource(R.string.ram_label),
-                                        size = 134.dp
+                                        size = 138.dp
                                     )
 
                                     Column(
@@ -582,9 +600,10 @@ fun DashboardScreen(
                                 }
 
                                 Text(
-                                    text = stringResource(R.string.fastfetch_tap_hint),
+                                    text = "[ ${stringResource(R.string.fastfetch_tap_hint).uppercase()} ]",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = MaterialTheme.colorScheme.secondary,
+                                    fontWeight = FontWeight.Bold,
                                     modifier = Modifier.align(Alignment.End)
                                 )
                             }
@@ -592,7 +611,7 @@ fun DashboardScreen(
                             Button(
                                 onClick = onBoostClick,
                                 enabled = !isBoosting,
-                                shape = RoundedCornerShape(18.dp),
+                                shape = CutCornerShape(topStart = 14.dp, topEnd = 3.dp, bottomEnd = 14.dp, bottomStart = 3.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = MaterialTheme.colorScheme.primary,
                                     contentColor = MaterialTheme.colorScheme.onPrimary
@@ -615,8 +634,9 @@ fun DashboardScreen(
                                                 color = MaterialTheme.colorScheme.onPrimary
                                             )
                                             Text(
-                                                text = stringResource(R.string.boosting),
-                                                style = MaterialTheme.typography.titleMedium
+                                                text = stringResource(R.string.boosting).uppercase(),
+                                                style = MaterialTheme.typography.titleMedium,
+                                                letterSpacing = 1.sp
                                             )
                                         } else {
                                             Icon(
@@ -625,8 +645,9 @@ fun DashboardScreen(
                                                 modifier = Modifier.size(22.dp)
                                             )
                                             Text(
-                                                text = stringResource(R.string.boost_now),
-                                                style = MaterialTheme.typography.titleMedium
+                                                text = "// ${stringResource(R.string.boost_now).uppercase()} //",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                letterSpacing = 1.1.sp
                                             )
                                         }
                                     }
@@ -643,7 +664,9 @@ fun DashboardScreen(
 
             item {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     QuickControlTile(
@@ -660,6 +683,7 @@ fun DashboardScreen(
                         onClick = onToggleFocusMode,
                         modifier = Modifier
                             .weight(1f)
+                            .fillMaxHeight()
                             .testTag("focus_mode_card")
                     )
 
@@ -677,8 +701,88 @@ fun DashboardScreen(
                         onClick = onToggleFloatingOverlay,
                         modifier = Modifier
                             .weight(1f)
+                            .fillMaxHeight()
                             .testTag("floating_panel_card")
                     )
+                }
+            }
+
+            item {
+                val watcherActive = isSmartWatcherActive && permissions.hasUsageStatsPermission
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = if (watcherActive) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerLow
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.medium)
+                        .clickable { onToggleAutoDetectGame() }
+                        .testTag("auto_detect_game_card")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(
+                                    if (watcherActive) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.14f)
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                    }
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_lun_auto_detect),
+                                contentDescription = stringResource(R.string.auto_detect_title),
+                                tint = if (watcherActive) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                },
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.auto_detect_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = if (watcherActive) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                }
+                            )
+                            Text(
+                                text = when {
+                                    !permissions.hasUsageStatsPermission -> stringResource(R.string.auto_detect_permission_needed)
+                                    watcherActive -> stringResource(R.string.auto_detect_active)
+                                    else -> stringResource(R.string.auto_detect_inactive)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (watcherActive) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                        Switch(
+                            checked = watcherActive,
+                            onCheckedChange = { onToggleAutoDetectGame() },
+                            modifier = Modifier.testTag("auto_detect_game_switch")
+                        )
+                    }
                 }
             }
 
@@ -895,16 +999,19 @@ private fun QuickControlTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = if (active) accentContainer else MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = modifier
-            .clip(MaterialTheme.shapes.medium)
-            .clickable(onClick = onClick)
+    LunTacticalCard(
+        containerColor = if (active) accentContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+        accentColor = if (active) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
+        active = active,
+        chamferDp = 14.dp,
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 148.dp)
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -914,10 +1021,10 @@ private fun QuickControlTile(
                 Box(
                     modifier = Modifier
                         .size(40.dp)
-                        .clip(RoundedCornerShape(13.dp))
+                        .clip(CutCornerShape(topStart = 10.dp, bottomEnd = 10.dp))
                         .background(
                             if (active) {
-                                onAccentContainer.copy(alpha = 0.14f)
+                                onAccentContainer.copy(alpha = 0.16f)
                             } else {
                                 MaterialTheme.colorScheme.surfaceContainerHigh
                             }
@@ -932,23 +1039,23 @@ private fun QuickControlTile(
                     )
                 }
 
-                Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (active) MaterialTheme.colorScheme.secondary
-                            else MaterialTheme.colorScheme.outlineVariant
-                        )
+                Text(
+                    text = if (active) "[ ON ]" else "[ OFF ]",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = if (active) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline
                 )
             }
 
+            Spacer(modifier = Modifier.height(10.dp))
+
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
-                    text = title,
+                    text = title.uppercase(),
                     style = MaterialTheme.typography.titleMedium,
                     color = if (active) onAccentContainer else MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = subtitle,
@@ -958,7 +1065,9 @@ private fun QuickControlTile(
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
-                    maxLines = 3
+                    minLines = 2,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -970,9 +1079,10 @@ private fun BoostLogRow(log: BoostSessionLogEntity) {
     val formatter = SimpleDateFormat("HH:mm", Locale.getDefault())
     val timeText = formatter.format(Date(log.timestamp))
 
-    Surface(
-        shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    LunTacticalCard(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        accentColor = MaterialTheme.colorScheme.secondary,
+        chamferDp = 10.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(

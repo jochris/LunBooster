@@ -13,8 +13,8 @@ android {
     minSdk = 24
     targetSdk = 36
     val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
-    versionCode = if (runNumber != null && runNumber > 0) 1700 + runNumber else 8
-    versionName = if (runNumber != null && runNumber > 0) "1.7.$runNumber" else "1.7.0"
+    versionCode = if (runNumber != null && runNumber > 0) 1900 + runNumber else 10
+    versionName = if (runNumber != null && runNumber > 0) "1.9.$runNumber" else "1.9.0"
     val githubRepo = System.getenv("GITHUB_REPOSITORY") ?: ""
     buildConfigField("String", "DEFAULT_GITHUB_REPO", "\"$githubRepo\"")
 

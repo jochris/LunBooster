@@ -6,6 +6,68 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import com.example.data.model.ThemePalette
 
+val CrimsonMechaDarkColorScheme = darkColorScheme(
+    primary = Color(0xFFFF2E55),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFF3B101C),
+    onPrimaryContainer = Color(0xFFFFD9DE),
+    secondary = Color(0xFF00E5FF),
+    onSecondary = Color(0xFF00262C),
+    secondaryContainer = Color(0xFF0B353E),
+    onSecondaryContainer = Color(0xFFB8F8FF),
+    tertiary = Color(0xFFFFB830),
+    onTertiary = Color(0xFF332100),
+    tertiaryContainer = Color(0xFF473008),
+    onTertiaryContainer = Color(0xFFFFE5B4),
+    error = Color(0xFFFF5C77),
+    onError = Color(0xFF420813),
+    errorContainer = Color(0xFF5E1422),
+    onErrorContainer = Color(0xFFFFD9DE),
+    background = Color(0xFF0B0D13),
+    onBackground = Color(0xFFF2F4FA),
+    surface = Color(0xFF0B0D13),
+    onSurface = Color(0xFFF2F4FA),
+    surfaceVariant = Color(0xFF1A1E2B),
+    onSurfaceVariant = Color(0xFF9EA6BD),
+    surfaceContainerLowest = Color(0xFF07080C),
+    surfaceContainerLow = Color(0xFF121621),
+    surfaceContainer = Color(0xFF171C29),
+    surfaceContainerHigh = Color(0xFF1F2536),
+    outline = Color(0xFF3D455E),
+    outlineVariant = Color(0xFF252B3D)
+)
+
+val CrimsonMechaLightColorScheme = lightColorScheme(
+    primary = Color(0xFFD91E44),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFFFE0E5),
+    onPrimaryContainer = Color(0xFF4A0716),
+    secondary = Color(0xFF008394),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFD4F7FC),
+    onSecondaryContainer = Color(0xFF00323A),
+    tertiary = Color(0xFFD18400),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFFFEDD1),
+    onTertiaryContainer = Color(0xFF422800),
+    error = Color(0xFFC92A42),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFFFE3E7),
+    onErrorContainer = Color(0xFF52121B),
+    background = Color(0xFFF4F6FA),
+    onBackground = Color(0xFF12151E),
+    surface = Color(0xFFF4F6FA),
+    onSurface = Color(0xFF12151E),
+    surfaceVariant = Color(0xFFE5E9F2),
+    onSurfaceVariant = Color(0xFF4E566B),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFECEFF6),
+    surfaceContainer = Color(0xFFE4E8F1),
+    surfaceContainerHigh = Color(0xFFDCE1EC),
+    outline = Color(0xFFBDC5D8),
+    outlineVariant = Color(0xFFD5DCEB)
+)
+
 val LavenderLightColorScheme = lightColorScheme(
     primary = Color(0xFF7461E4),
     onPrimary = Color(0xFFFFFFFF),
@@ -255,6 +317,7 @@ val SageDarkColorScheme = darkColorScheme(
 )
 
 fun colorSchemeFor(palette: ThemePalette, darkTheme: Boolean): ColorScheme = when (palette) {
+    ThemePalette.CRIMSON_MECHA -> if (darkTheme) CrimsonMechaDarkColorScheme else CrimsonMechaLightColorScheme
     ThemePalette.LAVENDER_MINT -> if (darkTheme) LavenderDarkColorScheme else LavenderLightColorScheme
     ThemePalette.SAKURA_PEACH -> if (darkTheme) SakuraDarkColorScheme else SakuraLightColorScheme
     ThemePalette.SKY_CREAM -> if (darkTheme) SkyDarkColorScheme else SkyLightColorScheme

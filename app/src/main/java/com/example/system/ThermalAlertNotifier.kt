@@ -20,6 +20,7 @@ class ThermalAlertNotifier(private val context: Context) {
         const val CHANNEL_THERMAL_ID = "lunbooster_thermal_alerts"
         const val CHANNEL_OVERLAY_ID = "lunbooster_floating_panel"
         const val CHANNEL_UPDATE_ID = "lunbooster_app_updates"
+        const val CHANNEL_WATCHER_ID = "lunbooster_game_watcher"
         const val THERMAL_NOTIFICATION_ID = 4101
         const val UPDATE_NOTIFICATION_ID = 4102
         private const val COOLDOWN_MS = 5 * 60 * 1000L
@@ -57,9 +58,19 @@ class ThermalAlertNotifier(private val context: Context) {
                 description = context.getString(R.string.channel_update_desc)
             }
 
+            val watcherChannel = NotificationChannel(
+                CHANNEL_WATCHER_ID,
+                context.getString(R.string.channel_watcher_name),
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = context.getString(R.string.channel_watcher_desc)
+                setShowBadge(false)
+            }
+
             manager.createNotificationChannel(thermalChannel)
             manager.createNotificationChannel(overlayChannel)
             manager.createNotificationChannel(updateChannel)
+            manager.createNotificationChannel(watcherChannel)
         }
     }
 

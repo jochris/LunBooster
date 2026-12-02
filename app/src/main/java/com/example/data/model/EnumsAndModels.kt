@@ -1,6 +1,7 @@
 package com.example.data.model
 
 enum class ThemePalette {
+    CRIMSON_MECHA,
     LAVENDER_MINT,
     SAKURA_PEACH,
     SKY_CREAM,
@@ -93,8 +94,8 @@ data class ActiveGamingSession(
 )
 
 data class UserPreferences(
-    val themePalette: ThemePalette = ThemePalette.LAVENDER_MINT,
-    val darkModeOption: DarkModeOption = DarkModeOption.SYSTEM,
+    val themePalette: ThemePalette = ThemePalette.CRIMSON_MECHA,
+    val darkModeOption: DarkModeOption = DarkModeOption.DARK,
     val iconVariant: AppIconVariant = AppIconVariant.LAVENDER,
     val overlayStyle: OverlayStyle = OverlayStyle.EDGE_SIDEBAR,
     val overlaySide: OverlaySide = OverlaySide.RIGHT,
@@ -104,7 +105,8 @@ data class UserPreferences(
     val miniHudEnabled: Boolean = false,
     val crosshairEnabled: Boolean = false,
     val crosshairStyle: CrosshairStyle = CrosshairStyle.CROSS_DOT,
-    val crosshairColor: CrosshairColor = CrosshairColor.NEON_GREEN
+    val crosshairColor: CrosshairColor = CrosshairColor.NEON_GREEN,
+    val autoDetectGameEnabled: Boolean = false
 )
 
 data class TelemetrySample(

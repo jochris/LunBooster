@@ -2,7 +2,10 @@ package com.example.system
 
 import android.app.ActivityManager
 import android.app.ActivityOptions
+import android.app.AppOpsManager
 import android.app.NotificationManager
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
 import android.content.ComponentName
 import android.content.ContentResolver
 import android.content.Context
@@ -17,6 +20,7 @@ import android.graphics.Rect
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
+import android.os.Process
 import android.provider.Settings
 import com.example.MainActivity
 import com.example.R
@@ -66,6 +70,14 @@ class BoostAndFocusEngine(
         private const val KEY_START_TEMP = "start_temp_c"
         private const val KEY_START_BATTERY = "start_battery_pct"
         private const val KEY_SESSION_RAM_FREED = "session_ram_freed_mb"
+        private const val KEY_PENDING_SUMMARY_AVAILABLE = "pending_summary_available"
+        private const val KEY_PENDING_SUMMARY_GAME = "pending_summary_game"
+        private const val KEY_PENDING_SUMMARY_PKG = "pending_summary_pkg"
+        private const val KEY_PENDING_SUMMARY_MINS = "pending_summary_mins"
+        private const val KEY_PENDING_SUMMARY_START_TEMP = "pending_summary_start_temp"
+        private const val KEY_PENDING_SUMMARY_END_TEMP = "pending_summary_end_temp"
+        private const val KEY_PENDING_SUMMARY_DRAIN = "pending_summary_drain"
+        private const val KEY_PENDING_SUMMARY_RAM = "pending_summary_ram"
 
         private val KNOWN_MESSENGER_PACKAGES = listOf(
             "com.whatsapp",
@@ -313,6 +325,43 @@ class BoostAndFocusEngine(
         )
     }
 
+    fun savePendingSessionSummary(summary: GameSessionSummary) {
+        sessionPrefs.edit()
+            .putBoolean(KEY_PENDING_SUMMARY_AVAILABLE, true)
+            .putString(KEY_PENDING_SUMMARY_GAME, summary.gameName)
+            .putString(KEY_PENDING_SUMMARY_PKG, summary.packageName)
+            .putInt(KEY_PENDING_SUMMARY_MINS, summary.durationMinutes)
+            .putFloat(KEY_PENDING_SUMMARY_START_TEMP, summary.startTempC)
+            .putFloat(KEY_PENDING_SUMMARY_END_TEMP, summary.endTempC)
+            .putInt(KEY_PENDING_SUMMARY_DRAIN, summary.batteryDrainPercent)
+            .putInt(KEY_PENDING_SUMMARY_RAM, summary.ramFreedMb)
+            .apply()
+    }
+
+    fun consumePendingSessionSummary(): GameSessionSummary? {
+        if (!sessionPrefs.getBoolean(KEY_PENDING_SUMMARY_AVAILABLE, false)) return null
+        val summary = GameSessionSummary(
+            gameName = sessionPrefs.getString(KEY_PENDING_SUMMARY_GAME, "Game") ?: "Game",
+            packageName = sessionPrefs.getString(KEY_PENDING_SUMMARY_PKG, "") ?: "",
+            durationMinutes = sessionPrefs.getInt(KEY_PENDING_SUMMARY_MINS, 1),
+            startTempC = sessionPrefs.getFloat(KEY_PENDING_SUMMARY_START_TEMP, 34f),
+            endTempC = sessionPrefs.getFloat(KEY_PENDING_SUMMARY_END_TEMP, 35f),
+            batteryDrainPercent = sessionPrefs.getInt(KEY_PENDING_SUMMARY_DRAIN, 0),
+            ramFreedMb = sessionPrefs.getInt(KEY_PENDING_SUMMARY_RAM, 0)
+        )
+        sessionPrefs.edit()
+            .remove(KEY_PENDING_SUMMARY_AVAILABLE)
+            .remove(KEY_PENDING_SUMMARY_GAME)
+            .remove(KEY_PENDING_SUMMARY_PKG)
+            .remove(KEY_PENDING_SUMMARY_MINS)
+            .remove(KEY_PENDING_SUMMARY_START_TEMP)
+            .remove(KEY_PENDING_SUMMARY_END_TEMP)
+            .remove(KEY_PENDING_SUMMARY_DRAIN)
+            .remove(KEY_PENDING_SUMMARY_RAM)
+            .apply()
+        return summary
+    }
+
     fun markOutsideActiveGame(outside: Boolean) {
         if (!sessionPrefs.getBoolean(KEY_ACTIVE, false)) return
         sessionPrefs.edit().putBoolean(KEY_OUTSIDE_GAME, outside).apply()
@@ -402,6 +451,93 @@ class BoostAndFocusEngine(
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         runCatching { context.startActivity(intent) }
+    }
+
+    fun hasUsageStatsPermission(): Boolean {
+        return runCatching {
+            val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+            @Suppress("DEPRECATION")
+            val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                appOps.unsafeCheckOpNoThrow(
+                    AppOpsManager.OPSTR_GET_USAGE_STATS,
+                    Process.myUid(),
+                    context.packageName
+                )
+            } else {
+                appOps.checkOpNoThrow(
+                    AppOpsManager.OPSTR_GET_USAGE_STATS,
+                    Process.myUid(),
+                    context.packageName
+                )
+            }
+            if (mode == AppOpsManager.MODE_ALLOWED) return@runCatching true
+            val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+                ?: return@runCatching false
+            val now = System.currentTimeMillis()
+            val stats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, now - 60_000L, now)
+            !stats.isNullOrEmpty()
+        }.getOrDefault(false)
+    }
+
+    fun openUsageStatsPermissionSettings() {
+        val specificIntent = Intent(
+            Settings.ACTION_USAGE_ACCESS_SETTINGS,
+            Uri.parse("package:${context.packageName}")
+        ).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val openedSpecific = runCatching {
+            context.startActivity(specificIntent)
+            true
+        }.getOrDefault(false)
+        if (!openedSpecific) {
+            val generalIntent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            runCatching { context.startActivity(generalIntent) }
+        }
+    }
+
+    fun detectForegroundPackage(lookbackMs: Long = 20_000L): String? {
+        if (!hasUsageStatsPermission()) return null
+        return runCatching {
+            val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+                ?: return@runCatching null
+            val now = System.currentTimeMillis()
+            val events = usm.queryEvents(now - lookbackMs, now)
+            val event = UsageEvents.Event()
+            var latestPkg: String? = null
+            var latestTime = 0L
+            while (events != null && events.hasNextEvent()) {
+                events.getNextEvent(event)
+                if (event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND &&
+                    event.timeStamp >= latestTime &&
+                    !event.packageName.isNullOrBlank()
+                ) {
+                    latestTime = event.timeStamp
+                    latestPkg = event.packageName
+                }
+            }
+            if (latestPkg != null) return@runCatching latestPkg
+            val stats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, now - 60_000L, now)
+            stats?.maxByOrNull { it.lastTimeUsed }?.packageName
+        }.getOrNull()
+    }
+
+    fun getLauncherPackages(): Set<String> {
+        return runCatching {
+            val pm = context.packageManager
+            val homeIntent = Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_HOME)
+            }
+            val infos = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.queryIntentActivities(homeIntent, PackageManager.ResolveInfoFlags.of(0L))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.queryIntentActivities(homeIntent, 0)
+            }
+            infos.mapNotNull { it.activityInfo?.packageName }.toSet()
+        }.getOrDefault(emptySet())
     }
 
     fun supportsFreeformWindows(): Boolean {

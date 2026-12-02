@@ -39,12 +39,14 @@ import com.example.data.model.TelemetrySample
 import com.example.data.model.TelemetrySnapshot
 import com.example.data.model.ThermalLevel
 import com.example.data.model.UserPreferences
+import com.example.ui.components.LunTacticalCard
 import com.example.ui.components.PastelArcGauge
 import com.example.ui.components.PastelSectionHeader
 import com.example.ui.components.PastelSparklineChart
 import com.example.ui.theme.TelemetryNumberMedium
 import com.example.ui.theme.TelemetryNumberSmall
 import com.example.ui.viewmodel.PermissionsStatus
+import androidx.compose.foundation.shape.CutCornerShape
 import kotlin.math.abs
 
 @Composable
@@ -95,7 +97,13 @@ fun BatteryScreen(
             item {
                 Column {
                     Text(
-                        text = stringResource(R.string.battery_title),
+                        text = "[ POWER CORE // THERMAL TELEMETRY ]",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = stringResource(R.string.battery_title).uppercase(),
                         style = MaterialTheme.typography.headlineMedium
                     )
                     Text(
@@ -107,9 +115,11 @@ fun BatteryScreen(
             }
 
             item {
-                Surface(
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                LunTacticalCard(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    accentColor = MaterialTheme.colorScheme.secondary,
+                    active = true,
+                    chamferDp = 18.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -221,9 +231,10 @@ fun BatteryScreen(
             }
 
             item {
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                LunTacticalCard(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    chamferDp = 14.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -236,7 +247,7 @@ fun BatteryScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = stringResource(R.string.battery_trend_title),
+                                text = stringResource(R.string.battery_trend_title).uppercase(),
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -251,9 +262,11 @@ fun BatteryScreen(
             }
 
             item {
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                LunTacticalCard(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    accentColor = MaterialTheme.colorScheme.tertiary,
+                    active = preferences.thermalAlertEnabled,
+                    chamferDp = 14.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -372,9 +385,10 @@ private fun BatteryStatCard(
     value: String,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    LunTacticalCard(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        accentColor = MaterialTheme.colorScheme.primary,
+        chamferDp = 12.dp,
         modifier = modifier
     ) {
         Column(
@@ -393,7 +407,7 @@ private fun BatteryStatCard(
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                text = label,
+                text = label.uppercase(),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

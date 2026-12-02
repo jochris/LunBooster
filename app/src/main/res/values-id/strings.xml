@@ -248,4 +248,18 @@
     <string name="quick_tile_subtitle_idle">Ketuk Optimalkan</string>
     <string name="quick_tile_subtitle_active">Panel Aktif</string>
     <string name="quick_tile_boost_toast">LunBooster: +%1$d MB RAM dibebaskan</string>
+    <string name="auto_detect_title">Auto-Boost &amp; Deteksi Game</string>
+    <string name="auto_detect_desc">Deteksi otomatis saat kamu membuka game dari layar utama HP, langsung bersihkan RAM, dan terapkan profil gamenya.</string>
+    <string name="auto_detect_active">Aktif Memantau Game Otomatis</string>
+    <string name="auto_detect_inactive">Ketuk untuk Aktifkan Auto-Boost</string>
+    <string name="auto_detect_permission_needed">Butuh Izin Akses Penggunaan</string>
+    <string name="perm_usage_stats_label">Akses Penggunaan (Deteksi Game Otomatis)</string>
+    <string name="channel_watcher_name">Auto-Boost Deteksi Game</string>
+    <string name="channel_watcher_desc">Layanan latar belakang yang mendeteksi saat game dibuka secara otomatis</string>
+    <string name="watcher_notif_title">Auto-Boost Game Aktif</string>
+    <string name="watcher_notif_idle">Siaga • Menunggu game dibuka dari layar utama</string>
+    <string name="watcher_notif_playing">Mengoptimalkan %1$s • Profil aktif</string>
+    <string name="watcher_notif_stop">Matikan</string>
+    <string name="auto_boost_triggered_toast">Auto-Boost %1$s: +%2$d MB RAM dibebaskan</string>
+    <string name="palette_crimson">Mecha Crimson (Tactical)</string>
 </resources>

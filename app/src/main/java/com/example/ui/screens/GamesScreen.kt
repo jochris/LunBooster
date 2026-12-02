@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.annotation.DrawableRes
@@ -63,7 +64,9 @@ import com.example.data.model.GraphicsPreset
 import com.example.data.model.InstalledAppInfo
 import com.example.data.model.PerformanceMode
 import com.example.ui.components.AppIconThumbnail
+import com.example.ui.components.LunTacticalCard
 import com.example.ui.theme.TelemetryNumberSmall
+import androidx.compose.ui.unit.sp
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -100,7 +103,13 @@ fun GamesScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = stringResource(R.string.games_title),
+                            text = "[ GAME DECK // PROFILE MATRIX ]",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = stringResource(R.string.games_title).uppercase(),
                             style = MaterialTheme.typography.headlineMedium
                         )
                         Text(
@@ -111,7 +120,7 @@ fun GamesScreen(
                     }
                     FilledTonalButton(
                         onClick = { showAddAppSheet = true },
-                        shape = RoundedCornerShape(16.dp),
+                        shape = CutCornerShape(topStart = 10.dp, topEnd = 2.dp, bottomEnd = 10.dp, bottomStart = 2.dp),
                         modifier = Modifier.testTag("add_game_button")
                     ) {
                         Icon(
@@ -120,7 +129,7 @@ fun GamesScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(text = stringResource(R.string.add_game_button))
+                        Text(text = stringResource(R.string.add_game_button).uppercase())
                     }
                 }
             }
@@ -230,9 +239,17 @@ private fun GameProfileCard(
         else -> stringResource(R.string.mode_balanced)
     }
 
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    val perfAccent = when (profile.performanceMode) {
+        PerformanceMode.PERFORMANCE.name -> MaterialTheme.colorScheme.primary
+        PerformanceMode.SAVER.name -> MaterialTheme.colorScheme.tertiary
+        else -> MaterialTheme.colorScheme.secondary
+    }
+
+    LunTacticalCard(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        accentColor = perfAccent,
+        active = profile.performanceMode == PerformanceMode.PERFORMANCE.name,
+        chamferDp = 16.dp,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("game_card_${profile.packageName}")
@@ -249,23 +266,25 @@ private fun GameProfileCard(
                 AppIconThumbnail(
                     packageName = profile.packageName,
                     label = profile.displayName,
-                    size = 50.dp
+                    size = 52.dp
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = profile.displayName,
+                        text = profile.displayName.uppercase(),
                         style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "$perfLabel • ${profile.graphicsPreset} • ${profile.targetFps} FPS",
+                        text = "[ ${perfLabel.uppercase()} // ${profile.graphicsPreset} // ${profile.targetFps} FPS ]",
                         style = TelemetryNumberSmall,
-                        color = MaterialTheme.colorScheme.primary
+                        color = perfAccent
                     )
                 }
                 FilledTonalIconButton(
                     onClick = onConfigure,
+                    shape = CutCornerShape(topStart = 8.dp, topEnd = 2.dp, bottomEnd = 8.dp, bottomStart = 2.dp),
                     modifier = Modifier.testTag("configure_game_${profile.packageName}")
                 ) {
                     Icon(
@@ -321,8 +340,8 @@ private fun GameProfileCard(
 
                 Button(
                     onClick = onLaunch,
-                    shape = RoundedCornerShape(14.dp),
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+                    shape = CutCornerShape(topStart = 12.dp, topEnd = 2.dp, bottomEnd = 12.dp, bottomStart = 2.dp),
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 9.dp),
                     modifier = Modifier.testTag("launch_game_${profile.packageName}")
                 ) {
                     Icon(
@@ -331,7 +350,11 @@ private fun GameProfileCard(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(text = stringResource(R.string.launch_game))
+                    Text(
+                        text = stringResource(R.string.launch_game).uppercase(),
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp
+                    )
                 }
             }
         }
@@ -341,7 +364,7 @@ private fun GameProfileCard(
 @Composable
 private fun MiniFeatureBadge(@DrawableRes iconRes: Int, text: String) {
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = CutCornerShape(topStart = 6.dp, topEnd = 2.dp, bottomEnd = 6.dp, bottomStart = 2.dp),
         color = MaterialTheme.colorScheme.secondaryContainer
     ) {
         Row(
