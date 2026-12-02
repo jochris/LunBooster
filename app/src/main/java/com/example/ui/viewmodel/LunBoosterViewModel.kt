@@ -47,11 +47,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import androidx.compose.runtime.Immutable
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+@Immutable
 data class PermissionsStatus(
     val hasDndAccess: Boolean = false,
     val hasOverlayPermission: Boolean = false,
@@ -117,20 +119,20 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
     private val _lastBoostResult = MutableStateFlow<BoostResult?>(null)
     val lastBoostResult: StateFlow<BoostResult?> = _lastBoostResult.asStateFlow()
 
-    private val _isFocusModeActive = MutableStateFlow(boostEngine.isFocusModeActive())
+    private val _isFocusModeActive = MutableStateFlow(false)
     val isFocusModeActive: StateFlow<Boolean> = _isFocusModeActive.asStateFlow()
 
     val isFloatingOverlayActive: StateFlow<Boolean> = FloatingBoosterService.isRunning
 
     val isSmartWatcherActive: StateFlow<Boolean> = SmartGameWatcherService.isRunning
 
-    private val _activeGamingSession = MutableStateFlow(boostEngine.getActiveGamingSession())
+    private val _activeGamingSession = MutableStateFlow<ActiveGamingSession?>(null)
     val activeGamingSession: StateFlow<ActiveGamingSession?> = _activeGamingSession.asStateFlow()
 
     private val _lastSessionSummary = MutableStateFlow<GameSessionSummary?>(null)
     val lastSessionSummary: StateFlow<GameSessionSummary?> = _lastSessionSummary.asStateFlow()
 
-    private val _permissions = MutableStateFlow(readPermissions())
+    private val _permissions = MutableStateFlow(PermissionsStatus())
     val permissions: StateFlow<PermissionsStatus> = _permissions.asStateFlow()
 
     private val _snackbarMessage = MutableStateFlow<String?>(null)
@@ -156,6 +158,12 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
     init {
         thermalNotifier.ensureChannels()
         viewModelScope.launch(Dispatchers.IO) {
+            _permissions.value = readPermissions()
+            _isFocusModeActive.value = boostEngine.isFocusModeActive()
+            _activeGamingSession.value = boostEngine.getActiveGamingSession()
+            boostEngine.consumePendingSessionSummary()?.let {
+                _lastSessionSummary.value = it
+            }
             _customAppIcon.value = boostEngine.loadCustomAppIconBitmap()
             val snapPrefs = repository.getPreferencesSnapshot()
             if (snapPrefs.autoDetectGameEnabled &&
@@ -166,9 +174,6 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
                     SmartGameWatcherService.start(appContext)
                 }
             }
-        }
-        boostEngine.consumePendingSessionSummary()?.let {
-            _lastSessionSummary.value = it
         }
         refreshInstalledAppsAndSeed()
         startTelemetryPolling()
@@ -185,34 +190,57 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
     )
 
     fun refreshSystemStatus() {
-        _permissions.value = readPermissions()
-        _isFocusModeActive.value = boostEngine.isFocusModeActive()
-        _activeGamingSession.value = boostEngine.getActiveGamingSession()
-        boostEngine.consumePendingSessionSummary()?.let {
-            _lastSessionSummary.value = it
-        }
-        if (preferences.value.autoDetectGameEnabled &&
-            boostEngine.hasUsageStatsPermission() &&
-            !SmartGameWatcherService.isRunning.value
-        ) {
-            SmartGameWatcherService.start(appContext)
+        viewModelScope.launch(Dispatchers.IO) {
+            val perms = readPermissions()
+            _permissions.value = perms
+            _isFocusModeActive.value = boostEngine.isFocusModeActive()
+            _activeGamingSession.value = boostEngine.getActiveGamingSession()
+            boostEngine.consumePendingSessionSummary()?.let {
+                _lastSessionSummary.value = it
+            }
+            if (preferences.value.autoDetectGameEnabled &&
+                perms.hasUsageStatsPermission &&
+                !SmartGameWatcherService.isRunning.value
+            ) {
+                withContext(Dispatchers.Main) {
+                    SmartGameWatcherService.start(appContext)
+                }
+            }
         }
     }
 
     fun getFastfetchInfo(): DeviceFastfetchInfo = telemetryEngine.captureFastfetchInfo()
 
     fun onAppResumed() {
-        refreshSystemStatus()
-        val session = boostEngine.getActiveGamingSession()
-        if (hasLeftAppSinceLaunch &&
-            session != null &&
-            System.currentTimeMillis() - session.startedAtMs >= 2500L
-        ) {
-            if (session.autoRestoreOnReturn) {
-                hasLeftAppSinceLaunch = false
-                restoreNormalMode(stopOverlay = session.overlayStarted)
-            } else {
-                boostEngine.markOutsideActiveGame(true)
+        viewModelScope.launch(Dispatchers.IO) {
+            val perms = readPermissions()
+            _permissions.value = perms
+            _isFocusModeActive.value = boostEngine.isFocusModeActive()
+            val session = boostEngine.getActiveGamingSession()
+            _activeGamingSession.value = session
+            boostEngine.consumePendingSessionSummary()?.let {
+                _lastSessionSummary.value = it
+            }
+            if (preferences.value.autoDetectGameEnabled &&
+                perms.hasUsageStatsPermission &&
+                !SmartGameWatcherService.isRunning.value
+            ) {
+                withContext(Dispatchers.Main) {
+                    SmartGameWatcherService.start(appContext)
+                }
+            }
+            if (hasLeftAppSinceLaunch &&
+                session != null &&
+                System.currentTimeMillis() - session.startedAtMs >= 2500L
+            ) {
+                if (session.autoRestoreOnReturn) {
+                    hasLeftAppSinceLaunch = false
+                    withContext(Dispatchers.Main) {
+                        restoreNormalMode(stopOverlay = session.overlayStarted)
+                    }
+                } else {
+                    boostEngine.markOutsideActiveGame(true)
+                }
             }
         }
     }
@@ -232,11 +260,12 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
 
     private fun startTelemetryPolling() {
         if (telemetryJob?.isActive == true) return
-        telemetryJob = viewModelScope.launch {
+        telemetryJob = viewModelScope.launch(Dispatchers.IO) {
+            var tickCount = 0
             while (isActive) {
-                val snap = withContext(Dispatchers.IO) {
-                    telemetryEngine.captureSnapshot(measureNetworkPing = true)
-                }
+                val shouldMeasurePing = (tickCount % 2 == 0)
+                tickCount++
+                val snap = telemetryEngine.captureSnapshot(measureNetworkPing = shouldMeasurePing)
                 _telemetry.value = snap
                 val sample = TelemetrySample(
                     timestampMs = System.currentTimeMillis(),
@@ -245,7 +274,12 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
                     cpuLoadPercent = snap.cpuLoadPercent,
                     powerWatts = snap.batteryPowerWatts
                 )
-                val updated = (_telemetryHistory.value + sample).takeLast(24)
+                val currentList = _telemetryHistory.value
+                val updated = if (currentList.size >= 24) {
+                    currentList.drop(1) + sample
+                } else {
+                    currentList + sample
+                }
                 _telemetryHistory.value = updated
 
                 val currentPrefs = preferences.value
@@ -254,7 +288,7 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
                     thresholdC = currentPrefs.thermalThresholdCelsius,
                     enabled = currentPrefs.thermalAlertEnabled
                 )
-                delay(2500)
+                delay(3000)
             }
         }
     }

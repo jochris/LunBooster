@@ -1,8 +1,10 @@
 package com.example.data.local
 
+import androidx.compose.runtime.Immutable
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
+@Immutable
 @Entity(tableName = "game_profiles")
 data class GameProfileEntity(
     @PrimaryKey val packageName: String,
@@ -26,6 +28,7 @@ data class GameProfileEntity(
     val isPinned: Boolean = false
 )
 
+@Immutable
 @Entity(tableName = "quick_chat_apps")
 data class QuickChatAppEntity(
     @PrimaryKey val packageName: String,
@@ -35,6 +38,7 @@ data class QuickChatAppEntity(
     val preferFreeformWindow: Boolean = true
 )
 
+@Immutable
 @Entity(tableName = "boost_session_logs")
 data class BoostSessionLogEntity(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,

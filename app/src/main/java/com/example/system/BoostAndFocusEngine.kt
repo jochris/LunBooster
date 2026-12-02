@@ -470,12 +470,14 @@ class BoostAndFocusEngine(
                     context.packageName
                 )
             }
-            if (mode == AppOpsManager.MODE_ALLOWED) return@runCatching true
-            val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
-                ?: return@runCatching false
-            val now = System.currentTimeMillis()
-            val stats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, now - 60_000L, now)
-            !stats.isNullOrEmpty()
+            if (mode == AppOpsManager.MODE_ALLOWED) {
+                true
+            } else if (mode == AppOpsManager.MODE_DEFAULT) {
+                context.checkCallingOrSelfPermission(android.Manifest.permission.PACKAGE_USAGE_STATS) ==
+                    PackageManager.PERMISSION_GRANTED
+            } else {
+                false
+            }
         }.getOrDefault(false)
     }
 

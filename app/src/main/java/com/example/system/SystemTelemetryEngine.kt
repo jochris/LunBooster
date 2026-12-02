@@ -78,19 +78,20 @@ class SystemTelemetryEngine(private val context: Context) {
         val totalMb = (memInfo.totalMem / (1024L * 1024L)).coerceAtLeast(1L)
         val availMb = (memInfo.availMem / (1024L * 1024L)).coerceIn(0L, totalMb)
         val usedMb = (totalMb - availMb).coerceAtLeast(0L)
-        val ramPercentExact = ((usedMb.toFloat() / totalMb.toFloat()) * 100f).coerceIn(0f, 100f)
-        val ramPercent = ramPercentExact.roundToInt().coerceIn(0, 100)
+        val rawRamPercent = ((usedMb.toFloat() / totalMb.toFloat()) * 100f).coerceIn(0f, 100f)
+        val ramPercentExact = ((rawRamPercent * 10f).roundToInt()) / 10f
+        val ramPercent = rawRamPercent.roundToInt().coerceIn(0, 100)
 
         val nowElapsed = SystemClock.elapsedRealtime()
-        if (forceRefreshSlowMetrics || lastSlowMetricsMs == 0L || nowElapsed - lastSlowMetricsMs >= 15_000L) {
+        if (forceRefreshSlowMetrics || lastSlowMetricsMs == 0L || nowElapsed - lastSlowMetricsMs >= 45_000L) {
             lastSlowMetricsMs = nowElapsed
             val selfMem = Debug.MemoryInfo()
             Debug.getMemoryInfo(selfMem)
-            cachedSelfRamMb = (selfMem.totalPss / 1024f).coerceAtLeast(1f)
+            cachedSelfRamMb = (((selfMem.totalPss / 1024f).coerceAtLeast(1f) * 10f).roundToInt()) / 10f
 
             val cacheBytes = calculateDirectoryBytes(context.cacheDir) +
                 (context.externalCacheDir?.let { calculateDirectoryBytes(it) } ?: 0L)
-            cachedAppCacheMb = (cacheBytes / (1024f * 1024f)).coerceAtLeast(0f)
+            cachedAppCacheMb = (((cacheBytes / (1024f * 1024f)).coerceAtLeast(0f) * 100f).roundToInt()) / 100f
 
             val (usedGb, totalGb) = readInternalStorageGb()
             cachedStorageUsedGb = usedGb
@@ -128,7 +129,8 @@ class SystemTelemetryEngine(private val context: Context) {
             else -> rawCurrent
         }
         val powerWatts = if (currentMa != 0) {
-            ((abs(currentMa) / 1000f) * (voltageMv / 1000f)).coerceIn(0.1f, 65f)
+            val rawWatts = ((abs(currentMa) / 1000f) * (voltageMv / 1000f)).coerceIn(0.1f, 65f)
+            ((rawWatts * 10f).roundToInt()) / 10f
         } else {
             0f
         }

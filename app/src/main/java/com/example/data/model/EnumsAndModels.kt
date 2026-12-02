@@ -1,5 +1,7 @@
 package com.example.data.model
 
+import androidx.compose.runtime.Immutable
+
 enum class ThemePalette {
     CRIMSON_MECHA,
     LAVENDER_MINT,
@@ -72,6 +74,7 @@ enum class CrosshairColor(val argb: Int) {
     GOLD(0xFFFFD60A.toInt())
 }
 
+@Immutable
 data class GameSessionSummary(
     val gameName: String,
     val packageName: String,
@@ -82,6 +85,7 @@ data class GameSessionSummary(
     val ramFreedMb: Int
 )
 
+@Immutable
 data class ActiveGamingSession(
     val gameName: String,
     val packageName: String,
@@ -93,6 +97,7 @@ data class ActiveGamingSession(
     val brightnessLocked: Boolean = false
 )
 
+@Immutable
 data class UserPreferences(
     val themePalette: ThemePalette = ThemePalette.CRIMSON_MECHA,
     val darkModeOption: DarkModeOption = DarkModeOption.DARK,
@@ -109,6 +114,7 @@ data class UserPreferences(
     val autoDetectGameEnabled: Boolean = false
 )
 
+@Immutable
 data class TelemetrySample(
     val timestampMs: Long,
     val ramPercent: Int,
@@ -117,6 +123,7 @@ data class TelemetrySample(
     val powerWatts: Float
 )
 
+@Immutable
 data class TelemetrySnapshot(
     val ramUsedMb: Long = 0L,
     val ramTotalMb: Long = 4096L,
@@ -147,6 +154,7 @@ data class TelemetrySnapshot(
     val networkType: String = "Offline"
 )
 
+@Immutable
 data class DeviceFastfetchInfo(
     val userHost: String,
     val deviceModel: String,
@@ -158,12 +166,14 @@ data class DeviceFastfetchInfo(
     val uptimeFormatted: String
 )
 
+@Immutable
 data class InstalledAppInfo(
     val packageName: String,
     val label: String,
     val isGame: Boolean
 )
 
+@Immutable
 data class BoostResult(
     val ramFreedMb: Int,
     val cacheCleanedMb: Float,
@@ -172,6 +182,7 @@ data class BoostResult(
     val timestampMs: Long = System.currentTimeMillis()
 )
 
+@Immutable
 data class AppUpdateInfo(
     val latestVersion: String,
     val currentVersion: String,

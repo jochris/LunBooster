@@ -4,13 +4,12 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.annotation.DrawableRes
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -33,12 +31,14 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -68,6 +68,7 @@ const val ROUTE_GAMES = "games"
 const val ROUTE_BATTERY = "battery"
 const val ROUTE_SETTINGS = "settings"
 
+@Immutable
 private data class NavDestination(
     val route: String,
     val labelRes: Int,
@@ -105,23 +106,7 @@ private val NAV_DESTINATIONS = listOf(
 @Composable
 fun LunBoosterApp(viewModel: LunBoosterViewModel) {
     val preferences by viewModel.preferences.collectAsStateWithLifecycle()
-    val telemetry by viewModel.telemetry.collectAsStateWithLifecycle()
-    val history by viewModel.telemetryHistory.collectAsStateWithLifecycle()
-    val gameProfiles by viewModel.gameProfiles.collectAsStateWithLifecycle()
-    val quickChatApps by viewModel.quickChatApps.collectAsStateWithLifecycle()
-    val installedApps by viewModel.installedApps.collectAsStateWithLifecycle()
-    val recentLogs by viewModel.recentBoostLogs.collectAsStateWithLifecycle()
-    val isBoosting by viewModel.isBoosting.collectAsStateWithLifecycle()
-    val isFocusModeActive by viewModel.isFocusModeActive.collectAsStateWithLifecycle()
-    val isFloatingOverlayActive by viewModel.isFloatingOverlayActive.collectAsStateWithLifecycle()
-    val isSmartWatcherActive by viewModel.isSmartWatcherActive.collectAsStateWithLifecycle()
-    val activeGamingSession by viewModel.activeGamingSession.collectAsStateWithLifecycle()
-    val lastSessionSummary by viewModel.lastSessionSummary.collectAsStateWithLifecycle()
-    val permissions by viewModel.permissions.collectAsStateWithLifecycle()
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
-    val availableUpdate by viewModel.availableUpdate.collectAsStateWithLifecycle()
-    val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsStateWithLifecycle()
-    val customAppIcon by viewModel.customAppIcon.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     val navController = rememberNavController()
@@ -138,14 +123,18 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
         }
     )
 
-    val requestNotificationPermission: () -> Unit = {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    val requestNotificationPermission: () -> Unit = remember(notificationPermissionLauncher) {
+        {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
         }
     }
 
     LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !permissions.hasNotificationPermission) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !viewModel.permissions.value.hasNotificationPermission
+        ) {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
@@ -170,92 +159,98 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
         viewModel.consumeSnackbar()
     }
 
+    val navigateTo: (String) -> Unit = remember(navController) {
+        { route ->
+            navController.navigate(route) {
+                popUpTo(navController.graph.findStartDestination().id) {
+                    saveState = true
+                }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+    }
+
+    val useNavigationRail = LocalConfiguration.current.screenWidthDp >= 600
+
     LunBoosterTheme(
         palette = preferences.themePalette,
         darkModeOption = preferences.darkModeOption
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val useNavigationRail = maxWidth >= 600.dp
+        val topBorderBrush = remember(
+            MaterialTheme.colorScheme.primary,
+            MaterialTheme.colorScheme.secondary
+        ) {
+            Brush.horizontalGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    Color(0xFFFF2E55).copy(alpha = 0.75f),
+                    Color(0xFF00E5FF).copy(alpha = 0.65f),
+                    Color.Transparent
+                )
+            )
+        }
 
-            val navigateTo: (String) -> Unit = { route ->
-                navController.navigate(route) {
-                    popUpTo(navController.graph.findStartDestination().id) {
-                        saveState = true
-                    }
-                    launchSingleTop = true
-                    restoreState = true
-                }
-            }
-
-            Scaffold(
-                modifier = Modifier.fillMaxSize(),
-                containerColor = MaterialTheme.colorScheme.background,
-                contentWindowInsets = WindowInsets.safeDrawing,
-                snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-                bottomBar = {
-                    if (!useNavigationRail) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(1.5.dp)
-                                    .background(
-                                        Brush.horizontalGradient(
-                                            colors = listOf(
-                                                Color.Transparent,
-                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
-                                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.65f),
-                                                Color.Transparent
-                                            )
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = MaterialTheme.colorScheme.background,
+            contentWindowInsets = WindowInsets.safeDrawing,
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            bottomBar = {
+                if (!useNavigationRail) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.5.dp)
+                                .background(topBorderBrush)
+                        )
+                        NavigationBar(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.96f),
+                            tonalElevation = 0.dp
+                        ) {
+                            NAV_DESTINATIONS.forEach { dest ->
+                                val selected = currentRoute == dest.route
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = { navigateTo(dest.route) },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+                                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                                        indicatorColor = MaterialTheme.colorScheme.primary,
+                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    ),
+                                    icon = {
+                                        Icon(
+                                            painter = painterResource(id = dest.iconRes),
+                                            contentDescription = stringResource(dest.labelRes)
                                         )
-                                    )
-                            )
-                            NavigationBar(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.96f),
-                                tonalElevation = 0.dp
-                            ) {
-                                NAV_DESTINATIONS.forEach { dest ->
-                                    val selected = currentRoute == dest.route
-                                    NavigationBarItem(
-                                        selected = selected,
-                                        onClick = { navigateTo(dest.route) },
-                                        colors = NavigationBarItemDefaults.colors(
-                                            selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-                                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                                            indicatorColor = MaterialTheme.colorScheme.primary,
-                                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                        ),
-                                        icon = {
-                                            Icon(
-                                                painter = painterResource(id = dest.iconRes),
-                                                contentDescription = stringResource(dest.labelRes)
-                                            )
-                                        },
-                                        label = {
-                                            Text(
-                                                text = stringResource(dest.labelRes).uppercase(),
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                                letterSpacing = 0.6.sp
-                                            )
-                                        },
-                                        modifier = Modifier.testTag(dest.testTag)
-                                    )
-                                }
+                                    },
+                                    label = {
+                                        Text(
+                                            text = stringResource(dest.labelRes).uppercase(),
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            letterSpacing = 0.6.sp
+                                        )
+                                    },
+                                    modifier = Modifier.testTag(dest.testTag)
+                                )
                             }
                         }
                     }
                 }
-            ) { innerPadding ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
+            }
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                LunMechaBackdrop(modifier = Modifier.fillMaxSize())
+                Row(
+                    modifier = Modifier.fillMaxSize()
                 ) {
-                    LunMechaBackdrop(modifier = Modifier.fillMaxSize())
-                    Row(
-                        modifier = Modifier.fillMaxSize()
-                    ) {
                     if (useNavigationRail) {
                         NavigationRail(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
@@ -282,12 +277,24 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                         navController = navController,
                         startDestination = ROUTE_DASHBOARD,
                         modifier = Modifier.weight(1f),
-                        enterTransition = { fadeIn(animationSpec = tween(140)) },
-                        exitTransition = { fadeOut(animationSpec = tween(110)) },
-                        popEnterTransition = { fadeIn(animationSpec = tween(140)) },
-                        popExitTransition = { fadeOut(animationSpec = tween(110)) }
+                        enterTransition = { fadeIn(animationSpec = tween(110)) },
+                        exitTransition = { fadeOut(animationSpec = tween(90)) },
+                        popEnterTransition = { fadeIn(animationSpec = tween(110)) },
+                        popExitTransition = { fadeOut(animationSpec = tween(90)) }
                     ) {
                         composable(ROUTE_DASHBOARD) {
+                            val telemetry by viewModel.telemetry.collectAsStateWithLifecycle()
+                            val permissions by viewModel.permissions.collectAsStateWithLifecycle()
+                            val gameProfiles by viewModel.gameProfiles.collectAsStateWithLifecycle()
+                            val recentLogs by viewModel.recentBoostLogs.collectAsStateWithLifecycle()
+                            val activeGamingSession by viewModel.activeGamingSession.collectAsStateWithLifecycle()
+                            val isBoosting by viewModel.isBoosting.collectAsStateWithLifecycle()
+                            val isFocusModeActive by viewModel.isFocusModeActive.collectAsStateWithLifecycle()
+                            val isFloatingOverlayActive by viewModel.isFloatingOverlayActive.collectAsStateWithLifecycle()
+                            val isSmartWatcherActive by viewModel.isSmartWatcherActive.collectAsStateWithLifecycle()
+                            val lastSessionSummary by viewModel.lastSessionSummary.collectAsStateWithLifecycle()
+                            val availableUpdate by viewModel.availableUpdate.collectAsStateWithLifecycle()
+
                             DashboardScreen(
                                 telemetry = telemetry,
                                 preferences = preferences,
@@ -299,92 +306,105 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                                 isFocusModeActive = isFocusModeActive,
                                 isFloatingOverlayActive = isFloatingOverlayActive,
                                 isSmartWatcherActive = isSmartWatcherActive,
-                                onBoostClick = { viewModel.runBoost("Dashboard") },
-                                onCleanCacheClick = { viewModel.cleanCacheOnly() },
-                                onOpenStorageSettings = { viewModel.openSystemStorageSettings() },
-                                onToggleFocusMode = { viewModel.toggleFocusMode() },
-                                onToggleFloatingOverlay = { viewModel.toggleFloatingOverlay() },
-                                onToggleAutoDetectGame = { viewModel.toggleAutoDetectGame() },
-                                onToggleAutoCache = { viewModel.setAutoCacheCleanOnStart(it) },
-                                onQuickLaunchGame = { viewModel.launchGameWithProfile(it) },
-                                onNavigateToGames = { navigateTo(ROUTE_GAMES) },
-                                onRestoreNormal = { viewModel.restoreNormalMode() },
+                                onBoostClick = remember(viewModel) { { viewModel.runBoost("Dashboard") } },
+                                onCleanCacheClick = remember(viewModel) { { viewModel.cleanCacheOnly() } },
+                                onOpenStorageSettings = remember(viewModel) { { viewModel.openSystemStorageSettings() } },
+                                onToggleFocusMode = remember(viewModel) { { viewModel.toggleFocusMode() } },
+                                onToggleFloatingOverlay = remember(viewModel) { { viewModel.toggleFloatingOverlay() } },
+                                onToggleAutoDetectGame = remember(viewModel) { { viewModel.toggleAutoDetectGame() } },
+                                onToggleAutoCache = remember(viewModel) { { viewModel.setAutoCacheCleanOnStart(it) } },
+                                onQuickLaunchGame = remember(viewModel) { { viewModel.launchGameWithProfile(it) } },
+                                onNavigateToGames = remember(navigateTo) { { navigateTo(ROUTE_GAMES) } },
+                                onRestoreNormal = remember(viewModel) { { viewModel.restoreNormalMode() } },
                                 lastSessionSummary = lastSessionSummary,
-                                onDismissSessionSummary = { viewModel.dismissSessionSummary() },
+                                onDismissSessionSummary = remember(viewModel) { { viewModel.dismissSessionSummary() } },
                                 availableUpdate = availableUpdate,
-                                onDownloadUpdate = { viewModel.downloadLatestUpdate() },
-                                onDismissUpdate = { viewModel.dismissUpdateBanner() },
-                                onRequestFastfetchInfo = { viewModel.getFastfetchInfo() }
+                                onDownloadUpdate = remember(viewModel) { { viewModel.downloadLatestUpdate() } },
+                                onDismissUpdate = remember(viewModel) { { viewModel.dismissUpdateBanner() } },
+                                onRequestFastfetchInfo = remember(viewModel) { { viewModel.getFastfetchInfo() } }
                             )
                         }
 
                         composable(ROUTE_GAMES) {
+                            val gameProfiles by viewModel.gameProfiles.collectAsStateWithLifecycle()
+                            val installedApps by viewModel.installedApps.collectAsStateWithLifecycle()
+
                             GamesScreen(
                                 gameProfiles = gameProfiles,
                                 installedApps = installedApps,
-                                onAddGame = { viewModel.addAppToGameSpace(it) },
-                                onSaveProfile = { viewModel.saveGameProfile(it) },
-                                onRemoveProfile = { viewModel.removeGameProfile(it) },
-                                onComputeRecommendation = { viewModel.computeRecommendedProfile(it) },
-                                onApplyGenrePreset = { profile, preset ->
-                                    viewModel.applyGenrePreset(profile, preset)
+                                onAddGame = remember(viewModel) { { viewModel.addAppToGameSpace(it) } },
+                                onSaveProfile = remember(viewModel) { { viewModel.saveGameProfile(it) } },
+                                onRemoveProfile = remember(viewModel) { { viewModel.removeGameProfile(it) } },
+                                onComputeRecommendation = remember(viewModel) { { viewModel.computeRecommendedProfile(it) } },
+                                onApplyGenrePreset = remember(viewModel) {
+                                    { profile, preset -> viewModel.applyGenrePreset(profile, preset) }
                                 },
-                                onLaunchGame = { viewModel.launchGameWithProfile(it) }
+                                onLaunchGame = remember(viewModel) { { viewModel.launchGameWithProfile(it) } }
                             )
                         }
 
                         composable(ROUTE_BATTERY) {
+                            val telemetry by viewModel.telemetry.collectAsStateWithLifecycle()
+                            val history by viewModel.telemetryHistory.collectAsStateWithLifecycle()
+                            val permissions by viewModel.permissions.collectAsStateWithLifecycle()
+
                             BatteryScreen(
                                 telemetry = telemetry,
                                 history = history,
                                 preferences = preferences,
                                 permissions = permissions,
-                                onToggleThermalAlert = { viewModel.setThermalAlertEnabled(it) },
-                                onChangeThermalThreshold = { viewModel.setThermalThreshold(it) },
+                                onToggleThermalAlert = remember(viewModel) { { viewModel.setThermalAlertEnabled(it) } },
+                                onChangeThermalThreshold = remember(viewModel) { { viewModel.setThermalThreshold(it) } },
                                 onRequestNotificationPermission = requestNotificationPermission
                             )
                         }
 
                         composable(ROUTE_SETTINGS) {
+                            val permissions by viewModel.permissions.collectAsStateWithLifecycle()
+                            val quickChatApps by viewModel.quickChatApps.collectAsStateWithLifecycle()
+                            val installedApps by viewModel.installedApps.collectAsStateWithLifecycle()
+                            val customAppIcon by viewModel.customAppIcon.collectAsStateWithLifecycle()
+                            val availableUpdate by viewModel.availableUpdate.collectAsStateWithLifecycle()
+                            val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsStateWithLifecycle()
+
                             SettingsScreen(
                                 preferences = preferences,
                                 permissions = permissions,
                                 quickChatApps = quickChatApps,
                                 installedApps = installedApps,
-                                onSelectPalette = { viewModel.setThemePalette(it) },
-                                onSelectDarkMode = { viewModel.setDarkModeOption(it) },
+                                onSelectPalette = remember(viewModel) { { viewModel.setThemePalette(it) } },
+                                onSelectDarkMode = remember(viewModel) { { viewModel.setDarkModeOption(it) } },
                                 customAppIcon = customAppIcon,
-                                onUploadCustomIcon = { viewModel.uploadCustomAppIcon(it) },
-                                onResetCustomIcon = { viewModel.resetCustomAppIcon() },
-                                onPinCustomIconShortcut = { viewModel.pinCustomIconShortcut() },
-                                onSelectOverlayStyle = { viewModel.setOverlayStyle(it) },
-                                onSelectOverlaySide = { viewModel.setOverlaySide(it) },
-                                onToggleAutoDetectGame = { viewModel.setAutoDetectGameEnabled(it) },
-                                onToggleMiniHud = { viewModel.setMiniHudEnabled(it) },
-                                onToggleCrosshair = { viewModel.setCrosshairEnabled(it) },
-                                onSelectCrosshairStyle = { viewModel.setCrosshairStyle(it) },
-                                onSelectCrosshairColor = { viewModel.setCrosshairColor(it) },
-                                onToggleQuickChatApp = { app, enabled ->
-                                    viewModel.toggleQuickChatApp(app, enabled)
+                                onUploadCustomIcon = remember(viewModel) { { viewModel.uploadCustomAppIcon(it) } },
+                                onResetCustomIcon = remember(viewModel) { { viewModel.resetCustomAppIcon() } },
+                                onPinCustomIconShortcut = remember(viewModel) { { viewModel.pinCustomIconShortcut() } },
+                                onSelectOverlayStyle = remember(viewModel) { { viewModel.setOverlayStyle(it) } },
+                                onSelectOverlaySide = remember(viewModel) { { viewModel.setOverlaySide(it) } },
+                                onToggleAutoDetectGame = remember(viewModel) { { viewModel.setAutoDetectGameEnabled(it) } },
+                                onToggleMiniHud = remember(viewModel) { { viewModel.setMiniHudEnabled(it) } },
+                                onToggleCrosshair = remember(viewModel) { { viewModel.setCrosshairEnabled(it) } },
+                                onSelectCrosshairStyle = remember(viewModel) { { viewModel.setCrosshairStyle(it) } },
+                                onSelectCrosshairColor = remember(viewModel) { { viewModel.setCrosshairColor(it) } },
+                                onToggleQuickChatApp = remember(viewModel) {
+                                    { app, enabled -> viewModel.toggleQuickChatApp(app, enabled) }
                                 },
-                                onAddQuickChatApp = { viewModel.addInstalledAppAsQuickChat(it) },
-                                onRemoveQuickChatApp = { viewModel.removeQuickChatApp(it) },
-                                onTestLaunchQuickChat = { viewModel.testLaunchQuickChat(it) },
-                                onGrantDnd = { viewModel.openDndPermissionSettings() },
-                                onGrantOverlay = { viewModel.openOverlayPermissionSettings() },
-                                onGrantWriteSettings = { viewModel.openWriteSettingsPermissionSettings() },
-                                onGrantUsageStats = { viewModel.openUsageStatsPermissionSettings() },
+                                onAddQuickChatApp = remember(viewModel) { { viewModel.addInstalledAppAsQuickChat(it) } },
+                                onRemoveQuickChatApp = remember(viewModel) { { viewModel.removeQuickChatApp(it) } },
+                                onTestLaunchQuickChat = remember(viewModel) { { viewModel.testLaunchQuickChat(it) } },
+                                onGrantDnd = remember(viewModel) { { viewModel.openDndPermissionSettings() } },
+                                onGrantOverlay = remember(viewModel) { { viewModel.openOverlayPermissionSettings() } },
+                                onGrantWriteSettings = remember(viewModel) { { viewModel.openWriteSettingsPermissionSettings() } },
+                                onGrantUsageStats = remember(viewModel) { { viewModel.openUsageStatsPermissionSettings() } },
                                 onGrantNotifications = requestNotificationPermission,
-                                onOpenFreeformSettings = { viewModel.openDeveloperOptionsForFreeform() },
-                                onPinWidget = { viewModel.requestPinHomeWidget() },
+                                onOpenFreeformSettings = remember(viewModel) { { viewModel.openDeveloperOptionsForFreeform() } },
+                                onPinWidget = remember(viewModel) { { viewModel.requestPinHomeWidget() } },
                                 currentAppVersion = viewModel.currentAppVersion,
                                 availableUpdate = availableUpdate,
                                 isCheckingUpdate = isCheckingUpdate,
-                                onCheckForUpdates = { viewModel.checkForAppUpdates(userInitiated = true) },
-                                onDownloadUpdate = { viewModel.downloadLatestUpdate() }
+                                onCheckForUpdates = remember(viewModel) { { viewModel.checkForAppUpdates(userInitiated = true) } },
+                                onDownloadUpdate = remember(viewModel) { { viewModel.downloadLatestUpdate() } }
                             )
                         }
-                    }
                     }
                 }
             }

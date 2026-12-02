@@ -520,9 +520,8 @@ fun DashboardScreen(
                             painter = painterResource(id = R.drawable.bg_dashboard_hero),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .matchParentSize()
-                                .alpha(0.14f)
+                            alpha = 0.14f,
+                            modifier = Modifier.matchParentSize()
                         )
                         Box(
                             modifier = Modifier
@@ -1076,8 +1075,9 @@ private fun QuickControlTile(
 
 @Composable
 private fun BoostLogRow(log: BoostSessionLogEntity) {
-    val formatter = SimpleDateFormat("HH:mm", Locale.getDefault())
-    val timeText = formatter.format(Date(log.timestamp))
+    val timeText = remember(log.timestamp) {
+        SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(log.timestamp))
+    }
 
     LunTacticalCard(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
