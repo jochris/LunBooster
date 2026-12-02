@@ -14,6 +14,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
+import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -148,6 +149,7 @@ class FloatingBoosterService : Service() {
     private var focusButtonContainer: LinearLayout? = null
     private var focusButtonIcon: ImageView? = null
     private var focusButtonText: TextView? = null
+    private var focusStatusDot: View? = null
     private var shownFreeformHint = false
 
     private var savedHandleY: Int = -1
@@ -372,8 +374,8 @@ class FloatingBoosterService : Service() {
                 context = this,
                 accentColor = accentColor,
                 isLeft = isLeft,
-                widthPx = dp(14),
-                heightPx = dp(82)
+                widthPx = dp(13),
+                heightPx = dp(84)
             )
         } else {
             val customBitmap = withContext(Dispatchers.IO) {
@@ -385,7 +387,7 @@ class FloatingBoosterService : Service() {
                 layoutParams = LinearLayout.LayoutParams(size, size)
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(Color.argb(235, 11, 13, 19))
+                    setColor(Color.argb(238, 12, 15, 23))
                     setStroke(dp(2), accentColor)
                 }
                 elevation = dp(8).toFloat()
@@ -485,7 +487,6 @@ class FloatingBoosterService : Service() {
             boostEngine.loadCustomAppIconBitmap()
         }
         val activeGame = boostEngine.getActiveGamingSession()
-        val isOutsideGame = boostEngine.isOutsideActiveGame()
 
         val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -511,23 +512,23 @@ class FloatingBoosterService : Service() {
         }
 
         val outerWrapper = FrameLayout(this).apply {
-            setPadding(dp(8), dp(6), dp(8), dp(10))
+            setPadding(dp(10), dp(6), dp(10), dp(10))
         }
 
         val consoleRoot = TacticalTopConsoleLayout(
             context = this,
             accentColor = accentColor,
             secondaryColor = cyanNeon,
-            cutPx = dp(20).toFloat()
+            cutPx = dp(22).toFloat()
         ).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(16))
+            setPadding(dp(16), dp(14), dp(16), dp(14))
             layoutParams = FrameLayout.LayoutParams(
                 maxConsoleWidth,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP or Gravity.CENTER_HORIZONTAL
             )
-            elevation = dp(16).toFloat()
+            elevation = dp(18).toFloat()
         }
 
         val collapseWithSlideUp: () -> Unit = {
@@ -559,12 +560,12 @@ class FloatingBoosterService : Service() {
             }
             scaleType = ImageView.ScaleType.CENTER_CROP
             background = GradientDrawable().apply {
-                setColor(Color.rgb(18, 22, 32))
-                cornerRadius = dp(8).toFloat()
-                setStroke(dp(1), accentColor)
+                setColor(Color.rgb(18, 22, 34))
+                cornerRadius = dp(10).toFloat()
+                setStroke(dp(1), Color.argb(190, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
             }
             clipToOutline = true
-            layoutParams = LinearLayout.LayoutParams(dp(32), dp(32)).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply {
                 marginEnd = dp(10)
             }
             contentDescription = getString(R.string.app_name)
@@ -576,43 +577,40 @@ class FloatingBoosterService : Service() {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
 
-        val tagLine = TextView(this).apply {
-            text = "[ LUN-CORE // ROG TOP CONSOLE ]"
-            setTextColor(accentColor)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f)
-            typeface = axgcTechTypeface
-            letterSpacing = 0.08f
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-        }
-        titleColumn.addView(tagLine)
-
-        val titleText = if (activeGame != null && activeGame.gameName.isNotBlank()) {
-            "${getString(R.string.app_name).uppercase()} // ${activeGame.gameName.uppercase()}"
-        } else {
-            "${getString(R.string.app_name).uppercase()} // TACTICAL HUD"
-        }
-
         val title = TextView(this).apply {
-            text = titleText
+            text = getString(R.string.app_name)
             setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             typeface = axgcDisplayTypeface
+            letterSpacing = 0.04f
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
         }
         titleColumn.addView(title)
 
-        val modeTag = TextView(this).apply {
-            text = if (prefs.overlayStyle == OverlayStyle.EDGE_SIDEBAR) "EDGE" else "BUBBLE"
-            setTextColor(cyanNeon)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
-            typeface = axgcTechTypeface
-            setPadding(dp(8), dp(4), dp(8), dp(4))
+        val subtitleText = if (activeGame != null && activeGame.gameName.isNotBlank()) {
+            activeGame.gameName
+        } else {
+            getString(R.string.floating_panel_title)
+        }
+        val subtitle = TextView(this).apply {
+            text = subtitleText
+            setTextColor(Color.rgb(168, 178, 202))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+            typeface = axgcUiTypeface
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        titleColumn.addView(subtitle)
+
+        val liveBadge = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(9), dp(4), dp(9), dp(4))
             background = GradientDrawable().apply {
-                setColor(Color.argb(35, 0, 229, 255))
-                cornerRadius = dp(6).toFloat()
-                setStroke(dp(1), Color.argb(120, 0, 229, 255))
+                setColor(Color.argb(30, 0, 245, 160))
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), Color.argb(110, 0, 245, 160))
             }
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -620,33 +618,40 @@ class FloatingBoosterService : Service() {
             ).apply {
                 marginEnd = dp(8)
             }
+            val dot = View(context).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(6), dp(6)).apply {
+                    marginEnd = dp(5)
+                }
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(emeraldNeon)
+                }
+            }
+            val label = TextView(context).apply {
+                text = "ACTIVE"
+                setTextColor(emeraldNeon)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f)
+                typeface = axgcTechTypeface
+                letterSpacing = 0.06f
+            }
+            addView(dot)
+            addView(label)
         }
 
         val collapseBtn = makeTacticalIconButton("▲", accentColor, collapseWithSlideUp)
 
         header.addView(headerLogo)
         header.addView(titleColumn)
-        header.addView(modeTag)
+        header.addView(liveBadge)
         header.addView(collapseBtn)
         consoleRoot.addView(header)
-
-        val divider = View(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(1)
-            ).apply {
-                topMargin = dp(10)
-            }
-            setBackgroundColor(Color.argb(65, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
-        }
-        consoleRoot.addView(divider)
 
         val statsRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(10) }
+            ).apply { topMargin = dp(12) }
         }
         val fpsCard = createMetricBox("FPS", cyanNeon, includeMarginEnd = true)
         val ramCard = createMetricBox(getString(R.string.widget_ram).uppercase(), accentColor, includeMarginEnd = true)
@@ -672,38 +677,65 @@ class FloatingBoosterService : Service() {
             ).apply { topMargin = dp(10) }
         }
 
-        val boostBtn = createIconActionButton(
-            label = "// ${getString(R.string.widget_boost_btn).uppercase()} //",
-            iconRes = R.drawable.ic_lun_boost_rocket,
-            textColor = Color.WHITE,
-            iconTint = Color.WHITE,
-            bgColor = accentColor,
-            strokeColor = Color.argb(220, 255, 255, 255),
-            heightDp = 38,
-            weight = 1.15f,
-            marginStartDp = 0,
-            textSizeSp = 11.5f
-        ) {
-            serviceScope.launch {
-                val result = boostEngine.performBoost(cleanCache = true)
-                withContext(Dispatchers.IO) {
-                    database.boostSessionLogDao().insertLog(
-                        BoostSessionLogEntity(
-                            ramFreedMb = result.ramFreedMb,
-                            cacheCleanedMb = result.cacheCleanedMb,
-                            temperatureBeforeC = result.tempBeforeC,
-                            temperatureAfterC = result.tempAfterC,
-                            triggerSource = "ROG Top HUD"
-                        )
+        val boostBtn = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(12), 0, dp(12), 0)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(
+                    accentColor,
+                    Color.argb(
+                        255,
+                        (Color.red(accentColor) * 0.82f).toInt(),
+                        (Color.green(accentColor) * 0.82f).toInt(),
+                        (Color.blue(accentColor) * 0.92f).toInt()
                     )
+                )
+            ).apply {
+                cornerRadius = dp(11).toFloat()
+                setStroke(dp(1), Color.argb(135, 255, 255, 255))
+            }
+            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1.15f)
+            val icon = ImageView(context).apply {
+                setImageResource(R.drawable.ic_lun_boost_rocket)
+                setColorFilter(Color.WHITE)
+                layoutParams = LinearLayout.LayoutParams(dp(16), dp(16)).apply {
+                    marginEnd = dp(7)
                 }
-                LunBoosterWidgetProvider.requestRefreshAll(applicationContext)
-                Toast.makeText(
-                    applicationContext,
-                    getString(R.string.overlay_boost_done, result.ramFreedMb),
-                    Toast.LENGTH_SHORT
-                ).show()
-                updatePanelTelemetry()
+            }
+            val label = TextView(context).apply {
+                text = getString(R.string.widget_boost_btn).uppercase()
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                typeface = axgcDisplayTypeface
+                letterSpacing = 0.05f
+                maxLines = 1
+            }
+            addView(icon)
+            addView(label)
+            setOnClickListener {
+                serviceScope.launch {
+                    val result = boostEngine.performBoost(cleanCache = true)
+                    withContext(Dispatchers.IO) {
+                        database.boostSessionLogDao().insertLog(
+                            BoostSessionLogEntity(
+                                ramFreedMb = result.ramFreedMb,
+                                cacheCleanedMb = result.cacheCleanedMb,
+                                temperatureBeforeC = result.tempBeforeC,
+                                temperatureAfterC = result.tempAfterC,
+                                triggerSource = "Overlay"
+                            )
+                        )
+                    }
+                    LunBoosterWidgetProvider.requestRefreshAll(applicationContext)
+                    Toast.makeText(
+                        applicationContext,
+                        getString(R.string.overlay_boost_done, result.ramFreedMb),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    updatePanelTelemetry()
+                }
             }
         }
 
@@ -711,7 +743,7 @@ class FloatingBoosterService : Service() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(dp(10), 0, dp(10), 0)
-            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply {
                 marginStart = dp(8)
             }
             setOnClickListener {
@@ -735,12 +767,19 @@ class FloatingBoosterService : Service() {
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
         }
+        val focusDot = View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(6), dp(6)).apply {
+                marginStart = dp(6)
+            }
+        }
         focusContainer.addView(focusIcon)
         focusContainer.addView(focusText)
+        focusContainer.addView(focusDot)
 
         focusButtonContainer = focusContainer
         focusButtonIcon = focusIcon
         focusButtonText = focusText
+        focusStatusDot = focusDot
         updateFocusButtonStyle(cyanNeon, accentColor)
 
         actionsRow.addView(boostBtn)
@@ -754,24 +793,15 @@ class FloatingBoosterService : Service() {
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(8) }
         }
-        val activeToolBg = Color.argb(55, 0, 229, 255)
-        val activeToolStroke = cyanNeon
-        val inactiveBg = Color.argb(28, 255, 255, 255)
-        val inactiveStroke = Color.argb(75, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
 
         val hudActive = prefs.miniHudEnabled
-        val hudBtn = createIconActionButton(
-            label = "${getString(R.string.mini_hud_short).uppercase()} ${if (hudActive) "[ON]" else "[OFF]"}",
+        val hudTile = createToolToggleTile(
+            label = getString(R.string.mini_hud_short),
             iconRes = R.drawable.ic_lun_mini_hud,
-            textColor = if (hudActive) cyanNeon else Color.WHITE,
-            iconTint = if (hudActive) cyanNeon else Color.WHITE,
-            bgColor = if (hudActive) activeToolBg else inactiveBg,
-            strokeColor = if (hudActive) activeToolStroke else inactiveStroke,
-            heightDp = 34,
-            weight = 1f,
-            marginStartDp = 0,
-            textSizeSp = 10f,
-            iconSizeDp = 13
+            active = hudActive,
+            activeColor = cyanNeon,
+            accentColor = accentColor,
+            marginStartDp = 0
         ) {
             serviceScope.launch {
                 prefsRepository.setMiniHudEnabled(!prefs.miniHudEnabled)
@@ -780,18 +810,13 @@ class FloatingBoosterService : Service() {
         }
 
         val crosshairActive = prefs.crosshairEnabled
-        val crosshairBtn = createIconActionButton(
-            label = "${getString(R.string.crosshair_short).uppercase()} ${if (crosshairActive) "[ON]" else "[OFF]"}",
+        val crosshairTile = createToolToggleTile(
+            label = getString(R.string.crosshair_short),
             iconRes = R.drawable.ic_lun_crosshair,
-            textColor = if (crosshairActive) cyanNeon else Color.WHITE,
-            iconTint = if (crosshairActive) cyanNeon else Color.WHITE,
-            bgColor = if (crosshairActive) activeToolBg else inactiveBg,
-            strokeColor = if (crosshairActive) activeToolStroke else inactiveStroke,
-            heightDp = 34,
-            weight = 1f,
-            marginStartDp = 6,
-            textSizeSp = 10f,
-            iconSizeDp = 13
+            active = crosshairActive,
+            activeColor = cyanNeon,
+            accentColor = accentColor,
+            marginStartDp = 7
         ) {
             serviceScope.launch {
                 prefsRepository.setCrosshairEnabled(!prefs.crosshairEnabled)
@@ -800,18 +825,13 @@ class FloatingBoosterService : Service() {
         }
 
         val brightLocked = boostEngine.isBrightnessLocked()
-        val brightBtn = createIconActionButton(
-            label = "${getString(R.string.brightness_lock_short).uppercase()} ${if (brightLocked) "[ON]" else "[OFF]"}",
+        val brightTile = createToolToggleTile(
+            label = getString(R.string.brightness_lock_short),
             iconRes = R.drawable.ic_lun_brightness_lock,
-            textColor = if (brightLocked) amberNeon else Color.WHITE,
-            iconTint = if (brightLocked) amberNeon else Color.WHITE,
-            bgColor = if (brightLocked) Color.argb(55, 255, 184, 48) else inactiveBg,
-            strokeColor = if (brightLocked) amberNeon else inactiveStroke,
-            heightDp = 34,
-            weight = 1f,
-            marginStartDp = 6,
-            textSizeSp = 10f,
-            iconSizeDp = 13
+            active = brightLocked,
+            activeColor = amberNeon,
+            accentColor = accentColor,
+            marginStartDp = 7
         ) {
             if (!boostEngine.hasWriteSettingsPermission()) {
                 boostEngine.openWriteSettingsPermissionSettings()
@@ -828,9 +848,9 @@ class FloatingBoosterService : Service() {
             }
         }
 
-        toolsRow.addView(hudBtn)
-        toolsRow.addView(crosshairBtn)
-        toolsRow.addView(brightBtn)
+        toolsRow.addView(hudTile)
+        toolsRow.addView(crosshairTile)
+        toolsRow.addView(brightTile)
         consoleRoot.addView(toolsRow)
 
         val chatHeaderRow = LinearLayout(this).apply {
@@ -839,22 +859,32 @@ class FloatingBoosterService : Service() {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(10) }
+            ).apply { topMargin = dp(11) }
+        }
+        val chatAccentBar = View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(3), dp(12)).apply {
+                marginEnd = dp(6)
+            }
+            background = GradientDrawable().apply {
+                setColor(accentColor)
+                cornerRadius = dp(2).toFloat()
+            }
         }
         val chatLabel = TextView(this).apply {
-            text = "// ${getString(R.string.overlay_quick_chat_label).uppercase()}"
-            setTextColor(Color.rgb(185, 194, 215))
+            text = getString(R.string.overlay_quick_chat_label).uppercase()
+            setTextColor(Color.rgb(190, 198, 218))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
             typeface = axgcTechTypeface
             letterSpacing = 0.06f
         }
+        chatHeaderRow.addView(chatAccentBar)
         chatHeaderRow.addView(chatLabel)
         consoleRoot.addView(chatHeaderRow)
 
         if (enabledChats.isEmpty()) {
             val hint = TextView(this).apply {
                 text = getString(R.string.overlay_no_chat_apps)
-                setTextColor(Color.rgb(155, 160, 180))
+                setTextColor(Color.rgb(148, 156, 178))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
                 typeface = axgcUiTypeface
                 setPadding(0, dp(4), 0, dp(2))
@@ -876,11 +906,11 @@ class FloatingBoosterService : Service() {
                 val item = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(10), dp(7), dp(10), dp(7))
+                    setPadding(dp(10), dp(7), dp(11), dp(7))
                     background = GradientDrawable().apply {
-                        setColor(Color.argb(32, 255, 255, 255))
+                        setColor(Color.argb(30, 255, 255, 255))
                         cornerRadius = dp(10).toFloat()
-                        setStroke(dp(1), Color.argb(75, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
+                        setStroke(dp(1), Color.argb(55, 255, 255, 255))
                     }
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -903,11 +933,11 @@ class FloatingBoosterService : Service() {
                         contentDescription = chatApp.label
                     }
                     val nameView = TextView(context).apply {
-                        text = chatApp.label.uppercase()
+                        text = chatApp.label
                         maxLines = 1
                         ellipsize = TextUtils.TruncateAt.END
                         setTextColor(Color.rgb(238, 241, 248))
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
                         typeface = axgcUiTypeface
                     }
                     addView(iconView)
@@ -944,37 +974,17 @@ class FloatingBoosterService : Service() {
             ).apply { topMargin = dp(10) }
         }
 
-        if (activeGame != null && activeGame.packageName.isNotBlank() && isOutsideGame) {
-            val backToGameBtn = createIconActionButton(
-                label = getString(R.string.overlay_back_to_game, activeGame.gameName).uppercase(),
-                iconRes = R.drawable.ic_lun_nav_games,
-                textColor = Color.WHITE,
-                iconTint = Color.WHITE,
-                bgColor = Color.argb(85, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)),
-                strokeColor = accentColor,
-                heightDp = 33,
-                weight = 1.1f,
-                marginStartDp = 0,
-                textSizeSp = 10f,
-                iconSizeDp = 13
-            ) {
-                boostEngine.launchGame(activeGame.packageName)
-                serviceScope.launch { showCollapsedHandle() }
-            }
-            footerRow.addView(backToGameBtn)
-        }
-
         val restoreBtn = createIconActionButton(
-            label = getString(R.string.restore_normal_button).uppercase(),
+            label = getString(R.string.restore_normal_button),
             iconRes = R.drawable.ic_lun_restore_normal,
             textColor = emeraldNeon,
             iconTint = emeraldNeon,
-            bgColor = Color.argb(32, 0, 245, 160),
-            strokeColor = Color.argb(95, 0, 245, 160),
-            heightDp = 33,
+            bgColor = Color.argb(28, 0, 245, 160),
+            strokeColor = Color.argb(85, 0, 245, 160),
+            heightDp = 34,
             weight = 1f,
-            marginStartDp = if (footerRow.childCount > 0) 6 else 0,
-            textSizeSp = 10f,
+            marginStartDp = 0,
+            textSizeSp = 10.5f,
             iconSizeDp = 13
         ) {
             boostEngine.restoreNormalMode(stopOverlay = false)
@@ -987,16 +997,16 @@ class FloatingBoosterService : Service() {
         }
 
         val openAppBtn = createIconActionButton(
-            label = getString(R.string.overlay_open_app).uppercase(),
+            label = getString(R.string.overlay_open_app),
             iconRes = R.drawable.ic_lun_nav_dashboard,
-            textColor = Color.rgb(220, 226, 240),
+            textColor = Color.rgb(228, 234, 246),
             iconTint = cyanNeon,
-            bgColor = Color.argb(28, 255, 255, 255),
-            strokeColor = Color.argb(70, 255, 255, 255),
-            heightDp = 33,
+            bgColor = Color.argb(26, 255, 255, 255),
+            strokeColor = Color.argb(65, 255, 255, 255),
+            heightDp = 34,
             weight = 1f,
-            marginStartDp = 6,
-            textSizeSp = 10f,
+            marginStartDp = 8,
+            textSizeSp = 10.5f,
             iconSizeDp = 13
         ) {
             boostEngine.markOutsideActiveGame(true)
@@ -1015,15 +1025,15 @@ class FloatingBoosterService : Service() {
         val bottomGripBar = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, dp(2))
+            setPadding(0, dp(10), 0, dp(2))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
             val pill = View(context).apply {
-                layoutParams = LinearLayout.LayoutParams(dp(56), dp(4))
+                layoutParams = LinearLayout.LayoutParams(dp(48), dp(4))
                 background = GradientDrawable().apply {
-                    setColor(cyanNeon)
+                    setColor(Color.argb(190, 0, 229, 255))
                     cornerRadius = dp(2).toFloat()
                 }
             }
@@ -1077,6 +1087,73 @@ class FloatingBoosterService : Service() {
         }
     }
 
+    private fun createToolToggleTile(
+        label: String,
+        iconRes: Int,
+        active: Boolean,
+        activeColor: Int,
+        accentColor: Int,
+        marginStartDp: Int,
+        onClick: () -> Unit
+    ): LinearLayout {
+        val bgColor = if (active) {
+            Color.argb(38, Color.red(activeColor), Color.green(activeColor), Color.blue(activeColor))
+        } else {
+            Color.argb(24, 255, 255, 255)
+        }
+        val strokeColor = if (active) {
+            Color.argb(190, Color.red(activeColor), Color.green(activeColor), Color.blue(activeColor))
+        } else {
+            Color.argb(48, 255, 255, 255)
+        }
+        val contentColor = if (active) activeColor else Color.rgb(225, 230, 242)
+
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(9), dp(7), dp(9), dp(7))
+            background = GradientDrawable().apply {
+                setColor(bgColor)
+                cornerRadius = dp(10).toFloat()
+                setStroke(dp(1), strokeColor)
+            }
+            layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply {
+                marginStart = dp(marginStartDp)
+            }
+
+            val icon = ImageView(context).apply {
+                setImageResource(iconRes)
+                setColorFilter(if (active) activeColor else accentColor)
+                layoutParams = LinearLayout.LayoutParams(dp(14), dp(14)).apply {
+                    marginEnd = dp(6)
+                }
+            }
+            val text = TextView(context).apply {
+                text = label
+                setTextColor(contentColor)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                typeface = axgcUiTypeface
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val statusDot = View(context).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(6), dp(6)).apply {
+                    marginStart = dp(4)
+                }
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(if (active) activeColor else Color.argb(65, 255, 255, 255))
+                }
+            }
+
+            addView(icon)
+            addView(text)
+            addView(statusDot)
+            setOnClickListener { onClick() }
+        }
+    }
+
     private fun syncAuxiliaryOverlays(prefs: UserPreferences) {
         val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -1101,14 +1178,14 @@ class FloatingBoosterService : Service() {
                     y = dp(42)
                 }
                 val hudTv = TextView(this).apply {
-                    text = "60 FPS // --ms // --°C"
+                    text = "60 FPS • --ms • --°C"
                     setTextColor(Color.WHITE)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
                     typeface = axgcTechTypeface
                     setPadding(dp(10), dp(5), dp(10), dp(5))
                     background = GradientDrawable().apply {
                         setColor(Color.argb(225, 11, 13, 19))
-                        cornerRadius = dp(8).toFloat()
+                        cornerRadius = dp(9).toFloat()
                         setStroke(
                             dp(1),
                             Color.argb(195, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
@@ -1150,7 +1227,7 @@ class FloatingBoosterService : Service() {
                         }
                         val pingStr = snap.pingMs?.let { "${it}ms" } ?: "--ms"
                         miniHudTextView?.text = String.format(
-                            "%d FPS // %s // %.1f°C",
+                            "%d FPS • %s • %.1f°C",
                             currentMeasuredFps,
                             pingStr,
                             snap.temperatureCelsius
@@ -1231,10 +1308,10 @@ class FloatingBoosterService : Service() {
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(8), 0, dp(8), 0)
+            setPadding(dp(10), 0, dp(10), 0)
             background = GradientDrawable().apply {
                 setColor(bgColor)
-                cornerRadius = dp(8).toFloat()
+                cornerRadius = dp(10).toFloat()
                 if (strokeColor != null) {
                     setStroke(dp(1), strokeColor)
                 }
@@ -1248,7 +1325,7 @@ class FloatingBoosterService : Service() {
                 setImageResource(iconRes)
                 setColorFilter(iconTint)
                 layoutParams = LinearLayout.LayoutParams(dp(iconSizeDp), dp(iconSizeDp)).apply {
-                    marginEnd = dp(5)
+                    marginEnd = dp(6)
                 }
             }
             val text = TextView(context).apply {
@@ -1281,16 +1358,20 @@ class FloatingBoosterService : Service() {
         val active = boostEngine.isFocusModeActive()
         val fgColor = if (active) activeNeonColor else Color.WHITE
         focusButtonText?.apply {
-            text = if (active) "FOKUS [ON]" else "${getString(R.string.focus_mode_title).uppercase()} [OFF]"
+            text = getString(R.string.focus_mode_title)
             setTextColor(fgColor)
         }
-        focusButtonIcon?.setColorFilter(fgColor)
+        focusButtonIcon?.setColorFilter(if (active) activeNeonColor else accentColor)
+        focusStatusDot?.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(if (active) activeNeonColor else Color.argb(65, 255, 255, 255))
+        }
         focusButtonContainer?.background = GradientDrawable().apply {
-            setColor(if (active) Color.argb(55, 0, 229, 255) else Color.argb(32, 255, 255, 255))
-            cornerRadius = dp(8).toFloat()
+            setColor(if (active) Color.argb(42, 0, 229, 255) else Color.argb(28, 255, 255, 255))
+            cornerRadius = dp(11).toFloat()
             setStroke(
                 dp(1),
-                if (active) activeNeonColor else Color.argb(95, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+                if (active) activeNeonColor else Color.argb(75, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
             )
         }
     }
@@ -1300,9 +1381,18 @@ class FloatingBoosterService : Service() {
         valueColor: Int,
         includeMarginEnd: Boolean
     ): Pair<LinearLayout, TextView> {
+        val topBar = View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(24), dp(2)).apply {
+                bottomMargin = dp(4)
+            }
+            background = GradientDrawable().apply {
+                setColor(valueColor)
+                cornerRadius = dp(1).toFloat()
+            }
+        }
         val valueTv = TextView(this).apply {
             text = "--"
-            setTextColor(valueColor)
+            setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
             typeface = axgcTechTypeface
             maxLines = 1
@@ -1310,28 +1400,30 @@ class FloatingBoosterService : Service() {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(2) }
+            ).apply { topMargin = dp(1) }
         }
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(6), dp(7), dp(6), dp(7))
+            setPadding(dp(6), dp(7), dp(6), dp(8))
             background = GradientDrawable().apply {
-                setColor(Color.argb(32, 255, 255, 255))
-                cornerRadius = dp(8).toFloat()
+                setColor(Color.argb(28, 255, 255, 255))
+                cornerRadius = dp(10).toFloat()
                 setStroke(
                     dp(1),
-                    Color.argb(80, Color.red(valueColor), Color.green(valueColor), Color.blue(valueColor))
+                    Color.argb(58, Color.red(valueColor), Color.green(valueColor), Color.blue(valueColor))
                 )
             }
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginEnd = if (includeMarginEnd) dp(6) else 0
             }
+            addView(topBar)
             addView(TextView(context).apply {
-                text = "[ $label ]"
-                setTextColor(Color.rgb(175, 184, 205))
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f)
+                text = label
+                setTextColor(valueColor)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f)
                 typeface = axgcTechTypeface
+                letterSpacing = 0.05f
                 maxLines = 1
                 gravity = Gravity.CENTER
             })
@@ -1351,11 +1443,11 @@ class FloatingBoosterService : Service() {
         typeface = axgcDisplayTypeface
         gravity = Gravity.CENTER
         background = GradientDrawable().apply {
-            setColor(Color.argb(45, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
-            cornerRadius = dp(7).toFloat()
-            setStroke(dp(1), accentColor)
+            setColor(Color.argb(38, 255, 255, 255))
+            cornerRadius = dp(9).toFloat()
+            setStroke(dp(1), Color.argb(110, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)))
         }
-        layoutParams = LinearLayout.LayoutParams(dp(32), dp(28))
+        layoutParams = LinearLayout.LayoutParams(dp(32), dp(30))
         setOnClickListener { onClick() }
     }
 
@@ -1373,6 +1465,7 @@ class FloatingBoosterService : Service() {
         focusButtonContainer = null
         focusButtonIcon = null
         focusButtonText = null
+        focusStatusDot = null
     }
 
     private fun paletteColors(palette: ThemePalette): Pair<Int, Int> = when (palette) {
@@ -1403,17 +1496,17 @@ private class TacticalEdgeBladeView(
     private val corePath = Path()
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = Color.argb(225, 11, 13, 19)
+        color = Color.argb(228, 12, 15, 23)
     }
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = context.resources.displayMetrics.density * 1.6f
+        strokeWidth = context.resources.displayMetrics.density * 1.5f
         color = accentColor
     }
     private val glowBarPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
-        strokeWidth = context.resources.displayMetrics.density * 3f
+        strokeWidth = context.resources.displayMetrics.density * 2.8f
         color = Color.rgb(0, 229, 255)
     }
 
@@ -1464,28 +1557,25 @@ private class TacticalTopConsoleLayout(
 
     private val hullPath = Path()
     private val bracketPath = Path()
-    private val hazardPath = Path()
+    private val topGlowRect = RectF()
     private val density = context.resources.displayMetrics.density
 
     private val hullFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
     }
+    private val topGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
     private val hullStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 1.4f * density
-        color = Color.argb(180, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+        strokeWidth = 1.2f * density
+        color = Color.argb(135, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
     }
     private val wingHighlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 2.6f * density
-        strokeCap = Paint.Cap.SQUARE
-        color = secondaryColor
-    }
-    private val hazardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 2f * density
+        strokeWidth = 2.4f * density
         strokeCap = Paint.Cap.ROUND
-        color = Color.argb(95, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+        color = secondaryColor
     }
 
     init {
@@ -1505,8 +1595,22 @@ private class TacticalTopConsoleLayout(
             0f,
             hf,
             intArrayOf(
-                Color.argb(248, 11, 14, 22),
-                Color.argb(244, 16, 20, 31)
+                Color.argb(248, 13, 16, 25),
+                Color.argb(246, 18, 22, 34)
+            ),
+            null,
+            Shader.TileMode.CLAMP
+        )
+
+        topGlowRect.set(0f, 0f, wf, hf * 0.42f)
+        topGlowPaint.shader = LinearGradient(
+            0f,
+            0f,
+            0f,
+            hf * 0.42f,
+            intArrayOf(
+                Color.argb(42, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)),
+                Color.TRANSPARENT
             ),
             null,
             Shader.TileMode.CLAMP
@@ -1523,7 +1627,7 @@ private class TacticalTopConsoleLayout(
         hullPath.lineTo(0f, topCut)
         hullPath.close()
 
-        val wingArm = 26f * density
+        val wingArm = 24f * density
         bracketPath.reset()
         bracketPath.moveTo(0f, hf - bottomCut - wingArm)
         bracketPath.lineTo(0f, hf - bottomCut)
@@ -1534,21 +1638,16 @@ private class TacticalTopConsoleLayout(
         bracketPath.lineTo(wf, hf - bottomCut)
         bracketPath.lineTo(wf - bottomCut, hf)
         bracketPath.lineTo(wf - bottomCut - wingArm, hf)
-
-        hazardPath.reset()
-        val step = 8f * density
-        for (i in 0..3) {
-            val sx = wf - 24f * density - i * step
-            hazardPath.moveTo(sx, 5f * density)
-            hazardPath.lineTo(sx - 7f * density, 13f * density)
-        }
     }
 
     override fun onDraw(canvas: Canvas) {
         canvas.drawPath(hullPath, hullFillPaint)
+        canvas.save()
+        canvas.clipPath(hullPath)
+        canvas.drawRect(topGlowRect, topGlowPaint)
+        canvas.restore()
         canvas.drawPath(hullPath, hullStrokePaint)
         canvas.drawPath(bracketPath, wingHighlightPaint)
-        canvas.drawPath(hazardPath, hazardPaint)
         super.onDraw(canvas)
     }
 }
