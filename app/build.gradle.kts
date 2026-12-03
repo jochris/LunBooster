@@ -13,8 +13,18 @@ android {
     minSdk = 24
     targetSdk = 36
     val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
-    versionCode = if (runNumber != null && runNumber > 0) 1900 + runNumber else 10
-    versionName = if (runNumber != null && runNumber > 0) "1.9.$runNumber" else "1.9.0"
+    val refName = System.getenv("GITHUB_REF_NAME")?.trim().orEmpty()
+    val tagVersion = if (refName.startsWith("v", ignoreCase = true)) {
+      refName.removePrefix("v").removePrefix("V")
+    } else {
+      ""
+    }
+    versionCode = if (runNumber != null && runNumber > 0) 2000 + runNumber else 2000
+    versionName = when {
+      tagVersion.isNotBlank() -> tagVersion
+      runNumber != null && runNumber > 0 -> "2.0.$runNumber"
+      else -> "2.0.0"
+    }
     val githubRepo = System.getenv("GITHUB_REPOSITORY") ?: ""
     buildConfigField("String", "DEFAULT_GITHUB_REPO", "\"$githubRepo\"")
 

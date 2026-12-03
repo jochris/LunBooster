@@ -81,4 +81,7 @@ class LunBoosterRepository(
     suspend fun setCrosshairStyle(style: CrosshairStyle) = preferencesRepository.setCrosshairStyle(style)
     suspend fun setCrosshairColor(color: CrosshairColor) = preferencesRepository.setCrosshairColor(color)
     suspend fun setAutoDetectGameEnabled(enabled: Boolean) = preferencesRepository.setAutoDetectGameEnabled(enabled)
+    suspend fun addDismissedNoticeId(noticeId: String) = preferencesRepository.addDismissedNoticeId(noticeId)
+    suspend fun addNotifiedNoticeId(noticeId: String) = preferencesRepository.addNotifiedNoticeId(noticeId)
 }
+

@@ -189,6 +189,8 @@
 
     <string name="channel_update_name">App Updates</string>
     <string name="channel_update_desc">Notifications when a new version of LunBooster is available</string>
+    <string name="channel_announcement_name">Announcements &amp; News</string>
+    <string name="channel_announcement_desc">Important announcements, maintenance info, and tips from LunBooster</string>
     <string name="update_notif_title">New version v%1$s available</string>
     <string name="update_notif_body">LunBooster v%1$s is ready to download.</string>
     <string name="update_banner_title">New version v%1$s available</string>
@@ -197,12 +199,28 @@
     <string name="update_dismiss_button">Later</string>
     <string name="section_app_updates">App Updates</string>
     <string name="update_current_version">Current Version: v%1$s</string>
-    <string name="update_check_button">Check for Updates</string>
+    <string name="update_check_button">Check Update</string>
     <string name="update_checking">Checking…</string>
-    <string name="update_up_to_date">You are using the latest version (v%1$s).</string>
-    <string name="update_no_releases">You are using the latest version (v%1$s).</string>
-    <string name="update_check_error">Could not check for updates. Check your internet connection.</string>
+    <string name="update_up_to_date">Synced with %2$s • Latest v%1$s installed.</string>
+    <string name="update_no_releases">Connected to %2$s • No releases published yet (v%1$s).</string>
+    <string name="update_check_error">Could not reach update feed (%1$s): %2$s</string>
     <string name="update_found_toast">New version v%1$s available</string>
+    <string name="update_repo_label">Update Feed Server</string>
+    <string name="update_repo_hint">owner/repo or https://github.com/owner/repo</string>
+    <string name="update_repo_edit_button">Change Repo</string>
+    <string name="update_repo_save_button">Save &amp; Sync</string>
+    <string name="update_repo_saved_toast">Repository synced: %1$s</string>
+    <string name="update_open_releases_button">Open Releases</string>
+    <string name="update_reinstall_latest_button">Download APK (v%1$s)</string>
+    <string name="update_remote_tag_format">Latest version: v%1$s</string>
+    <string name="notice_badge_announcement">Announcement</string>
+    <string name="notice_badge_update">Update</string>
+    <string name="notice_badge_maintenance">Maintenance</string>
+    <string name="notice_badge_tip">Tactical Tip</string>
+    <string name="notice_action_open_fallback">Open</string>
+    <string name="notice_dismiss_desc">Dismiss announcement</string>
+    <string name="force_update_title">Update Required (v%1$s)</string>
+    <string name="force_update_body">Your current version (v%1$s) is no longer supported. Please update to v%2$s to continue using LunBooster.</string>
 
     <string name="fastfetch_tap_hint">Tap for full system specs</string>
     <string name="fastfetch_title">System Information</string>
@@ -263,3 +281,4 @@
     <string name="auto_boost_triggered_toast">Auto-Boost %1$s: +%2$d MB RAM freed</string>
     <string name="palette_crimson">Mecha Crimson (Tactical)</string>
 </resources>
+

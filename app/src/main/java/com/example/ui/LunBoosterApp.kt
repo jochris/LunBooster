@@ -294,6 +294,8 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                             val isSmartWatcherActive by viewModel.isSmartWatcherActive.collectAsStateWithLifecycle()
                             val lastSessionSummary by viewModel.lastSessionSummary.collectAsStateWithLifecycle()
                             val availableUpdate by viewModel.availableUpdate.collectAsStateWithLifecycle()
+                            val forceUpdateInfo by viewModel.forceUpdateInfo.collectAsStateWithLifecycle()
+                            val activeNotices by viewModel.activeNotices.collectAsStateWithLifecycle()
 
                             DashboardScreen(
                                 telemetry = telemetry,
@@ -319,6 +321,10 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                                 lastSessionSummary = lastSessionSummary,
                                 onDismissSessionSummary = remember(viewModel) { { viewModel.dismissSessionSummary() } },
                                 availableUpdate = availableUpdate,
+                                forceUpdateInfo = forceUpdateInfo,
+                                activeNotices = activeNotices,
+                                onNoticeActionClick = remember(viewModel) { { viewModel.openNoticeAction(it) } },
+                                onDismissNotice = remember(viewModel) { { viewModel.dismissNotice(it) } },
                                 onDownloadUpdate = remember(viewModel) { { viewModel.downloadLatestUpdate() } },
                                 onDismissUpdate = remember(viewModel) { { viewModel.dismissUpdateBanner() } },
                                 onRequestFastfetchInfo = remember(viewModel) { { viewModel.getFastfetchInfo() } }
@@ -364,7 +370,10 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                             val quickChatApps by viewModel.quickChatApps.collectAsStateWithLifecycle()
                             val installedApps by viewModel.installedApps.collectAsStateWithLifecycle()
                             val customAppIcon by viewModel.customAppIcon.collectAsStateWithLifecycle()
+                            val githubRepo by viewModel.githubRepo.collectAsStateWithLifecycle()
                             val availableUpdate by viewModel.availableUpdate.collectAsStateWithLifecycle()
+                            val syncedReleaseInfo by viewModel.syncedReleaseInfo.collectAsStateWithLifecycle()
+                            val updateStatusText by viewModel.updateStatusText.collectAsStateWithLifecycle()
                             val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsStateWithLifecycle()
 
                             SettingsScreen(
@@ -399,10 +408,15 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                                 onOpenFreeformSettings = remember(viewModel) { { viewModel.openDeveloperOptionsForFreeform() } },
                                 onPinWidget = remember(viewModel) { { viewModel.requestPinHomeWidget() } },
                                 currentAppVersion = viewModel.currentAppVersion,
+                                githubRepo = githubRepo,
                                 availableUpdate = availableUpdate,
+                                syncedReleaseInfo = syncedReleaseInfo,
+                                updateStatusText = updateStatusText,
                                 isCheckingUpdate = isCheckingUpdate,
                                 onCheckForUpdates = remember(viewModel) { { viewModel.checkForAppUpdates(userInitiated = true) } },
-                                onDownloadUpdate = remember(viewModel) { { viewModel.downloadLatestUpdate() } }
+                                onDownloadUpdate = remember(viewModel) { { viewModel.downloadLatestUpdate() } },
+                                onUpdateGitHubRepo = remember(viewModel) { { viewModel.updateGitHubRepo(it) } },
+                                onOpenGitHubReleases = remember(viewModel) { { viewModel.openGitHubReleases() } }
                             )
                         }
                     }

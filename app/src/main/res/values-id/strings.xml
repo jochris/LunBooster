@@ -189,6 +189,8 @@
 
     <string name="channel_update_name">Pembaruan Aplikasi</string>
     <string name="channel_update_desc">Notifikasi saat versi terbaru LunBooster tersedia</string>
+    <string name="channel_announcement_name">Pengumuman &amp; Info</string>
+    <string name="channel_announcement_desc">Pengumuman penting, jadwal perawatan, dan tips dari LunBooster</string>
     <string name="update_notif_title">Tersedia versi baru v%1$s</string>
     <string name="update_notif_body">LunBooster v%1$s sudah siap diunduh.</string>
     <string name="update_banner_title">Tersedia versi baru v%1$s</string>
@@ -198,11 +200,27 @@
     <string name="section_app_updates">Pembaruan Aplikasi</string>
     <string name="update_current_version">Versi Saat Ini: v%1$s</string>
     <string name="update_check_button">Cek Update</string>
-    <string name="update_checking">Memeriksa…</string>
-    <string name="update_up_to_date">Sudah menggunakan versi terbaru (v%1$s).</string>
-    <string name="update_no_releases">Sudah menggunakan versi terbaru (v%1$s).</string>
-    <string name="update_check_error">Gagal memeriksa pembaruan. Periksa koneksi internet Anda.</string>
+    <string name="update_checking">Mengecek…</string>
+    <string name="update_up_to_date">Tersinkron dengan %2$s • Versi terbaru v%1$s sudah terpasang.</string>
+    <string name="update_no_releases">Terhubung ke %2$s • Belum ada rilis terbaru (v%1$s).</string>
+    <string name="update_check_error">Gagal memuat feed update (%1$s): %2$s</string>
     <string name="update_found_toast">Tersedia versi baru v%1$s</string>
+    <string name="update_repo_label">Server Feed Update</string>
+    <string name="update_repo_hint">owner/repo atau https://github.com/owner/repo</string>
+    <string name="update_repo_edit_button">Atur Repo</string>
+    <string name="update_repo_save_button">Simpan &amp; Sinkron</string>
+    <string name="update_repo_saved_toast">Repositori disetel ke: %1$s</string>
+    <string name="update_open_releases_button">Buka Rilis</string>
+    <string name="update_reinstall_latest_button">Unduh APK (v%1$s)</string>
+    <string name="update_remote_tag_format">Versi terbaru: v%1$s</string>
+    <string name="notice_badge_announcement">Pengumuman</string>
+    <string name="notice_badge_update">Pembaruan</string>
+    <string name="notice_badge_maintenance">Perawatan</string>
+    <string name="notice_badge_tip">Tips Taktis</string>
+    <string name="notice_action_open_fallback">Buka</string>
+    <string name="notice_dismiss_desc">Tutup pengumuman</string>
+    <string name="force_update_title">Pembaruan Wajib (v%1$s)</string>
+    <string name="force_update_body">Versi aplikasi saat ini (v%1$s) sudah tidak didukung. Silakan perbarui ke v%2$s untuk terus menggunakan LunBooster.</string>
 
     <string name="fastfetch_tap_hint">Ketuk untuk info lengkap perangkat</string>
     <string name="fastfetch_title">Informasi Perangkat</string>
@@ -263,3 +281,4 @@
     <string name="auto_boost_triggered_toast">Auto-Boost %1$s: +%2$d MB RAM dibebaskan</string>
     <string name="palette_crimson">Mecha Crimson (Tactical)</string>
 </resources>
+

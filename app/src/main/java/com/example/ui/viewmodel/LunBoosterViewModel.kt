@@ -27,6 +27,8 @@ import com.example.data.model.GameSessionSummary
 import com.example.data.model.InstalledAppInfo
 import com.example.data.model.OverlaySide
 import com.example.data.model.OverlayStyle
+import com.example.data.model.RemoteFeedResponse
+import com.example.data.model.RemoteNotice
 import com.example.data.model.TelemetrySample
 import com.example.data.model.TelemetrySnapshot
 import com.example.data.model.ThemePalette
@@ -47,6 +49,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import androidx.compose.runtime.Immutable
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
@@ -141,11 +144,33 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
     private val _availableUpdate = MutableStateFlow<AppUpdateInfo?>(null)
     val availableUpdate: StateFlow<AppUpdateInfo?> = _availableUpdate.asStateFlow()
 
+    private val _forceUpdateInfo = MutableStateFlow<AppUpdateInfo?>(null)
+    val forceUpdateInfo: StateFlow<AppUpdateInfo?> = _forceUpdateInfo.asStateFlow()
+
+    private val _remoteNotices = MutableStateFlow<List<RemoteNotice>>(emptyList())
+
+    val activeNotices: StateFlow<List<RemoteNotice>> = combine(
+        _remoteNotices,
+        preferences
+    ) { notices, prefs ->
+        val nowMs = System.currentTimeMillis()
+        notices.filter { notice ->
+            notice.id !in prefs.dismissedNoticeIds &&
+                !appUpdateManager.isNoticeExpired(notice.expiresAt, nowMs)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     private val _isCheckingUpdate = MutableStateFlow(false)
     val isCheckingUpdate: StateFlow<Boolean> = _isCheckingUpdate.asStateFlow()
 
-    private val _githubRepo = MutableStateFlow(appUpdateManager.getGitHubRepo())
+    private val _githubRepo = MutableStateFlow(AppUpdateManager.REMOTE_FEED_LABEL)
     val githubRepo: StateFlow<String> = _githubRepo.asStateFlow()
+
+    private val _syncedReleaseInfo = MutableStateFlow<AppUpdateInfo?>(null)
+    val syncedReleaseInfo: StateFlow<AppUpdateInfo?> = _syncedReleaseInfo.asStateFlow()
+
+    private val _updateStatusText = MutableStateFlow<String?>(null)
+    val updateStatusText: StateFlow<String?> = _updateStatusText.asStateFlow()
 
     private val _customAppIcon = MutableStateFlow<Bitmap?>(null)
     val customAppIcon: StateFlow<Bitmap?> = _customAppIcon.asStateFlow()
@@ -688,46 +713,80 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun checkForAppUpdates(userInitiated: Boolean = false) {
-        val repo = appUpdateManager.getGitHubRepo()
-        if (repo.isBlank()) return
         if (_isCheckingUpdate.value) return
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             _isCheckingUpdate.value = true
             try {
                 when (val result = appUpdateManager.checkForUpdatesDetailed(forceNotify = userInitiated)) {
                     is UpdateCheckResult.UpdateAvailable -> {
                         val update = result.info
-                        if (userInitiated || !appUpdateManager.isVersionDismissed(update.latestVersion)) {
+                        val activeRepo = update.repoSlug.ifBlank { AppUpdateManager.REMOTE_FEED_LABEL }
+                        _githubRepo.value = activeRepo
+                        _syncedReleaseInfo.value = update
+                        _forceUpdateInfo.value = if (result.requiresForceUpdate) update else null
+
+                        if (result.requiresForceUpdate || userInitiated || !appUpdateManager.isVersionDismissed(update.latestVersion)) {
                             _availableUpdate.value = update
                         }
+
+                        processRemoteFeedNotices(result.feed)
+
+                        val foundMsg = appContext.getString(
+                            R.string.update_found_toast,
+                            update.latestVersion
+                        )
+                        _updateStatusText.value = foundMsg
                         if (userInitiated) {
-                            _snackbarMessage.value = appContext.getString(
-                                R.string.update_found_toast,
-                                update.latestVersion
-                            )
+                            _snackbarMessage.value = foundMsg
                         }
                     }
                     is UpdateCheckResult.UpToDate -> {
+                        _availableUpdate.value = null
+                        _forceUpdateInfo.value = null
+                        _syncedReleaseInfo.value = result.remoteInfo
+                        val activeRepo = result.remoteInfo?.repoSlug?.ifBlank { AppUpdateManager.REMOTE_FEED_LABEL }
+                            ?: AppUpdateManager.REMOTE_FEED_LABEL
+                        _githubRepo.value = activeRepo
+
+                        processRemoteFeedNotices(result.feed)
+
+                        val tagDisplay = result.latestRemoteTag.ifBlank { result.currentVersion }
+                        val msg = appContext.getString(
+                            R.string.update_up_to_date,
+                            tagDisplay,
+                            activeRepo
+                        )
+                        _updateStatusText.value = msg
                         if (userInitiated) {
-                            _snackbarMessage.value = appContext.getString(
-                                R.string.update_up_to_date,
-                                result.currentVersion
-                            )
+                            _snackbarMessage.value = msg
                         }
                     }
                     is UpdateCheckResult.NoReleaseFound -> {
+                        _availableUpdate.value = null
+                        _syncedReleaseInfo.value = null
+                        val activeRepo = result.repo.ifBlank { AppUpdateManager.REMOTE_FEED_LABEL }
+                        _githubRepo.value = activeRepo
+                        val msg = appContext.getString(
+                            R.string.update_no_releases,
+                            currentAppVersion,
+                            activeRepo
+                        )
+                        _updateStatusText.value = msg
                         if (userInitiated) {
-                            _snackbarMessage.value = appContext.getString(
-                                R.string.update_no_releases,
-                                currentAppVersion
-                            )
+                            _snackbarMessage.value = msg
                         }
                     }
                     is UpdateCheckResult.Error -> {
+                        val activeRepo = result.repo.ifBlank { AppUpdateManager.REMOTE_FEED_LABEL }
+                        _githubRepo.value = activeRepo
+                        val msg = appContext.getString(
+                            R.string.update_check_error,
+                            activeRepo,
+                            result.reason
+                        )
+                        _updateStatusText.value = msg
                         if (userInitiated) {
-                            _snackbarMessage.value = appContext.getString(
-                                R.string.update_check_error
-                            )
+                            _snackbarMessage.value = msg
                         }
                     }
                 }
@@ -737,14 +796,69 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    private suspend fun processRemoteFeedNotices(feed: RemoteFeedResponse?) {
+        val notices = feed?.notices ?: return
+        val nowMs = System.currentTimeMillis()
+        val nonExpired = notices.filter { !appUpdateManager.isNoticeExpired(it.expiresAt, nowMs) }
+        _remoteNotices.value = nonExpired
+
+        val currentPrefs = repository.getPreferencesSnapshot()
+        val alreadyNotified = currentPrefs.notifiedNoticeIds
+        val dismissed = currentPrefs.dismissedNoticeIds
+
+        for (notice in nonExpired) {
+            if (notice.notify && notice.id !in alreadyNotified && notice.id !in dismissed) {
+                if (appUpdateManager.sendNoticeNotification(notice)) {
+                    repository.addNotifiedNoticeId(notice.id)
+                }
+            }
+        }
+    }
+
+    fun dismissNotice(noticeId: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.addDismissedNoticeId(noticeId)
+        }
+    }
+
+    fun openNoticeAction(url: String?) {
+        if (url.isNullOrBlank()) return
+        appUpdateManager.openUpdateDownload(url)
+    }
+
+    fun updateGitHubRepo(rawRepo: String) {
+        val updated = appUpdateManager.setGitHubRepo(rawRepo)
+        _githubRepo.value = AppUpdateManager.REMOTE_FEED_LABEL
+        _availableUpdate.value = null
+        _syncedReleaseInfo.value = null
+        _updateStatusText.value = null
+        _snackbarMessage.value = appContext.getString(R.string.update_repo_saved_toast, updated)
+        checkForAppUpdates(userInitiated = true)
+    }
+
+    fun openGitHubReleases() {
+        val releasePage = (_availableUpdate.value ?: _syncedReleaseInfo.value)?.releasePageUrl.orEmpty()
+        if (releasePage.isNotBlank()) {
+            appUpdateManager.openUpdateDownload(releasePage)
+        } else {
+            appUpdateManager.openGitHubReleasesPage(appUpdateManager.getGitHubRepo())
+        }
+    }
+
     fun downloadLatestUpdate() {
-        val info = _availableUpdate.value ?: return
-        appUpdateManager.openUpdateDownload(info.downloadUrl)
+        val info = _forceUpdateInfo.value ?: _availableUpdate.value ?: _syncedReleaseInfo.value
+        if (info != null) {
+            appUpdateManager.openUpdateDownload(info.downloadUrl)
+        } else {
+            appUpdateManager.openGitHubReleasesPage(appUpdateManager.getGitHubRepo())
+        }
     }
 
     fun dismissUpdateBanner() {
         val info = _availableUpdate.value ?: return
+        if (info.forceUpdate) return
         appUpdateManager.dismissUpdateBanner(info.latestVersion)
         _availableUpdate.value = null
     }
 }
+

@@ -111,7 +111,9 @@ data class UserPreferences(
     val crosshairEnabled: Boolean = false,
     val crosshairStyle: CrosshairStyle = CrosshairStyle.CROSS_DOT,
     val crosshairColor: CrosshairColor = CrosshairColor.NEON_GREEN,
-    val autoDetectGameEnabled: Boolean = false
+    val autoDetectGameEnabled: Boolean = false,
+    val dismissedNoticeIds: Set<String> = emptySet(),
+    val notifiedNoticeIds: Set<String> = emptySet()
 )
 
 @Immutable
@@ -188,5 +190,37 @@ data class AppUpdateInfo(
     val currentVersion: String,
     val releaseNotes: String,
     val downloadUrl: String,
-    val releasePageUrl: String
+    val releasePageUrl: String,
+    val repoSlug: String = "",
+    val publishedAt: String = "",
+    val minVersion: String = "",
+    val forceUpdate: Boolean = false
 )
+
+@Immutable
+data class RemoteAppConfig(
+    val latestVersion: String,
+    val minVersion: String,
+    val forceUpdate: Boolean,
+    val downloadUrl: String
+)
+
+@Immutable
+data class RemoteNotice(
+    val id: String,
+    val type: String,
+    val title: String,
+    val message: String,
+    val actionLabel: String? = null,
+    val actionUrl: String? = null,
+    val notify: Boolean = false,
+    val expiresAt: String? = null,
+    val createdAt: String? = null
+)
+
+@Immutable
+data class RemoteFeedResponse(
+    val app: RemoteAppConfig,
+    val notices: List<RemoteNotice> = emptyList()
+)
+

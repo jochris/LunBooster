@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.model.AppIconVariant
 import com.example.data.model.CrosshairColor
@@ -40,6 +41,8 @@ class UserPreferencesRepository(private val context: Context) {
         val CROSSHAIR_STYLE = stringPreferencesKey("crosshair_style")
         val CROSSHAIR_COLOR = stringPreferencesKey("crosshair_color")
         val AUTO_DETECT_GAME_ENABLED = booleanPreferencesKey("auto_detect_game_enabled")
+        val DISMISSED_NOTICE_IDS = stringSetPreferencesKey("dismissed_notice_ids")
+        val NOTIFIED_NOTICE_IDS = stringSetPreferencesKey("notified_notice_ids")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.lunBoosterDataStore.data.map { prefs ->
@@ -63,7 +66,9 @@ class UserPreferencesRepository(private val context: Context) {
                 ?: CrosshairStyle.CROSS_DOT,
             crosshairColor = prefs[Keys.CROSSHAIR_COLOR]?.let { runCatching { CrosshairColor.valueOf(it) }.getOrNull() }
                 ?: CrosshairColor.NEON_GREEN,
-            autoDetectGameEnabled = prefs[Keys.AUTO_DETECT_GAME_ENABLED] ?: false
+            autoDetectGameEnabled = prefs[Keys.AUTO_DETECT_GAME_ENABLED] ?: false,
+            dismissedNoticeIds = prefs[Keys.DISMISSED_NOTICE_IDS] ?: emptySet(),
+            notifiedNoticeIds = prefs[Keys.NOTIFIED_NOTICE_IDS] ?: emptySet()
         )
     }
 
@@ -122,4 +127,21 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun setAutoDetectGameEnabled(enabled: Boolean) {
         context.lunBoosterDataStore.edit { it[Keys.AUTO_DETECT_GAME_ENABLED] = enabled }
     }
+
+    suspend fun addDismissedNoticeId(noticeId: String) {
+        if (noticeId.isBlank()) return
+        context.lunBoosterDataStore.edit { prefs ->
+            val current = prefs[Keys.DISMISSED_NOTICE_IDS] ?: emptySet()
+            prefs[Keys.DISMISSED_NOTICE_IDS] = current + noticeId
+        }
+    }
+
+    suspend fun addNotifiedNoticeId(noticeId: String) {
+        if (noticeId.isBlank()) return
+        context.lunBoosterDataStore.edit { prefs ->
+            val current = prefs[Keys.NOTIFIED_NOTICE_IDS] ?: emptySet()
+            prefs[Keys.NOTIFIED_NOTICE_IDS] = current + noticeId
+        }
+    }
 }
+
