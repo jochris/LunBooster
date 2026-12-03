@@ -19,17 +19,16 @@
   </p>
 </div>
 
----
 
 ## Features
 
-- **Real-time Telemetry** — Monitor RAM usage, CPU load, battery level, temperature, and storage directly from the dashboard.
-- **Smart Auto-Boost & Game Profiles** — Automatically detect launched games and apply per-game optimization profiles.
-- **Floating Overlay & Edge Sidebar** — Quick access while in-game to boost controls, session stats, and freeform quick-chat shortcuts.
-- **In-Game HUD Tools** — Toggleable Mini HUD (FPS/Ping), customizable Crosshair overlay, and Screen Brightness Lock.
-- **Focus Mode & Thermal Alerts** — Mute distracting notifications with Do Not Disturb during gaming sessions and get alerts when device temperature rises.
-- **System Integration** — Home screen telemetry widget, Quick Settings tile, custom app icon support, and an in-app GitHub update checker.
-- **Multilingual UI** — Supports English and Indonesian.
+- **Real-time Telemetry**: Monitor RAM usage, CPU load, battery level, temperature, and storage directly from the dashboard.
+- **Smart Auto-Boost & Game Profiles**: Automatically detect launched games and apply per-game optimization profiles.
+- **Floating Overlay & Edge Sidebar**: Quick access while in-game to boost controls, session stats, and freeform quick-chat shortcuts.
+- **In-Game HUD Tools**: Toggleable Mini HUD (FPS/Ping), customizable Crosshair overlay, and Screen Brightness Lock.
+- **Focus Mode & Thermal Alerts**: Mute distracting notifications with Do Not Disturb during gaming sessions and get alerts when device temperature rises.
+- **System Integration**: Home screen telemetry widget, Quick Settings tile, custom app icon support, and an in-app GitHub update checker.
+- **Multilingual UI**: Supports English and Indonesian.
 
 ## Installation
 
