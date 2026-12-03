@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import com.example.ui.LunBoosterApp
 import com.example.ui.viewmodel.LunBoosterViewModel
+import com.google.firebase.messaging.FirebaseMessaging
 
 class MainActivity : ComponentActivity() {
 
@@ -16,6 +17,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        runCatching {
+            FirebaseMessaging.getInstance().subscribeToTopic("lunbooster_all")
+        }
         setContent {
             LunBoosterApp(viewModel = viewModel)
         }

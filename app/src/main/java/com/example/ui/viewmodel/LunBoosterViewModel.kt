@@ -42,6 +42,7 @@ import com.example.system.SystemTelemetryEngine
 import com.example.system.ThermalAlertNotifier
 import com.example.system.UpdateCheckResult
 import com.example.widget.LunBoosterWidgetProvider
+import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -182,6 +183,9 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
 
     init {
         thermalNotifier.ensureChannels()
+        runCatching {
+            FirebaseMessaging.getInstance().subscribeToTopic("lunbooster_all")
+        }
         viewModelScope.launch(Dispatchers.IO) {
             _permissions.value = readPermissions()
             _isFocusModeActive.value = boostEngine.isFocusModeActive()
