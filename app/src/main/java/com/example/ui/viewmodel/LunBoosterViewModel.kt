@@ -754,11 +754,9 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
 
                         processRemoteFeedNotices(result.feed)
 
-                        val tagDisplay = result.latestRemoteTag.ifBlank { result.currentVersion }
                         val msg = appContext.getString(
                             R.string.update_up_to_date,
-                            tagDisplay,
-                            activeRepo
+                            result.currentVersion
                         )
                         _updateStatusText.value = msg
                         if (userInitiated) {
@@ -772,8 +770,7 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
                         _githubRepo.value = activeRepo
                         val msg = appContext.getString(
                             R.string.update_no_releases,
-                            currentAppVersion,
-                            activeRepo
+                            currentAppVersion
                         )
                         _updateStatusText.value = msg
                         if (userInitiated) {
@@ -784,9 +781,7 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
                         val activeRepo = result.repo.ifBlank { AppUpdateManager.REMOTE_FEED_LABEL }
                         _githubRepo.value = activeRepo
                         val msg = appContext.getString(
-                            R.string.update_check_error,
-                            activeRepo,
-                            result.reason
+                            R.string.update_check_error
                         )
                         _updateStatusText.value = msg
                         if (userInitiated) {
