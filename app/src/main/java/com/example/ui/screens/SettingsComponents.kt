@@ -467,74 +467,55 @@ internal fun QuickChatPickerSheet(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AppUpdateSettingsCard(
     currentAppVersion: String,
-    githubRepo: String,
     availableUpdate: com.example.data.model.AppUpdateInfo?,
-    syncedReleaseInfo: com.example.data.model.AppUpdateInfo?,
-    updateStatusText: String?,
     isCheckingUpdate: Boolean,
     onCheckForUpdates: () -> Unit,
-    onDownloadUpdate: () -> Unit,
-    onUpdateGitHubRepo: (String) -> Unit,
-    onOpenGitHubReleases: () -> Unit
+    onDownloadUpdate: () -> Unit
 ) {
-    var isEditingRepo by remember { mutableStateOf(false) }
-    var repoDraft by remember(githubRepo) { mutableStateOf(githubRepo) }
-
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_lun_update_download),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Text(
+                text = stringResource(R.string.update_current_version, currentAppVersion),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f)
+            )
+            if (availableUpdate != null) {
+                androidx.compose.material3.Button(
+                    onClick = onDownloadUpdate,
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    modifier = Modifier.testTag("settings_download_update_button")
                 ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_lun_update_download),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    Text("${stringResource(R.string.update_download_button)} v${availableUpdate.latestVersion}")
                 }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.update_current_version, currentAppVersion),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    val remoteInfo = availableUpdate ?: syncedReleaseInfo
-                    if (remoteInfo != null) {
-                        Text(
-                            text = "${stringResource(R.string.update_remote_tag_format, remoteInfo.latestVersion)} • ${remoteInfo.repoSlug.ifBlank { githubRepo }}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    } else {
-                        Text(
-                            text = "${stringResource(R.string.update_repo_label)}: $githubRepo",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+            } else {
                 FilledTonalButton(
                     onClick = onCheckForUpdates,
                     enabled = !isCheckingUpdate,
@@ -551,107 +532,8 @@ internal fun AppUpdateSettingsCard(
                     )
                 }
             }
-
-            if (!updateStatusText.isNullOrBlank()) {
-                Text(
-                    text = updateStatusText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (availableUpdate != null) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                )
-            }
-
-            if (isEditingRepo) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = repoDraft,
-                        onValueChange = { repoDraft = it },
-                        label = { Text(stringResource(R.string.update_repo_label)) },
-                        placeholder = { Text(stringResource(R.string.update_repo_hint)) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("github_repo_input")
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        TextButton(
-                            onClick = {
-                                repoDraft = githubRepo
-                                isEditingRepo = false
-                            }
-                        ) {
-                            Text(stringResource(android.R.string.cancel))
-                        }
-                        FilledTonalButton(
-                            onClick = {
-                                onUpdateGitHubRepo(repoDraft)
-                                isEditingRepo = false
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.testTag("save_github_repo_button")
-                        ) {
-                            Text(stringResource(R.string.update_repo_save_button))
-                        }
-                    }
-                }
-            }
-
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (availableUpdate != null) {
-                    androidx.compose.material3.Button(
-                        onClick = onDownloadUpdate,
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                        modifier = Modifier.testTag("settings_download_update_button")
-                    ) {
-                        Text("${stringResource(R.string.update_download_button)} v${availableUpdate.latestVersion}")
-                    }
-                } else if (syncedReleaseInfo != null) {
-                    FilledTonalButton(
-                        onClick = onDownloadUpdate,
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                        modifier = Modifier.testTag("settings_download_update_button")
-                    ) {
-                        Text(stringResource(R.string.update_reinstall_latest_button, syncedReleaseInfo.latestVersion))
-                    }
-                }
-
-                if (!isEditingRepo) {
-                    TextButton(
-                        onClick = {
-                            repoDraft = githubRepo
-                            isEditingRepo = true
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        modifier = Modifier.testTag("edit_github_repo_button")
-                    ) {
-                        Text(stringResource(R.string.update_repo_edit_button))
-                    }
-                }
-
-                TextButton(
-                    onClick = onOpenGitHubReleases,
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    modifier = Modifier.testTag("open_github_releases_button")
-                ) {
-                    Text(stringResource(R.string.update_open_releases_button))
-                }
-            }
         }
     }
 }
+
 

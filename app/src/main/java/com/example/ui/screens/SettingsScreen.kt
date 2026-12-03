@@ -116,15 +116,10 @@ fun SettingsScreen(
     onOpenFreeformSettings: () -> Unit,
     onPinWidget: () -> Unit,
     currentAppVersion: String = "2.0.0",
-    githubRepo: String = "jochris/LunBooster",
     availableUpdate: AppUpdateInfo? = null,
-    syncedReleaseInfo: AppUpdateInfo? = null,
-    updateStatusText: String? = null,
     isCheckingUpdate: Boolean = false,
     onCheckForUpdates: () -> Unit = {},
     onDownloadUpdate: () -> Unit = {},
-    onUpdateGitHubRepo: (String) -> Unit = {},
-    onOpenGitHubReleases: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showChatPicker by remember { mutableStateOf(false) }
@@ -641,15 +636,10 @@ fun SettingsScreen(
             item {
                 AppUpdateSettingsCard(
                     currentAppVersion = currentAppVersion,
-                    githubRepo = githubRepo,
                     availableUpdate = availableUpdate,
-                    syncedReleaseInfo = syncedReleaseInfo,
-                    updateStatusText = updateStatusText,
                     isCheckingUpdate = isCheckingUpdate,
                     onCheckForUpdates = onCheckForUpdates,
-                    onDownloadUpdate = onDownloadUpdate,
-                    onUpdateGitHubRepo = onUpdateGitHubRepo,
-                    onOpenGitHubReleases = onOpenGitHubReleases
+                    onDownloadUpdate = onDownloadUpdate
                 )
             }
 
