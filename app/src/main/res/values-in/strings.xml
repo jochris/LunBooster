@@ -201,9 +201,9 @@
     <string name="update_current_version">Versi Saat Ini: v%1$s</string>
     <string name="update_check_button">Cek Update</string>
     <string name="update_checking">Mengecek…</string>
-    <string name="update_up_to_date">Tersinkron dengan %2$s • Versi terbaru v%1$s sudah terpasang.</string>
-    <string name="update_no_releases">Terhubung ke %2$s • Belum ada rilis terbaru (v%1$s).</string>
-    <string name="update_check_error">Gagal memuat feed update (%1$s): %2$s</string>
+    <string name="update_up_to_date">Sudah menggunakan versi terbaru v%1$s</string>
+    <string name="update_no_releases">Belum ada rilis terbaru (v%1$s).</string>
+    <string name="update_check_error">Gagal memeriksa pembaruan. Periksa koneksi internet.</string>
     <string name="update_found_toast">Tersedia versi baru v%1$s</string>
     <string name="update_repo_label">Server Feed Update</string>
     <string name="update_repo_hint">owner/repo atau https://github.com/owner/repo</string>
