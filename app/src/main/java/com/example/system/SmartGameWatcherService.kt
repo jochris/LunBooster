@@ -169,11 +169,12 @@ class SmartGameWatcherService : Service() {
 
             val isHomeLauncher = fgPkg in launcherPackages
             val sessionAgeMs = System.currentTimeMillis() - activeSession.startedAtMs
-            if (isHomeLauncher && sessionAgeMs >= 5000L) {
+            if (isHomeLauncher && sessionAgeMs >= 8000L) {
                 homeExitCounter++
-                if (homeExitCounter >= 2 && activeSession.autoRestoreOnReturn) {
+                if (homeExitCounter >= 3 && activeSession.autoRestoreOnReturn) {
                     homeExitCounter = 0
-                    autoEndGamingSession(activeSession.overlayStarted)
+                    val stopOverlayNow = activeSession.overlayStarted && !boostEngine.isManualOverlayEnabled()
+                    autoEndGamingSession(stopOverlayNow)
                 }
             } else {
                 homeExitCounter = 0
