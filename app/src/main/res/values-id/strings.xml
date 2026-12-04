@@ -280,5 +280,14 @@
     <string name="watcher_notif_stop">Matikan</string>
     <string name="auto_boost_triggered_toast">Auto-Boost %1$s: +%2$d MB RAM dibebaskan</string>
     <string name="palette_crimson">Mecha Crimson (Tactical)</string>
+    <string name="overlay_screenshot_btn">Screenshot</string>
+    <string name="overlay_record_btn">Rekam Layar</string>
+    <string name="overlay_record_stop_btn">Stop %1$s</string>
+    <string name="overlay_record_stop_action">Stop Rekam</string>
+    <string name="overlay_notif_recording_body">Merekam layar (%1$s) • Ketuk untuk kelola</string>
+    <string name="overlay_screenshot_saved">Screenshot tersimpan di Galeri (%1$s)</string>
+    <string name="overlay_record_started">Perekaman layar dimulai</string>
+    <string name="overlay_record_saved">Rekaman tersimpan di Galeri (%1$s)</string>
+    <string name="overlay_capture_error">Gagal mengambil tangkapan layar</string>
 </resources>
 

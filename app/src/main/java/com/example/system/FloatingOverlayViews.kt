@@ -3,13 +3,16 @@ package com.example.system
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.Drawable
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -19,6 +22,167 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.example.data.model.CrosshairStyle
 import com.example.data.model.ThemePalette
+
+/**
+ * Custom Drawable that renders the signature LunBooster Mecha Tactical Box (`LunTacticalCard`)
+ * with diagonal chamfered corners (topStart & bottomEnd), corner L-brackets, optional left
+ * vertical accent rail, and optional top-right technical slashes.
+ */
+internal class TacticalChamferBoxDrawable(
+    context: Context,
+    private val fillColor: Int,
+    private val endFillColor: Int? = null,
+    private val strokeColor: Int,
+    private val bracketColor: Int = strokeColor,
+    cutDp: Float = 9f,
+    private val showBrackets: Boolean = true,
+    private val showLeftRail: Boolean = false,
+    private val showTechStripes: Boolean = false,
+    strokeWidthDp: Float = 1.15f
+) : Drawable() {
+
+    private val density = context.resources.displayMetrics.density
+    private val cutPx = cutDp * density
+    private val microCutPx = 2.2f * density
+
+    private val hullPath = Path()
+    private val bracketPath = Path()
+    private val stripePath = Path()
+
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = fillColor
+    }
+    private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = strokeWidthDp * density
+        color = strokeColor
+    }
+    private val bracketPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2.1f * density
+        strokeCap = Paint.Cap.SQUARE
+        color = bracketColor
+    }
+    private val railPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2.6f * density
+        strokeCap = Paint.Cap.SQUARE
+        color = bracketColor
+    }
+    private val stripePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.5f * density
+        strokeCap = Paint.Cap.ROUND
+        color = Color.argb(
+            (Color.alpha(bracketColor) * 0.45f).toInt().coerceIn(30, 140),
+            Color.red(bracketColor),
+            Color.green(bracketColor),
+            Color.blue(bracketColor)
+        )
+    }
+
+    override fun onBoundsChange(bounds: Rect) {
+        super.onBoundsChange(bounds)
+        val w = bounds.width().toFloat()
+        val h = bounds.height().toFloat()
+        if (w <= 0f || h <= 0f) return
+
+        val inset = strokePaint.strokeWidth * 0.5f
+        val cut = cutPx.coerceAtMost(minOf(w, h) * 0.36f)
+        val micro = microCutPx.coerceAtMost(minOf(w, h) * 0.15f)
+
+        if (endFillColor != null) {
+            fillPaint.shader = LinearGradient(
+                0f,
+                0f,
+                w,
+                h,
+                fillColor,
+                endFillColor,
+                Shader.TileMode.CLAMP
+            )
+        } else {
+            fillPaint.shader = null
+            fillPaint.color = fillColor
+        }
+
+        hullPath.reset()
+        hullPath.moveTo(inset + cut, inset)
+        hullPath.lineTo(w - inset - micro, inset)
+        hullPath.lineTo(w - inset, inset + micro)
+        hullPath.lineTo(w - inset, h - inset - cut)
+        hullPath.lineTo(w - inset - cut, h - inset)
+        hullPath.lineTo(inset + micro, h - inset)
+        hullPath.lineTo(inset, h - inset - micro)
+        hullPath.lineTo(inset, inset + cut)
+        hullPath.close()
+
+        val arm = (8.5f * density).coerceAtMost(minOf(w, h) * 0.25f)
+        bracketPath.reset()
+        bracketPath.moveTo(inset, (inset + cut + arm).coerceAtMost(h - inset))
+        bracketPath.lineTo(inset, inset + cut)
+        bracketPath.lineTo(inset + cut, inset)
+        bracketPath.lineTo((inset + cut + arm).coerceAtMost(w - inset), inset)
+
+        bracketPath.moveTo(w - inset, (h - inset - cut - arm).coerceAtLeast(inset))
+        bracketPath.lineTo(w - inset, h - inset - cut)
+        bracketPath.lineTo(w - inset - cut, h - inset)
+        bracketPath.lineTo((w - inset - cut - arm).coerceAtLeast(inset), h - inset)
+
+        stripePath.reset()
+        if (showTechStripes && w > 48f * density) {
+            val step = 5.5f * density
+            val topY = 4.5f * density
+            val botY = 10.5f * density
+            val baseX = w - 18f * density
+            for (i in 0..2) {
+                val sx = baseX + i * step
+                stripePath.moveTo(sx, topY)
+                stripePath.lineTo(sx - step * 0.85f, botY)
+            }
+        }
+    }
+
+    override fun draw(canvas: Canvas) {
+        val b = bounds
+        if (b.isEmpty) return
+        canvas.save()
+        canvas.translate(b.left.toFloat(), b.top.toFloat())
+        canvas.drawPath(hullPath, fillPaint)
+        canvas.drawPath(hullPath, strokePaint)
+        if (showBrackets) {
+            canvas.drawPath(bracketPath, bracketPaint)
+        }
+        if (showLeftRail) {
+            val h = b.height().toFloat()
+            val cut = cutPx.coerceAtMost(minOf(b.width().toFloat(), h) * 0.36f)
+            val railX = 2.2f * density
+            val startY = (cut + 4.5f * density).coerceAtMost(h - 4f * density)
+            val endY = (h - 6.5f * density).coerceAtLeast(startY + 2f * density)
+            canvas.drawLine(railX, startY, railX, endY, railPaint)
+        }
+        if (showTechStripes) {
+            canvas.drawPath(stripePath, stripePaint)
+        }
+        canvas.restore()
+    }
+
+    override fun setAlpha(alpha: Int) {
+        fillPaint.alpha = alpha
+        strokePaint.alpha = alpha
+        bracketPaint.alpha = alpha
+    }
+
+    override fun setColorFilter(colorFilter: ColorFilter?) {
+        fillPaint.colorFilter = colorFilter
+        strokePaint.colorFilter = colorFilter
+        bracketPaint.colorFilter = colorFilter
+    }
+
+    @Suppress("DEPRECATION")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+}
 
 internal object OverlayThemeHelper {
 
@@ -37,6 +201,19 @@ internal object OverlayThemeHelper {
             context.resources.displayMetrics
         ).toInt()
 
+    fun createSquareDot(context: Context, color: Int, sizeDp: Int = 6): View =
+        View(context).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(context, sizeDp), dp(context, sizeDp))
+            background = TacticalChamferBoxDrawable(
+                context = context,
+                fillColor = color,
+                strokeColor = color,
+                cutDp = 1.5f,
+                showBrackets = false,
+                strokeWidthDp = 0.5f
+            )
+        }
+
     fun createToolToggleTile(
         context: Context,
         label: String,
@@ -49,27 +226,36 @@ internal object OverlayThemeHelper {
         onClick: () -> Unit
     ): LinearLayout {
         val bgColor = if (active) {
-            Color.argb(38, Color.red(activeColor), Color.green(activeColor), Color.blue(activeColor))
+            Color.argb(46, Color.red(activeColor), Color.green(activeColor), Color.blue(activeColor))
         } else {
-            Color.argb(24, 255, 255, 255)
+            Color.argb(235, 18, 23, 36)
         }
         val strokeColor = if (active) {
-            Color.argb(190, Color.red(activeColor), Color.green(activeColor), Color.blue(activeColor))
+            Color.argb(215, Color.red(activeColor), Color.green(activeColor), Color.blue(activeColor))
         } else {
-            Color.argb(48, 255, 255, 255)
+            Color.argb(72, 148, 163, 196)
         }
-        val contentColor = if (active) activeColor else Color.rgb(225, 230, 242)
+        val bracketColor = if (active) {
+            activeColor
+        } else {
+            Color.argb(120, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+        }
+        val contentColor = if (active) Color.WHITE else Color.rgb(212, 220, 238)
 
         return LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(context, 9), dp(context, 7), dp(context, 9), dp(context, 7))
-            background = GradientDrawable().apply {
-                setColor(bgColor)
-                cornerRadius = dp(context, 10).toFloat()
-                setStroke(dp(context, 1), strokeColor)
-            }
-            layoutParams = LinearLayout.LayoutParams(0, dp(context, 36), 1f).apply {
+            setPadding(dp(context, 10), dp(context, 7), dp(context, 9), dp(context, 7))
+            background = TacticalChamferBoxDrawable(
+                context = context,
+                fillColor = bgColor,
+                strokeColor = strokeColor,
+                bracketColor = bracketColor,
+                cutDp = 8f,
+                showBrackets = true,
+                showLeftRail = true
+            )
+            layoutParams = LinearLayout.LayoutParams(0, dp(context, 38), 1f).apply {
                 marginStart = dp(context, marginStartDp)
             }
 
@@ -81,21 +267,22 @@ internal object OverlayThemeHelper {
                 }
             }
             val text = TextView(context).apply {
-                text = label
+                text = label.uppercase()
                 setTextColor(contentColor)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
                 typeface = uiTypeface
+                letterSpacing = 0.03f
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             }
-            val statusDot = View(context).apply {
+            val statusDot = createSquareDot(
+                context = context,
+                color = if (active) activeColor else Color.argb(70, 255, 255, 255),
+                sizeDp = 6
+            ).apply {
                 layoutParams = LinearLayout.LayoutParams(dp(context, 6), dp(context, 6)).apply {
                     marginStart = dp(context, 4)
-                }
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(if (active) activeColor else Color.argb(65, 255, 255, 255))
                 }
             }
 
@@ -118,21 +305,26 @@ internal object OverlayThemeHelper {
         weight: Float,
         marginStartDp: Int,
         uiTypeface: Typeface,
-        textSizeSp: Float = 11.5f,
+        textSizeSp: Float = 10.5f,
         iconSizeDp: Int = 14,
+        cutDp: Float = 8.5f,
+        showLeftRail: Boolean = false,
         onClick: () -> Unit
     ): LinearLayout {
+        val resolvedStroke = strokeColor ?: Color.argb(90, 255, 255, 255)
         return LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(dp(context, 10), 0, dp(context, 10), 0)
-            background = GradientDrawable().apply {
-                setColor(bgColor)
-                cornerRadius = dp(context, 10).toFloat()
-                if (strokeColor != null) {
-                    setStroke(dp(context, 1), strokeColor)
-                }
-            }
+            background = TacticalChamferBoxDrawable(
+                context = context,
+                fillColor = bgColor,
+                strokeColor = resolvedStroke,
+                bracketColor = iconTint,
+                cutDp = cutDp,
+                showBrackets = true,
+                showLeftRail = showLeftRail
+            )
             if (weight > 0f) {
                 layoutParams = LinearLayout.LayoutParams(0, dp(context, heightDp), weight).apply {
                     marginStart = dp(context, marginStartDp)
@@ -146,10 +338,11 @@ internal object OverlayThemeHelper {
                 }
             }
             val text = TextView(context).apply {
-                text = label
+                text = label.uppercase()
                 setTextColor(textColor)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, textSizeSp)
                 typeface = uiTypeface
+                letterSpacing = 0.04f
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             }
@@ -166,52 +359,62 @@ internal object OverlayThemeHelper {
         includeMarginEnd: Boolean,
         techTypeface: Typeface
     ): Pair<LinearLayout, TextView> {
-        val topBar = View(context).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(context, 24), dp(context, 2)).apply {
-                bottomMargin = dp(context, 4)
-            }
-            background = GradientDrawable().apply {
-                setColor(valueColor)
-                cornerRadius = dp(context, 1).toFloat()
+        val headerRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        val squareIndicator = createSquareDot(context, valueColor, sizeDp = 5).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(context, 5), dp(context, 5)).apply {
+                marginEnd = dp(context, 5)
             }
         }
+        val labelTv = TextView(context).apply {
+            text = label.uppercase()
+            setTextColor(Color.rgb(184, 194, 218))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f)
+            typeface = techTypeface
+            letterSpacing = 0.06f
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        headerRow.addView(squareIndicator)
+        headerRow.addView(labelTv)
+
         val valueTv = TextView(context).apply {
             text = "--"
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
             typeface = techTypeface
             maxLines = 1
-            gravity = Gravity.CENTER
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(context, 1) }
+            ).apply { topMargin = dp(context, 3) }
         }
+
         val box = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(context, 6), dp(context, 7), dp(context, 6), dp(context, 8))
-            background = GradientDrawable().apply {
-                setColor(Color.argb(28, 255, 255, 255))
-                cornerRadius = dp(context, 10).toFloat()
-                setStroke(
-                    dp(context, 1),
-                    Color.argb(58, Color.red(valueColor), Color.green(valueColor), Color.blue(valueColor))
-                )
-            }
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(context, 9), dp(context, 7), dp(context, 8), dp(context, 8))
+            background = TacticalChamferBoxDrawable(
+                context = context,
+                fillColor = Color.argb(238, 17, 22, 34),
+                strokeColor = Color.argb(85, Color.red(valueColor), Color.green(valueColor), Color.blue(valueColor)),
+                bracketColor = valueColor,
+                cutDp = 8f,
+                showBrackets = true,
+                showLeftRail = true,
+                showTechStripes = true
+            )
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginEnd = if (includeMarginEnd) dp(context, 6) else 0
             }
-            addView(topBar)
-            addView(TextView(context).apply {
-                text = label
-                setTextColor(valueColor)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f)
-                typeface = techTypeface
-                letterSpacing = 0.05f
-                maxLines = 1
-                gravity = Gravity.CENTER
-            })
+            addView(headerRow)
             addView(valueTv)
         }
         return box to valueTv
@@ -226,18 +429,18 @@ internal object OverlayThemeHelper {
     ): TextView = TextView(context).apply {
         this.text = text
         setTextColor(Color.WHITE)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
         typeface = displayTypeface
         gravity = Gravity.CENTER
-        background = GradientDrawable().apply {
-            setColor(Color.argb(45, 255, 255, 255))
-            cornerRadius = dp(context, 9).toFloat()
-            setStroke(
-                dp(context, 1),
-                Color.argb(120, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
-            )
-        }
-        layoutParams = LinearLayout.LayoutParams(dp(context, 34), dp(context, 32))
+        background = TacticalChamferBoxDrawable(
+            context = context,
+            fillColor = Color.argb(240, 20, 26, 40),
+            strokeColor = Color.argb(145, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)),
+            bracketColor = accentColor,
+            cutDp = 7f,
+            showBrackets = true
+        )
+        layoutParams = LinearLayout.LayoutParams(dp(context, 32), dp(context, 32))
         setOnClickListener { onClick() }
     }
 }
@@ -254,7 +457,7 @@ internal class TacticalEdgeBladeView(
     private val corePath = Path()
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = Color.argb(228, 12, 15, 23)
+        color = Color.argb(235, 11, 14, 22)
     }
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -263,8 +466,8 @@ internal class TacticalEdgeBladeView(
     }
     private val glowBarPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-        strokeWidth = context.resources.displayMetrics.density * 2.8f
+        strokeCap = Paint.Cap.SQUARE
+        strokeWidth = context.resources.displayMetrics.density * 2.6f
         color = Color.rgb(0, 229, 255)
     }
 
@@ -315,6 +518,7 @@ internal class TacticalTopConsoleLayout(
 
     private val hullPath = Path()
     private val bracketPath = Path()
+    private val gridPath = Path()
     private val topGlowRect = RectF()
     private val density = context.resources.displayMetrics.density
 
@@ -324,15 +528,26 @@ internal class TacticalTopConsoleLayout(
     private val topGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
     }
+    private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1f
+        color = Color.argb(18, 160, 180, 225)
+    }
     private val hullStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 1.2f * density
-        color = Color.argb(135, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+        strokeWidth = 1.3f * density
+        color = Color.argb(155, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+    }
+    private val topAccentBarPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2.4f * density
+        strokeCap = Paint.Cap.SQUARE
+        color = accentColor
     }
     private val wingHighlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 2.4f * density
-        strokeCap = Paint.Cap.ROUND
+        strokeCap = Paint.Cap.SQUARE
         color = secondaryColor
     }
 
@@ -344,8 +559,9 @@ internal class TacticalTopConsoleLayout(
         super.onSizeChanged(w, h, oldw, oldh)
         val wf = w.toFloat()
         val hf = h.toFloat()
-        val topCut = cutPx * 0.45f
+        val topCut = cutPx * 0.65f
         val bottomCut = cutPx
+        val microCut = 3.5f * density
 
         hullFillPaint.shader = LinearGradient(
             0f,
@@ -353,21 +569,21 @@ internal class TacticalTopConsoleLayout(
             0f,
             hf,
             intArrayOf(
-                Color.argb(248, 13, 16, 25),
-                Color.argb(246, 18, 22, 34)
+                Color.argb(250, 10, 13, 20),
+                Color.argb(248, 15, 19, 30)
             ),
             null,
             Shader.TileMode.CLAMP
         )
 
-        topGlowRect.set(0f, 0f, wf, hf * 0.42f)
+        topGlowRect.set(0f, 0f, wf, hf * 0.36f)
         topGlowPaint.shader = LinearGradient(
             0f,
             0f,
             0f,
-            hf * 0.42f,
+            hf * 0.36f,
             intArrayOf(
-                Color.argb(42, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)),
+                Color.argb(38, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)),
                 Color.TRANSPARENT
             ),
             null,
@@ -376,21 +592,36 @@ internal class TacticalTopConsoleLayout(
 
         hullPath.reset()
         hullPath.moveTo(topCut, 0f)
-        hullPath.lineTo(wf - topCut, 0f)
-        hullPath.lineTo(wf, topCut)
+        hullPath.lineTo(wf - microCut, 0f)
+        hullPath.lineTo(wf, microCut)
         hullPath.lineTo(wf, hf - bottomCut)
         hullPath.lineTo(wf - bottomCut, hf)
-        hullPath.lineTo(bottomCut, hf)
-        hullPath.lineTo(0f, hf - bottomCut)
+        hullPath.lineTo(microCut, hf)
+        hullPath.lineTo(0f, hf - microCut)
         hullPath.lineTo(0f, topCut)
         hullPath.close()
 
-        val wingArm = 24f * density
+        gridPath.reset()
+        val step = 28f * density
+        var gx = step
+        while (gx < wf) {
+            gridPath.moveTo(gx, 0f)
+            gridPath.lineTo(gx, hf)
+            gx += step
+        }
+        var gy = step
+        while (gy < hf) {
+            gridPath.moveTo(0f, gy)
+            gridPath.lineTo(wf, gy)
+            gy += step
+        }
+
+        val wingArm = 22f * density
         bracketPath.reset()
-        bracketPath.moveTo(0f, hf - bottomCut - wingArm)
-        bracketPath.lineTo(0f, hf - bottomCut)
-        bracketPath.lineTo(bottomCut, hf)
-        bracketPath.lineTo(bottomCut + wingArm, hf)
+        bracketPath.moveTo(0f, topCut + wingArm)
+        bracketPath.lineTo(0f, topCut)
+        bracketPath.lineTo(topCut, 0f)
+        bracketPath.lineTo(topCut + wingArm, 0f)
 
         bracketPath.moveTo(wf, hf - bottomCut - wingArm)
         bracketPath.lineTo(wf, hf - bottomCut)
@@ -403,8 +634,11 @@ internal class TacticalTopConsoleLayout(
         canvas.save()
         canvas.clipPath(hullPath)
         canvas.drawRect(topGlowRect, topGlowPaint)
+        canvas.drawPath(gridPath, gridPaint)
         canvas.restore()
         canvas.drawPath(hullPath, hullStrokePaint)
+        val topCut = cutPx * 0.65f
+        canvas.drawLine(topCut + 26f * density, 1.2f * density, width * 0.46f, 1.2f * density, topAccentBarPaint)
         canvas.drawPath(bracketPath, wingHighlightPaint)
         super.onDraw(canvas)
     }
