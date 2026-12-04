@@ -76,6 +76,11 @@ import com.example.data.model.DarkModeOption
 import com.example.data.model.InstalledAppInfo
 import com.example.data.model.OverlaySide
 import com.example.data.model.OverlayStyle
+import com.example.data.model.RecordedVideoItem
+import com.example.data.model.RecorderAudioSource
+import com.example.data.model.RecorderBitrate
+import com.example.data.model.RecorderFps
+import com.example.data.model.RecorderResolution
 import com.example.data.model.ThemePalette
 import com.example.data.model.UserPreferences
 import com.example.ui.components.AppIconThumbnail
@@ -104,6 +109,20 @@ fun SettingsScreen(
     onToggleCrosshair: (Boolean) -> Unit = {},
     onSelectCrosshairStyle: (CrosshairStyle) -> Unit = {},
     onSelectCrosshairColor: (CrosshairColor) -> Unit = {},
+    isScreenRecording: Boolean = false,
+    recordingElapsedSeconds: Int = 0,
+    recordedVideos: List<RecordedVideoItem> = emptyList(),
+    onToggleRecording: () -> Unit = {},
+    onTakeScreenshot: () -> Unit = {},
+    onSelectRecorderAudioSource: (RecorderAudioSource) -> Unit = {},
+    onChangeRecorderMicGain: (Int) -> Unit = {},
+    onSelectRecorderResolution: (RecorderResolution) -> Unit = {},
+    onSelectRecorderFps: (RecorderFps) -> Unit = {},
+    onSelectRecorderBitrate: (RecorderBitrate) -> Unit = {},
+    onRequestAudioPermission: () -> Unit = {},
+    onPlayRecordedVideo: (RecordedVideoItem) -> Unit = {},
+    onShareRecordedVideo: (RecordedVideoItem) -> Unit = {},
+    onDeleteRecordedVideo: (RecordedVideoItem) -> Unit = {},
     onToggleQuickChatApp: (QuickChatAppEntity, Boolean) -> Unit,
     onAddQuickChatApp: (InstalledAppInfo) -> Unit,
     onRemoveQuickChatApp: (String) -> Unit,
@@ -161,6 +180,31 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+            }
+
+            item {
+                PastelSectionHeader(title = stringResource(R.string.recorder_screen_title))
+            }
+
+            item {
+                RecorderSettingsSectionCard(
+                    preferences = preferences,
+                    permissions = permissions,
+                    isRecording = isScreenRecording,
+                    recordingElapsedSeconds = recordingElapsedSeconds,
+                    recordedVideos = recordedVideos,
+                    onToggleRecording = onToggleRecording,
+                    onTakeScreenshot = onTakeScreenshot,
+                    onSelectAudioSource = onSelectRecorderAudioSource,
+                    onChangeMicGain = onChangeRecorderMicGain,
+                    onSelectResolution = onSelectRecorderResolution,
+                    onSelectFps = onSelectRecorderFps,
+                    onSelectBitrate = onSelectRecorderBitrate,
+                    onRequestAudioPermission = onRequestAudioPermission,
+                    onPlayVideo = onPlayRecordedVideo,
+                    onShareVideo = onShareRecordedVideo,
+                    onDeleteVideo = onDeleteRecordedVideo
+                )
             }
 
             item {

@@ -1,54 +1,71 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.FiberManualRecord
+import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -60,26 +77,24 @@ import com.example.data.model.RecorderFps
 import com.example.data.model.RecorderResolution
 import com.example.data.model.UserPreferences
 import com.example.ui.components.LunTacticalCard
-import com.example.ui.theme.TelemetryNumberSmall
 import com.example.ui.viewmodel.PermissionsStatus
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private val TacticalButtonShape = CutCornerShape(topStart = 12.dp, topEnd = 2.dp, bottomEnd = 12.dp, bottomStart = 2.dp)
-private val TacticalOptionShape = CutCornerShape(topStart = 10.dp, topEnd = 2.dp, bottomEnd = 10.dp, bottomStart = 2.dp)
+private val TacticalBoxShape = CutCornerShape(topStart = 10.dp, bottomEnd = 10.dp)
+private val TacticalTileShape = CutCornerShape(topStart = 8.dp, bottomEnd = 8.dp)
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun RecorderScreen(
+fun RecorderSettingsSectionCard(
     preferences: UserPreferences,
     permissions: PermissionsStatus,
     isRecording: Boolean,
     recordingElapsedSeconds: Int,
-    isFloatingOverlayActive: Boolean,
     recordedVideos: List<RecordedVideoItem>,
     onToggleRecording: () -> Unit,
     onTakeScreenshot: () -> Unit,
-    onToggleFloatingOverlay: () -> Unit,
     onSelectAudioSource: (RecorderAudioSource) -> Unit,
     onChangeMicGain: (Int) -> Unit,
     onSelectResolution: (RecorderResolution) -> Unit,
@@ -91,7 +106,20 @@ fun RecorderScreen(
     onDeleteVideo: (RecordedVideoItem) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val formattedTimer = formatTimerSeconds(recordingElapsedSeconds)
+    var mainExpanded by rememberSaveable { mutableStateOf(false) }
+    var audioExpanded by rememberSaveable { mutableStateOf(true) }
+    var videoExpanded by rememberSaveable { mutableStateOf(false) }
+    var galleryExpanded by rememberSaveable { mutableStateOf(false) }
+
+    val mainArrowRotation by animateFloatAsState(
+        targetValue = if (mainExpanded) 180f else 0f,
+        animationSpec = tween(220),
+        label = "main_recorder_arrow"
+    )
+
+    val activeRed = Color(0xFFFF2E55)
+    val accentColor = if (isRecording) activeRed else MaterialTheme.colorScheme.primary
+
     val audioShortLabel = when (preferences.recorderAudioSource) {
         RecorderAudioSource.INTERNAL_AND_MIC -> stringResource(R.string.recorder_audio_both_short)
         RecorderAudioSource.INTERNAL_ONLY -> stringResource(R.string.recorder_audio_internal_short)
@@ -99,679 +127,951 @@ fun RecorderScreen(
         RecorderAudioSource.MUTE -> stringResource(R.string.recorder_audio_mute_short)
     }
 
-    Box(
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.TopCenter
+    val videoSummaryLabel = "${preferences.recorderResolution.labelShort} • ${preferences.recorderFps.fps} FPS • ${preferences.recorderBitrate.mbpsLabel}"
+
+    LunTacticalCard(
+        modifier = modifier.fillMaxWidth(),
+        accentColor = accentColor,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .widthIn(max = 640.dp),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = "[ CAPTURE DECK // MEDIA ENGINE ]",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = stringResource(R.string.recorder_screen_title).uppercase(),
-                        style = MaterialTheme.typography.headlineMedium
-                    )
-                    Text(
-                        text = stringResource(R.string.recorder_screen_subtitle),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            // 1. HERO RECORDER CONTROL CARD
-            item {
-                val statusAccent = if (isRecording) {
-                    Color(0xFFFF2E55)
-                } else {
-                    MaterialTheme.colorScheme.primary
-                }
-                LunTacticalCard(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    accentColor = statusAccent,
-                    active = isRecording,
-                    chamferDp = 16.dp,
-                    modifier = Modifier.fillMaxWidth()
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // MASTER ACCORDION HEADER (Open / Close entire Screen Recorder menu)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { mainExpanded = !mainExpanded }
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                    .testTag("settings_recorder_master_header"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(TacticalTileShape)
+                        .background(accentColor.copy(alpha = 0.16f))
+                        .border(1.dp, accentColor.copy(alpha = 0.55f), TacticalTileShape),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    Icon(
+                        imageVector = if (isRecording) Icons.Filled.FiberManualRecord else Icons.Filled.Videocam,
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(10.dp)
-                                        .clip(CutCornerShape(2.dp))
-                                        .background(if (isRecording) Color(0xFFFF2E55) else Color(0xFF00F5A0))
-                                )
-                                Text(
-                                    text = if (isRecording) {
-                                        stringResource(R.string.recorder_status_recording, formattedTimer).uppercase()
-                                    } else {
-                                        stringResource(R.string.recorder_status_ready).uppercase()
-                                    },
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isRecording) Color(0xFFFF4D6D) else MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-
-                            Surface(
-                                shape = CutCornerShape(topStart = 8.dp, topEnd = 2.dp, bottomEnd = 8.dp, bottomStart = 2.dp),
-                                color = MaterialTheme.colorScheme.secondaryContainer
-                            ) {
-                                Text(
-                                    text = "${preferences.recorderResolution.labelShort} • ${preferences.recorderFps.fps}FPS • $audioShortLabel".uppercase(),
-                                    style = TelemetryNumberSmall,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Button(
-                                onClick = onToggleRecording,
-                                shape = TacticalButtonShape,
-                                colors = if (isRecording) {
-                                    ButtonDefaults.buttonColors(
-                                        containerColor = Color(0xFFFF2E55),
-                                        contentColor = Color.White
-                                    )
-                                } else {
-                                    ButtonDefaults.buttonColors()
-                                },
+                        Text(
+                            text = stringResource(R.string.recorder_screen_title).uppercase(),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        if (isRecording) {
+                            Box(
                                 modifier = Modifier
-                                    .weight(1.25f)
-                                    .height(48.dp)
-                                    .testTag("recorder_start_stop_button")
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_lun_screen_record),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = if (isRecording) {
-                                        stringResource(R.string.overlay_record_stop_btn, formattedTimer).uppercase()
-                                    } else {
-                                        stringResource(R.string.recorder_start_button).uppercase()
-                                    },
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-
-                            FilledTonalButton(
-                                onClick = onTakeScreenshot,
-                                shape = TacticalButtonShape,
-                                modifier = Modifier
-                                    .weight(0.9f)
-                                    .height(48.dp)
-                                    .testTag("recorder_screenshot_button")
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_lun_screenshot),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(17.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = stringResource(R.string.overlay_screenshot_btn).uppercase(),
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = stringResource(R.string.recorder_overlay_shortcut_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            FilledTonalButton(
-                                onClick = onToggleFloatingOverlay,
-                                shape = TacticalOptionShape,
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                modifier = Modifier.testTag("recorder_toggle_overlay_button")
+                                    .clip(TacticalTileShape)
+                                    .background(activeRed)
+                                    .padding(horizontal = 7.dp, vertical = 2.dp)
                             ) {
                                 Text(
-                                    text = if (isFloatingOverlayActive) {
-                                        stringResource(R.string.recorder_overlay_active_btn).uppercase()
-                                    } else {
-                                        stringResource(R.string.recorder_overlay_enable_btn).uppercase()
-                                    },
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold
+                                    text = "REC ${formatElapsedSeconds(recordingElapsedSeconds)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    fontSize = 10.sp
                                 )
                             }
                         }
                     }
+
+                    Text(
+                        text = "$audioShortLabel • $videoSummaryLabel",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(TacticalTileShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                        .border(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                            shape = TacticalTileShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.ExpandMore,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .rotate(mainArrowRotation)
+                    )
                 }
             }
 
-            // 2. AUDIO SOURCE CONFIGURATION CARD
-            item {
-                LunTacticalCard(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    accentColor = MaterialTheme.colorScheme.primary,
-                    chamferDp = 16.dp,
-                    modifier = Modifier.fillMaxWidth()
+            AnimatedVisibility(
+                visible = mainExpanded,
+                enter = expandVertically(animationSpec = tween(220)) + fadeIn(animationSpec = tween(180)),
+                exit = shrinkVertically(animationSpec = tween(200)) + fadeOut(animationSpec = tween(150))
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = "[ AUDIO MATRIX // SUMBER SUARA ]",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = stringResource(R.string.recorder_audio_section_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = stringResource(R.string.recorder_audio_section_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                    )
 
-                        if (preferences.recorderAudioSource != RecorderAudioSource.MUTE &&
-                            !permissions.hasRecordAudioPermission
+                    // SYMMETRICAL 2-COLUMN QUICK ACTION BUTTONS (Start/Stop Record & Screenshot)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Button(
+                            onClick = onToggleRecording,
+                            shape = TacticalTileShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isRecording) activeRed else MaterialTheme.colorScheme.primary,
+                                contentColor = if (isRecording) Color.White else MaterialTheme.colorScheme.onPrimary
+                            ),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                                .testTag("recorder_primary_action_button")
                         ) {
-                            Surface(
-                                shape = TacticalOptionShape,
-                                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.75f),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                            Icon(
+                                imageVector = if (isRecording) Icons.Filled.Stop else Icons.Filled.FiberManualRecord,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = if (isRecording) {
+                                    stringResource(
+                                        R.string.overlay_record_stop_btn,
+                                        formatElapsedSeconds(recordingElapsedSeconds)
+                                    ).uppercase()
+                                } else {
+                                    stringResource(R.string.recorder_start_button).uppercase()
+                                },
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        FilledTonalButton(
+                            onClick = onTakeScreenshot,
+                            shape = TacticalTileShape,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                                .testTag("recorder_quick_screenshot_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.CameraAlt,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.overlay_screenshot_btn).uppercase(),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    // SUB-SECTION 1: AUDIO SOURCE (Collapsible with Arrow)
+                    CollapsibleSubPanel(
+                        title = stringResource(R.string.recorder_audio_section_title),
+                        badgeText = audioShortLabel.uppercase(),
+                        icon = when (preferences.recorderAudioSource) {
+                            RecorderAudioSource.INTERNAL_AND_MIC -> Icons.Filled.Mic
+                            RecorderAudioSource.INTERNAL_ONLY -> Icons.Filled.VolumeUp
+                            RecorderAudioSource.MIC_ONLY -> Icons.Filled.Mic
+                            RecorderAudioSource.MUTE -> Icons.Filled.VolumeOff
+                        },
+                        expanded = audioExpanded,
+                        onToggle = { audioExpanded = !audioExpanded },
+                        testTag = "recorder_subpanel_audio"
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            val needsMicPerm = preferences.recorderAudioSource != RecorderAudioSource.MUTE &&
+                                !permissions.hasRecordAudioPermission
+
+                            if (needsMicPerm) {
+                                Surface(
+                                    shape = TacticalTileShape,
+                                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.78f),
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = stringResource(R.string.recorder_mic_perm_needed_title),
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onErrorContainer
+                                    Row(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.MicOff,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onErrorContainer,
+                                            modifier = Modifier.size(20.dp)
                                         )
-                                        Text(
-                                            text = stringResource(R.string.recorder_mic_perm_needed_desc),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onErrorContainer
-                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = stringResource(R.string.recorder_mic_perm_needed_title),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onErrorContainer
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.recorder_mic_perm_needed_desc),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onErrorContainer
+                                            )
+                                        }
+                                        Button(
+                                            onClick = onRequestAudioPermission,
+                                            shape = TacticalTileShape,
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                            modifier = Modifier.testTag("recorder_grant_mic_button")
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.perm_grant_action).uppercase(),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
                                     }
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Button(
-                                        onClick = onRequestAudioPermission,
-                                        shape = TacticalOptionShape,
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                        modifier = Modifier.testTag("recorder_grant_mic_button")
+                                }
+                            }
+
+                            // 2x2 SYMMETRICAL GRID FOR AUDIO SOURCES
+                            val audioItems = listOf(
+                                AudioGridOption(
+                                    source = RecorderAudioSource.INTERNAL_AND_MIC,
+                                    title = stringResource(R.string.recorder_audio_both_title),
+                                    shortBadge = "GAME + MIC",
+                                    icon = Icons.Filled.Mic,
+                                    tag = "audio_source_both"
+                                ),
+                                AudioGridOption(
+                                    source = RecorderAudioSource.INTERNAL_ONLY,
+                                    title = stringResource(R.string.recorder_audio_internal_title),
+                                    shortBadge = "INTERNAL",
+                                    icon = Icons.Filled.VolumeUp,
+                                    tag = "audio_source_internal"
+                                ),
+                                AudioGridOption(
+                                    source = RecorderAudioSource.MIC_ONLY,
+                                    title = stringResource(R.string.recorder_audio_mic_title),
+                                    shortBadge = "MIC ONLY",
+                                    icon = Icons.Filled.Mic,
+                                    tag = "audio_source_mic"
+                                ),
+                                AudioGridOption(
+                                    source = RecorderAudioSource.MUTE,
+                                    title = stringResource(R.string.recorder_audio_mute_title),
+                                    shortBadge = "MUTE",
+                                    icon = Icons.Filled.VolumeOff,
+                                    tag = "audio_source_mute"
+                                )
+                            )
+
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                audioItems.chunked(2).forEach { rowItems ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        rowItems.forEach { option ->
+                                            SymmetricalAudioCard(
+                                                option = option,
+                                                selected = preferences.recorderAudioSource == option.source,
+                                                onClick = { onSelectAudioSource(option.source) },
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Active Audio Mode Description Box (Symmetrical full-width info bar)
+                            val selectedAudioDesc = when (preferences.recorderAudioSource) {
+                                RecorderAudioSource.INTERNAL_AND_MIC -> stringResource(R.string.recorder_audio_both_desc)
+                                RecorderAudioSource.INTERNAL_ONLY -> stringResource(R.string.recorder_audio_internal_desc)
+                                RecorderAudioSource.MIC_ONLY -> stringResource(R.string.recorder_audio_mic_desc)
+                                RecorderAudioSource.MUTE -> stringResource(R.string.recorder_audio_mute_desc)
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(TacticalTileShape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                                    .border(
+                                        width = 1.dp,
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                                        shape = TacticalTileShape
+                                    )
+                                    .padding(horizontal = 12.dp, vertical = 9.dp)
+                            ) {
+                                Text(
+                                    text = selectedAudioDesc,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            // Microphone Gain Slider when Mic is used
+                            val showMicGain = preferences.recorderAudioSource == RecorderAudioSource.INTERNAL_AND_MIC ||
+                                preferences.recorderAudioSource == RecorderAudioSource.MIC_ONLY
+
+                            AnimatedVisibility(visible = showMicGain) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(TacticalTileShape)
+                                        .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                                        .border(
+                                            width = 1.dp,
+                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                                            shape = TacticalTileShape
+                                        )
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = stringResource(R.string.perm_grant_action).uppercase(),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.Bold
+                                            text = stringResource(R.string.recorder_mic_gain_label),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(TacticalTileShape)
+                                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+                                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = "${preferences.recorderMicGainPercent}%",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
+
+                                    Slider(
+                                        value = preferences.recorderMicGainPercent.toFloat(),
+                                        onValueChange = { onChangeMicGain((it / 5f).roundToInt() * 5) },
+                                        valueRange = 50f..150f,
+                                        steps = 19,
+                                        colors = SliderDefaults.colors(
+                                            thumbColor = MaterialTheme.colorScheme.primary,
+                                            activeTrackColor = MaterialTheme.colorScheme.primary
+                                        ),
+                                        modifier = Modifier.testTag("recorder_mic_gain_slider")
+                                    )
+
+                                    Text(
+                                        text = stringResource(R.string.recorder_mic_gain_hint),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // SUB-SECTION 2: VIDEO QUALITY & ENCODER (Collapsible with Arrow)
+                    CollapsibleSubPanel(
+                        title = stringResource(R.string.recorder_video_section_title),
+                        badgeText = videoSummaryLabel,
+                        icon = Icons.Filled.HighQuality,
+                        expanded = videoExpanded,
+                        onToggle = { videoExpanded = !videoExpanded },
+                        testTag = "recorder_subpanel_video"
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            // RESOLUTION (3 Equal Columns)
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = stringResource(R.string.recorder_resolution_label).uppercase(),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    listOf(
+                                        Triple(RecorderResolution.RES_720P, "720P HD", "Safe"),
+                                        Triple(RecorderResolution.RES_1080P, "1080P FHD", "Sharp"),
+                                        Triple(RecorderResolution.RES_NATIVE, "NATIVE", "1:1")
+                                    ).forEach { (res, mainText, subText) ->
+                                        SymmetricalSegmentButton(
+                                            title = mainText,
+                                            subtitle = subText,
+                                            selected = preferences.recorderResolution == res,
+                                            onClick = { onSelectResolution(res) },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .testTag("recorder_res_${res.name.lowercase()}")
+                                        )
+                                    }
+                                }
+                            }
+
+                            // FRAME RATE (2 Equal Columns)
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = stringResource(R.string.recorder_fps_label).uppercase(),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    listOf(
+                                        Triple(RecorderFps.FPS_30, "30 FPS", "Standard"),
+                                        Triple(RecorderFps.FPS_60, "60 FPS", "Ultra Smooth")
+                                    ).forEach { (fpsOption, titleText, subText) ->
+                                        SymmetricalSegmentButton(
+                                            title = titleText,
+                                            subtitle = subText,
+                                            selected = preferences.recorderFps == fpsOption,
+                                            onClick = { onSelectFps(fpsOption) },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .testTag("recorder_fps_${fpsOption.fps}")
+                                        )
+                                    }
+                                }
+                            }
+
+                            // BITRATE (4 Equal Columns)
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.recorder_bitrate_label).uppercase(),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            R.string.recorder_bitrate_estimate,
+                                            ((preferences.recorderBitrate.bps / 1_000_000) * 7.5f).roundToInt()
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    RecorderBitrate.entries.forEach { bitrateOption ->
+                                        val mbpsVal = bitrateOption.bps / 1_000_000
+                                        SymmetricalSegmentButton(
+                                            title = "$mbpsVal",
+                                            subtitle = "Mbps",
+                                            selected = preferences.recorderBitrate == bitrateOption,
+                                            onClick = { onSelectBitrate(bitrateOption) },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .testTag("recorder_bitrate_$mbpsVal")
                                         )
                                     }
                                 }
                             }
                         }
+                    }
 
-                        AudioSourceOptionTile(
-                            title = stringResource(R.string.recorder_audio_both_title),
-                            subtitle = stringResource(R.string.recorder_audio_both_desc),
-                            badge = "GAME + MIC",
-                            icon = Icons.Filled.Mic,
-                            selected = preferences.recorderAudioSource == RecorderAudioSource.INTERNAL_AND_MIC,
-                            onClick = { onSelectAudioSource(RecorderAudioSource.INTERNAL_AND_MIC) },
-                            testTag = "audio_source_both"
-                        )
-
-                        AudioSourceOptionTile(
-                            title = stringResource(R.string.recorder_audio_internal_title),
-                            subtitle = stringResource(R.string.recorder_audio_internal_desc),
-                            badge = "INTERNAL",
-                            icon = Icons.Filled.VolumeUp,
-                            selected = preferences.recorderAudioSource == RecorderAudioSource.INTERNAL_ONLY,
-                            onClick = { onSelectAudioSource(RecorderAudioSource.INTERNAL_ONLY) },
-                            testTag = "audio_source_internal"
-                        )
-
-                        AudioSourceOptionTile(
-                            title = stringResource(R.string.recorder_audio_mic_title),
-                            subtitle = stringResource(R.string.recorder_audio_mic_desc),
-                            badge = "MIC ONLY",
-                            icon = Icons.Filled.Mic,
-                            selected = preferences.recorderAudioSource == RecorderAudioSource.MIC_ONLY,
-                            onClick = { onSelectAudioSource(RecorderAudioSource.MIC_ONLY) },
-                            testTag = "audio_source_mic"
-                        )
-
-                        AudioSourceOptionTile(
-                            title = stringResource(R.string.recorder_audio_mute_title),
-                            subtitle = stringResource(R.string.recorder_audio_mute_desc),
-                            badge = "MUTE",
-                            icon = Icons.Filled.MicOff,
-                            selected = preferences.recorderAudioSource == RecorderAudioSource.MUTE,
-                            onClick = { onSelectAudioSource(RecorderAudioSource.MUTE) },
-                            testTag = "audio_source_mute"
-                        )
-
-                        if (preferences.recorderAudioSource == RecorderAudioSource.INTERNAL_AND_MIC ||
-                            preferences.recorderAudioSource == RecorderAudioSource.MIC_ONLY
-                        ) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                    // SUB-SECTION 3: RECENT RECORDINGS GALLERY (Collapsible with Arrow)
+                    CollapsibleSubPanel(
+                        title = stringResource(R.string.recorder_gallery_title),
+                        badgeText = "${recordedVideos.size} VIDEO",
+                        icon = Icons.Filled.VideoLibrary,
+                        expanded = galleryExpanded,
+                        onToggle = { galleryExpanded = !galleryExpanded },
+                        testTag = "recorder_subpanel_gallery"
+                    ) {
+                        if (recordedVideos.isEmpty()) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Text(
-                                    text = stringResource(R.string.recorder_mic_gain_label),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold
+                                Icon(
+                                    imageVector = Icons.Filled.Videocam,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(28.dp)
                                 )
                                 Text(
-                                    text = "${preferences.recorderMicGainPercent}%",
-                                    style = TelemetryNumberSmall,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    text = stringResource(R.string.recorder_gallery_empty_title),
+                                    style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold
                                 )
-                            }
-                            Slider(
-                                value = preferences.recorderMicGainPercent.toFloat(),
-                                onValueChange = { onChangeMicGain((it / 5f).roundToInt() * 5) },
-                                valueRange = 50f..150f,
-                                modifier = Modifier.testTag("recorder_mic_gain_slider")
-                            )
-                            Text(
-                                text = stringResource(R.string.recorder_mic_gain_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
-
-            // 3. VIDEO QUALITY CONFIGURATION CARD (RESOLUTION, FPS, BITRATE)
-            item {
-                val estMbPerMinute = ((preferences.recorderBitrate.bps / 8f) * 60f / (1024f * 1024f)).roundToInt()
-                LunTacticalCard(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    accentColor = MaterialTheme.colorScheme.secondary,
-                    chamferDp = 16.dp,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text(
-                            text = "[ VIDEO ENCODER // KUALITAS REKAMAN ]",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.secondary,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = stringResource(R.string.recorder_video_section_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        // Resolution
-                        Text(
-                            text = stringResource(R.string.recorder_resolution_label),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(
-                                RecorderResolution.RES_720P to stringResource(R.string.recorder_res_720p),
-                                RecorderResolution.RES_1080P to stringResource(R.string.recorder_res_1080p),
-                                RecorderResolution.RES_NATIVE to stringResource(R.string.recorder_res_native)
-                            ).forEach { (res, label) ->
-                                FilterChip(
-                                    selected = preferences.recorderResolution == res,
-                                    onClick = { onSelectResolution(res) },
-                                    shape = TacticalOptionShape,
-                                    label = { Text(label) },
-                                    modifier = Modifier.testTag("recorder_res_${res.name}")
+                                Text(
+                                    text = stringResource(R.string.recorder_gallery_empty_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
                                 )
                             }
-                        }
-
-                        // Frame rate
-                        Text(
-                            text = stringResource(R.string.recorder_fps_label),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            RecorderFps.entries.forEach { fpsItem ->
-                                FilterChip(
-                                    selected = preferences.recorderFps == fpsItem,
-                                    onClick = { onSelectFps(fpsItem) },
-                                    shape = TacticalOptionShape,
-                                    label = { Text("${fpsItem.fps} FPS") },
-                                    modifier = Modifier.testTag("recorder_fps_${fpsItem.fps}")
-                                )
-                            }
-                        }
-
-                        // Bitrate
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = stringResource(R.string.recorder_bitrate_label),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = stringResource(R.string.recorder_bitrate_estimate, estMbPerMinute),
-                                style = TelemetryNumberSmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            RecorderBitrate.entries.forEach { br ->
-                                FilterChip(
-                                    selected = preferences.recorderBitrate == br,
-                                    onClick = { onSelectBitrate(br) },
-                                    shape = TacticalOptionShape,
-                                    label = { Text(br.mbpsLabel) },
-                                    modifier = Modifier.testTag("recorder_bitrate_${br.name}")
-                                )
+                        } else {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                recordedVideos.take(8).forEach { video ->
+                                    RecordedVideoCompactRow(
+                                        video = video,
+                                        onPlay = { onPlayVideo(video) },
+                                        onShare = { onShareVideo(video) },
+                                        onDelete = { onDeleteVideo(video) }
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
 
-            // 4. RECORDED VIDEOS GALLERY SECTION
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = "[ GALLERY // MOVIES/LUNBOOSTER ]",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = stringResource(R.string.recorder_gallery_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+private data class AudioGridOption(
+    val source: RecorderAudioSource,
+    val title: String,
+    val shortBadge: String,
+    val icon: ImageVector,
+    val tag: String
+)
+
+@Composable
+private fun CollapsibleSubPanel(
+    title: String,
+    badgeText: String,
+    icon: ImageVector,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    testTag: String,
+    content: @Composable () -> Unit
+) {
+    val arrowRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(200),
+        label = "${testTag}_arrow"
+    )
+
+    val borderColor = if (expanded) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+    } else {
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(TacticalBoxShape)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .border(1.dp, borderColor, TacticalBoxShape)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onToggle)
+                .padding(horizontal = 12.dp, vertical = 11.dp)
+                .testTag(testTag),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(TacticalTileShape)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(17.dp)
+                )
             }
 
-            if (recordedVideos.isEmpty()) {
-                item {
-                    LunTacticalCard(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        accentColor = MaterialTheme.colorScheme.outline,
-                        chamferDp = 14.dp,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(20.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_lun_screen_record),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.recorder_gallery_empty_title),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = stringResource(R.string.recorder_gallery_empty_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            } else {
-                items(recordedVideos, key = { it.id }) { item ->
-                    RecordedVideoCard(
-                        item = item,
-                        onPlay = { onPlayVideo(item) },
-                        onShare = { onShareVideo(item) },
-                        onDelete = { onDeleteVideo(item) }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Box(
+                modifier = Modifier
+                    .clip(TacticalTileShape)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                    .border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+                        shape = TacticalTileShape
                     )
-                }
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = badgeText,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontSize = 10.sp,
+                    maxLines = 1
+                )
             }
 
-            item { Spacer(modifier = Modifier.height(12.dp)) }
+            Icon(
+                imageVector = Icons.Filled.ExpandMore,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .size(20.dp)
+                    .rotate(arrowRotation)
+            )
+        }
+
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(animationSpec = tween(200)) + fadeIn(animationSpec = tween(160)),
+            exit = shrinkVertically(animationSpec = tween(180)) + fadeOut(animationSpec = tween(130))
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                )
+                content()
+            }
         }
     }
 }
 
 @Composable
-private fun AudioSourceOptionTile(
-    title: String,
-    subtitle: String,
-    badge: String,
-    icon: ImageVector,
+private fun SymmetricalAudioCard(
+    option: AudioGridOption,
     selected: Boolean,
     onClick: () -> Unit,
-    testTag: String
+    modifier: Modifier = Modifier
 ) {
+    val containerColor = if (selected) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLowest
+    }
+
     val borderColor = if (selected) {
         MaterialTheme.colorScheme.primary
     } else {
-        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
     }
-    val containerColor = if (selected) {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+
+    Column(
+        modifier = modifier
+            .heightIn(min = 78.dp)
+            .clip(TacticalTileShape)
+            .background(containerColor)
+            .border(
+                width = if (selected) 1.5.dp else 1.dp,
+                color = borderColor,
+                shape = TacticalTileShape
+            )
+            .clickable(onClick = onClick)
+            .padding(10.dp)
+            .testTag(option.tag),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(TacticalTileShape)
+                    .background(
+                        if (selected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = option.icon,
+                    contentDescription = null,
+                    tint = if (selected) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+
+            if (selected) {
+                Box(
+                    modifier = Modifier
+                        .size(18.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(12.dp)
+                    )
+                }
+            } else {
+                Text(
+                    text = option.shortBadge,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Text(
+            text = option.title,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+            color = if (selected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            lineHeight = 14.sp
+        )
+    }
+}
+
+@Composable
+private fun SymmetricalSegmentButton(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val bg = if (selected) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
     } else {
-        MaterialTheme.colorScheme.surfaceContainer
+        MaterialTheme.colorScheme.surfaceContainerLowest
     }
+    val border = if (selected) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+    }
+
+    Column(
+        modifier = modifier
+            .height(54.dp)
+            .clip(TacticalTileShape)
+            .background(bg)
+            .border(
+                width = if (selected) 1.5.dp else 1.dp,
+                color = border,
+                shape = TacticalTileShape
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.ExtraBold,
+            color = if (selected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            fontSize = 10.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun RecordedVideoCompactRow(
+    video: RecordedVideoItem,
+    onPlay: () -> Unit,
+    onShare: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val dateFormatter = rememberSaveable {
+        SimpleDateFormat("dd MMM • HH:mm", Locale.getDefault())
+    }
+    val formattedDate = dateFormatter.format(Date(video.dateAddedSec * 1000L))
+    val sizeMb = String.format(Locale.US, "%.1f MB", video.sizeBytes / (1024f * 1024f))
+    val durationLabel = formatElapsedSeconds((video.durationMs / 1000L).toInt())
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(TacticalOptionShape)
-            .background(containerColor)
-            .border(1.2.dp, borderColor, TacticalOptionShape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 11.dp)
-            .testTag(testTag),
+            .clip(TacticalTileShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                shape = TacticalTileShape
+            )
+            .clickable(onClick = onPlay)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(38.dp)
-                .clip(TacticalOptionShape)
-                .background(
-                    if (selected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.surfaceContainerHighest
-                ),
+                .size(36.dp)
+                .clip(TacticalTileShape)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-
-        Column(modifier = Modifier.weight(1f)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Surface(
-                    shape = CutCornerShape(topStart = 5.dp, topEnd = 1.dp, bottomEnd = 5.dp, bottomStart = 1.dp),
-                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer
-                ) {
-                    Text(
-                        text = badge,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        if (selected) {
-            Icon(
-                imageVector = Icons.Filled.Check,
+                imageVector = Icons.Filled.PlayArrow,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(20.dp)
             )
         }
-    }
-}
 
-@Composable
-private fun RecordedVideoCard(
-    item: RecordedVideoItem,
-    onPlay: () -> Unit,
-    onShare: () -> Unit,
-    onDelete: () -> Unit
-) {
-    val sizeMb = item.sizeBytes / (1024f * 1024f)
-    val durationSec = (item.durationMs / 1000L).toInt().coerceAtLeast(0)
-    val durationStr = formatTimerSeconds(durationSec)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = video.displayName,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "$durationLabel • $sizeMb • $formattedDate",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
 
-    LunTacticalCard(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        accentColor = MaterialTheme.colorScheme.primary,
-        chamferDp = 14.dp,
-        onClick = onPlay,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        IconButton(
+            onClick = onShare,
+            modifier = Modifier.size(34.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(TacticalOptionShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.PlayArrow,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
+            Icon(
+                imageVector = Icons.Filled.Share,
+                contentDescription = stringResource(R.string.recorder_share_video),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(17.dp)
+            )
+        }
 
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.displayName,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = String.format(Locale.US, "%s • %.1f MB", durationStr, sizeMb),
-                    style = TelemetryNumberSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-
-            FilledTonalIconButton(
-                onClick = onShare,
-                shape = TacticalOptionShape,
-                modifier = Modifier.size(36.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Share,
-                    contentDescription = stringResource(R.string.recorder_share_video),
-                    modifier = Modifier.size(17.dp)
-                )
-            }
-
-            FilledTonalIconButton(
-                onClick = onDelete,
-                shape = TacticalOptionShape,
-                modifier = Modifier.size(36.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.DeleteOutline,
-                    contentDescription = stringResource(R.string.recorder_delete_video),
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+        IconButton(
+            onClick = onDelete,
+            modifier = Modifier.size(34.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Filled.DeleteOutline,
+                contentDescription = stringResource(R.string.recorder_delete_video),
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(17.dp)
+            )
         }
     }
 }
 
-private fun formatTimerSeconds(seconds: Int): String {
-    val mins = seconds / 60
-    val secs = seconds % 60
+private fun formatElapsedSeconds(totalSeconds: Int): String {
+    val mins = (totalSeconds / 60).coerceAtLeast(0)
+    val secs = (totalSeconds % 60).coerceAtLeast(0)
     return String.format(Locale.US, "%02d:%02d", mins, secs)
 }
