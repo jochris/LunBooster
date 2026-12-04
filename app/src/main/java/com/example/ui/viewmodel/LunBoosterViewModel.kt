@@ -577,8 +577,6 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
                 brightnessLocked = boostEngine.setBrightnessLock(true, profile.targetBrightnessPercent)
             }
 
-            boostEngine.potatoGfxEngine.applyPotatoGfxForGame(profile)
-
             var overlayStarted = false
             if (profile.launchFloatingOverlay && boostEngine.hasOverlayPermission()) {
                 FloatingBoosterService.start(appContext)
@@ -602,48 +600,6 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
 
             boostEngine.launchGame(profile.packageName)
         }
-    }
-
-    fun togglePotatoBurikMode(profile: GameProfileEntity) {
-        viewModelScope.launch {
-            val currentlyBurik = boostEngine.potatoGfxEngine.isPotatoModeProfile(profile)
-            val updated = if (currentlyBurik) {
-                profile.copy(
-                    genrePreset = GameGenrePreset.CUSTOM.name,
-                    graphicsPreset = com.example.data.model.GraphicsPreset.SMOOTH.name,
-                    resolutionScalePercent = 85
-                )
-            } else {
-                boostEngine.applyGenrePreset(profile, GameGenrePreset.POTATO_BURIK, _telemetry.value)
-            }
-            repository.upsertGameProfile(updated)
-            val report = boostEngine.potatoGfxEngine.applyPotatoGfxForGame(updated)
-            _snackbarMessage.value = if (!currentlyBurik) {
-                appContext.getString(
-                    R.string.potato_mode_enabled_toast,
-                    updated.displayName,
-                    report.scalePercent,
-                    report.targetWidth,
-                    report.targetHeight,
-                    report.gpuLoadReductionPercent
-                )
-            } else {
-                appContext.getString(R.string.potato_mode_disabled_toast, updated.displayName)
-            }
-        }
-    }
-
-    fun buildPotatoReport(profile: GameProfileEntity) =
-        boostEngine.potatoGfxEngine.buildReport(profile)
-
-    fun copyPotatoAdbCommand(profile: GameProfileEntity) {
-        boostEngine.potatoGfxEngine.copyAdbDownscaleCommand(profile)
-        _snackbarMessage.value = appContext.getString(R.string.potato_adb_copied_toast)
-    }
-
-    fun copyPotatoResetCommand(profile: GameProfileEntity) {
-        boostEngine.potatoGfxEngine.copyAdbResetCommand(profile.packageName)
-        _snackbarMessage.value = appContext.getString(R.string.potato_adb_reset_copied_toast)
     }
 
     fun toggleQuickChatApp(app: QuickChatAppEntity, enabled: Boolean) {

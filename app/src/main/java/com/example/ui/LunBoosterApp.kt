@@ -358,10 +358,6 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                                 onApplyGenrePreset = remember(viewModel) {
                                     { profile, preset -> viewModel.applyGenrePreset(profile, preset) }
                                 },
-                                onTogglePotatoMode = remember(viewModel) { { viewModel.togglePotatoBurikMode(it) } },
-                                onBuildPotatoReport = remember(viewModel) { { viewModel.buildPotatoReport(it) } },
-                                onCopyPotatoAdbCommand = remember(viewModel) { { viewModel.copyPotatoAdbCommand(it) } },
-                                onCopyPotatoResetCommand = remember(viewModel) { { viewModel.copyPotatoResetCommand(it) } },
                                 onLaunchGame = remember(viewModel) { { viewModel.launchGameWithProfile(it) } }
                             )
                         }

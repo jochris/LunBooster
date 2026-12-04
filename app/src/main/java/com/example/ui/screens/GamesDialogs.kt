@@ -54,18 +54,8 @@ import com.example.data.model.GameGenrePreset
 import com.example.data.model.GraphicsPreset
 import com.example.data.model.InstalledAppInfo
 import com.example.data.model.PerformanceMode
-import com.example.system.PotatoDownscaleReport
 import com.example.ui.components.AppIconThumbnail
 import com.example.ui.theme.TelemetryNumberSmall
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.shape.CutCornerShape
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Restore
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.sp
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -74,16 +64,11 @@ internal fun GameProfileEditorSheet(
     onDismiss: () -> Unit,
     onAutoRecommend: (GameProfileEntity) -> GameProfileEntity,
     onApplyGenrePreset: (GameProfileEntity, GameGenrePreset) -> GameProfileEntity,
-    onBuildPotatoReport: (GameProfileEntity) -> PotatoDownscaleReport? = { null },
-    onCopyPotatoAdbCommand: (GameProfileEntity) -> Unit = {},
-    onCopyPotatoResetCommand: (GameProfileEntity) -> Unit = {},
     onSave: (GameProfileEntity) -> Unit,
     onRemove: () -> Unit
 ) {
     var draft by remember(initial) { mutableStateOf(initial) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val potatoAmber = Color(0xFFFFB830)
-    val report = remember(draft) { onBuildPotatoReport(draft) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -124,7 +109,6 @@ internal fun GameProfileEditorSheet(
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
-                    GameGenrePreset.POTATO_BURIK to R.string.preset_potato_burik,
                     GameGenrePreset.MOBA_PING to R.string.preset_moba,
                     GameGenrePreset.HEAVY_OPEN_WORLD to R.string.preset_heavy,
                     GameGenrePreset.CASUAL_SAVER to R.string.preset_casual
@@ -177,22 +161,14 @@ internal fun GameProfileEditorSheet(
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
-                    GraphicsPreset.ULTRA_POTATO to (R.string.graphics_ultra_potato to 40),
-                    GraphicsPreset.POTATO_BURIK to (R.string.graphics_potato_burik to 50),
-                    GraphicsPreset.SMOOTH to (R.string.graphics_smooth to 75),
-                    GraphicsPreset.BALANCED to (R.string.graphics_balanced to 90),
-                    GraphicsPreset.HD to (R.string.graphics_hd to 100),
-                    GraphicsPreset.AUTO to (R.string.graphics_auto to 85)
-                ).forEach { (preset, pair) ->
-                    val (resId, recommendedScale) = pair
+                    GraphicsPreset.AUTO to R.string.graphics_auto,
+                    GraphicsPreset.SMOOTH to R.string.graphics_smooth,
+                    GraphicsPreset.BALANCED to R.string.graphics_balanced,
+                    GraphicsPreset.HD to R.string.graphics_hd
+                ).forEach { (preset, resId) ->
                     FilterChip(
                         selected = draft.graphicsPreset == preset.name,
-                        onClick = {
-                            draft = draft.copy(
-                                graphicsPreset = preset.name,
-                                resolutionScalePercent = recommendedScale
-                            )
-                        },
+                        onClick = { draft = draft.copy(graphicsPreset = preset.name) },
                         label = { Text(stringResource(resId)) }
                     )
                 }
@@ -217,158 +193,20 @@ internal fun GameProfileEditorSheet(
                 style = MaterialTheme.typography.titleSmall
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(
-                    40 to "40% (Ultra Burik)",
-                    50 to "50% (Burik FPS+)",
-                    60 to "60% (Low)",
-                    75 to "75%",
-                    85 to "85%",
-                    100 to "100% (Native)"
-                ).forEach { (scale, labelText) ->
+                listOf(75, 85, 90, 100).forEach { scale ->
                     FilterChip(
                         selected = draft.resolutionScalePercent == scale,
-                        onClick = {
-                            val updatedGfx = when {
-                                scale <= 40 -> GraphicsPreset.ULTRA_POTATO.name
-                                scale <= 60 -> GraphicsPreset.POTATO_BURIK.name
-                                scale <= 75 -> GraphicsPreset.SMOOTH.name
-                                scale < 100 -> GraphicsPreset.BALANCED.name
-                                else -> GraphicsPreset.HD.name
-                            }
-                            draft = draft.copy(
-                                resolutionScalePercent = scale,
-                                graphicsPreset = updatedGfx
-                            )
-                        },
-                        label = { Text(labelText) }
+                        onClick = { draft = draft.copy(resolutionScalePercent = scale) },
+                        label = { Text("$scale%") }
                     )
                 }
             }
 
-            // POTATO GFX ENGINE & DOWNSCALE CALCULATOR CARD
-            val tacticalShape = CutCornerShape(topStart = 10.dp, bottomEnd = 10.dp)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(tacticalShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                    .border(
-                        width = 1.dp,
-                        color = if (draft.resolutionScalePercent < 75) potatoAmber.copy(alpha = 0.7f)
-                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                        shape = tacticalShape
-                    )
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_lun_graphics_magic),
-                            contentDescription = null,
-                            tint = potatoAmber,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.potato_engine_card_title).uppercase(),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = potatoAmber
-                        )
-                    }
-                    if (report != null) {
-                        Box(
-                            modifier = Modifier
-                                .clip(CutCornerShape(topStart = 6.dp, bottomEnd = 6.dp))
-                                .background(potatoAmber.copy(alpha = 0.18f))
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                        ) {
-                            Text(
-                                text = "-${report.gpuLoadReductionPercent}% BEBAN GPU",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = potatoAmber,
-                                fontSize = 10.sp
-                            )
-                        }
-                    }
-                }
-
-                if (report != null) {
-                    Text(
-                        text = stringResource(
-                            R.string.potato_engine_resolution_readout,
-                            report.nativeWidth,
-                            report.nativeHeight,
-                            report.targetWidth,
-                            report.targetHeight,
-                            report.scalePercent
-                        ),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-
-                Text(
-                    text = stringResource(R.string.potato_engine_card_desc),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilledTonalButton(
-                        onClick = { onCopyPotatoAdbCommand(draft) },
-                        shape = CutCornerShape(topStart = 8.dp, bottomEnd = 8.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("copy_potato_adb_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.ContentCopy,
-                            contentDescription = null,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.potato_copy_adb_btn),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    TextButton(
-                        onClick = { onCopyPotatoResetCommand(draft) },
-                        shape = CutCornerShape(topStart = 8.dp, bottomEnd = 8.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        modifier = Modifier.testTag("copy_potato_reset_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Restore,
-                            contentDescription = null,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = stringResource(R.string.potato_reset_adb_btn),
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
-                }
-            }
+            Text(
+                text = stringResource(R.string.advisor_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
             ProfileSwitchRow(
                 label = stringResource(R.string.profile_focus_toggle),
