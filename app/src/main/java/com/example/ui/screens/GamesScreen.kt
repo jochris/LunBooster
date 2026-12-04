@@ -63,10 +63,13 @@ import com.example.data.model.GameGenrePreset
 import com.example.data.model.GraphicsPreset
 import com.example.data.model.InstalledAppInfo
 import com.example.data.model.PerformanceMode
+import com.example.system.PotatoDownscaleReport
 import com.example.ui.components.AppIconThumbnail
 import com.example.ui.components.LunTacticalCard
 import com.example.ui.theme.TelemetryNumberSmall
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.border
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -78,6 +81,10 @@ fun GamesScreen(
     onRemoveProfile: (String) -> Unit,
     onComputeRecommendation: (GameProfileEntity) -> GameProfileEntity,
     onApplyGenrePreset: (GameProfileEntity, GameGenrePreset) -> GameProfileEntity,
+    onTogglePotatoMode: (GameProfileEntity) -> Unit = {},
+    onBuildPotatoReport: (GameProfileEntity) -> PotatoDownscaleReport? = { null },
+    onCopyPotatoAdbCommand: (GameProfileEntity) -> Unit = {},
+    onCopyPotatoResetCommand: (GameProfileEntity) -> Unit = {},
     onLaunchGame: (GameProfileEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -187,6 +194,7 @@ fun GamesScreen(
                     GameProfileCard(
                         profile = profile,
                         onConfigure = { editingProfile = profile },
+                        onTogglePotato = { onTogglePotatoMode(profile) },
                         onLaunch = { onLaunchGame(profile) }
                     )
                 }
@@ -202,6 +210,9 @@ fun GamesScreen(
             onDismiss = { editingProfile = null },
             onAutoRecommend = onComputeRecommendation,
             onApplyGenrePreset = onApplyGenrePreset,
+            onBuildPotatoReport = onBuildPotatoReport,
+            onCopyPotatoAdbCommand = onCopyPotatoAdbCommand,
+            onCopyPotatoResetCommand = onCopyPotatoResetCommand,
             onSave = { updated ->
                 onSaveProfile(updated)
                 editingProfile = null
@@ -231,24 +242,37 @@ fun GamesScreen(
 private fun GameProfileCard(
     profile: GameProfileEntity,
     onConfigure: () -> Unit,
+    onTogglePotato: () -> Unit,
     onLaunch: () -> Unit
 ) {
+    val isPotatoActive = profile.resolutionScalePercent < 75 ||
+        profile.graphicsPreset == GraphicsPreset.POTATO_BURIK.name ||
+        profile.graphicsPreset == GraphicsPreset.ULTRA_POTATO.name
+
     val perfLabel = when (profile.performanceMode) {
         PerformanceMode.PERFORMANCE.name -> stringResource(R.string.mode_performance)
         PerformanceMode.SAVER.name -> stringResource(R.string.mode_saver)
         else -> stringResource(R.string.mode_balanced)
     }
 
-    val perfAccent = when (profile.performanceMode) {
-        PerformanceMode.PERFORMANCE.name -> MaterialTheme.colorScheme.primary
-        PerformanceMode.SAVER.name -> MaterialTheme.colorScheme.tertiary
+    val potatoAmber = Color(0xFFFFB830)
+    val perfAccent = when {
+        isPotatoActive -> potatoAmber
+        profile.performanceMode == PerformanceMode.PERFORMANCE.name -> MaterialTheme.colorScheme.primary
+        profile.performanceMode == PerformanceMode.SAVER.name -> MaterialTheme.colorScheme.tertiary
         else -> MaterialTheme.colorScheme.secondary
+    }
+
+    val gfxDisplay = when (profile.graphicsPreset) {
+        GraphicsPreset.POTATO_BURIK.name -> stringResource(R.string.graphics_potato_burik).uppercase()
+        GraphicsPreset.ULTRA_POTATO.name -> stringResource(R.string.graphics_ultra_potato).uppercase()
+        else -> profile.graphicsPreset
     }
 
     LunTacticalCard(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         accentColor = perfAccent,
-        active = profile.performanceMode == PerformanceMode.PERFORMANCE.name,
+        active = isPotatoActive || profile.performanceMode == PerformanceMode.PERFORMANCE.name,
         chamferDp = 16.dp,
         modifier = Modifier
             .fillMaxWidth()
@@ -277,7 +301,7 @@ private fun GameProfileCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "[ ${perfLabel.uppercase()} // ${profile.graphicsPreset} // ${profile.targetFps} FPS ]",
+                        text = "[ ${perfLabel.uppercase()} // $gfxDisplay (${profile.resolutionScalePercent}%) // ${profile.targetFps} FPS ]",
                         style = TelemetryNumberSmall,
                         color = perfAccent
                     )
@@ -295,6 +319,83 @@ private fun GameProfileCard(
                 }
             }
 
+            // 1-TAP POTATO / MODE GRAFIK BURIK QUICK BAR
+            val potatoShape = CutCornerShape(topStart = 8.dp, bottomEnd = 8.dp)
+            val pixelSavedPct = (100 - ((profile.resolutionScalePercent * profile.resolutionScalePercent) / 100)).coerceIn(0, 88)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(potatoShape)
+                    .background(
+                        if (isPotatoActive) potatoAmber.copy(alpha = 0.16f)
+                        else MaterialTheme.colorScheme.surfaceContainerLowest
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = if (isPotatoActive) potatoAmber.copy(alpha = 0.7f)
+                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                        shape = potatoShape
+                    )
+                    .clickable(onClick = onTogglePotato)
+                    .padding(horizontal = 12.dp, vertical = 9.dp)
+                    .testTag("toggle_potato_mode_${profile.packageName}"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_lun_graphics_magic),
+                        contentDescription = null,
+                        tint = if (isPotatoActive) potatoAmber else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Column {
+                        Text(
+                            text = if (isPotatoActive) {
+                                stringResource(
+                                    R.string.potato_card_active_title,
+                                    profile.resolutionScalePercent,
+                                    pixelSavedPct
+                                )
+                            } else {
+                                stringResource(R.string.potato_card_inactive_title)
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (isPotatoActive) potatoAmber else MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = stringResource(R.string.potato_card_subtitle),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 10.sp
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .clip(potatoShape)
+                        .background(
+                            if (isPotatoActive) potatoAmber
+                            else MaterialTheme.colorScheme.surfaceContainerHigh
+                        )
+                        .padding(horizontal = 9.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = if (isPotatoActive) "ON • ${profile.resolutionScalePercent}%" else "AKTIFKAN",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (isPotatoActive) Color(0xFF141824) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 10.sp
+                    )
+                }
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -305,6 +406,12 @@ private fun GameProfileCard(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.weight(1f)
                 ) {
+                    if (isPotatoActive) {
+                        MiniFeatureBadge(
+                            R.drawable.ic_lun_graphics_magic,
+                            stringResource(R.string.badge_potato_gfx, profile.resolutionScalePercent)
+                        )
+                    }
                     if (profile.totalPlaytimeMinutes > 0) {
                         val playLabel = if (profile.totalPlaytimeMinutes >= 60) {
                             stringResource(

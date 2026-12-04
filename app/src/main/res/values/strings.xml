@@ -330,5 +330,23 @@
     <string name="recorder_share_video">Share video</string>
     <string name="recorder_delete_video">Delete video</string>
     <string name="recorder_open_video_error">Unable to open video player</string>
+    <string name="preset_potato_burik">Potato / Low-Spec</string>
+    <string name="graphics_potato_burik">Potato Burik (50%)</string>
+    <string name="graphics_ultra_potato">Ultra Burik (40%)</string>
+    <string name="potato_card_active_title">Potato GFX Active (%1$d%% Scale • -%2$d%% GPU Load)</string>
+    <string name="potato_card_inactive_title">Potato GFX (Burik Mode for Low-Spec Phone)</string>
+    <string name="potato_card_subtitle">Lower game render resolution &amp; zero system animation overhead</string>
+    <string name="badge_potato_gfx">Burik %1$d%%</string>
+    <string name="potato_engine_card_title">Potato GFX Downscaler Engine</string>
+    <string name="potato_engine_resolution_readout">Native %1$dx%2$d → Render %3$dx%4$d (%5$d%% Scale)</string>
+    <string name="potato_engine_card_desc">Automatically applies Android GameManager downscaling on supported/rooted devices &amp; disables system animation overhead. For non-root phones, you can also copy the official Android 12+ Game Mode downscale command for Brevent/LADB.</string>
+    <string name="potato_copy_adb_btn">Copy Brevent / ADB Cmd</string>
+    <string name="potato_reset_adb_btn">Reset</string>
+    <string name="potato_overlay_short">Burik</string>
+    <string name="potato_no_game_toast">Add a game in the Games tab first</string>
+    <string name="potato_mode_enabled_toast">Potato GFX %1$s: %2$d%% (%3$dx%4$d • -%5$d%% GPU load)</string>
+    <string name="potato_mode_disabled_toast">Restored standard graphics for %1$s</string>
+    <string name="potato_adb_copied_toast">Android GameManager downscale command copied to clipboard</string>
+    <string name="potato_adb_reset_copied_toast">Graphics reset command copied to clipboard</string>
 </resources>
 
