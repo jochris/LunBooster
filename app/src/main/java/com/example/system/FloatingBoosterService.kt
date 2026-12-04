@@ -77,6 +77,12 @@ class FloatingBoosterService : Service() {
         private val _isRunning = MutableStateFlow(false)
         val isRunning: StateFlow<Boolean> = _isRunning.asStateFlow()
 
+        private val _isRecording = MutableStateFlow(false)
+        val isRecording: StateFlow<Boolean> = _isRecording.asStateFlow()
+
+        private val _recordingElapsedSeconds = MutableStateFlow(0)
+        val recordingElapsedSeconds: StateFlow<Int> = _recordingElapsedSeconds.asStateFlow()
+
         fun start(context: Context) {
             if (!Settings.canDrawOverlays(context)) return
             val intent = Intent(context, FloatingBoosterService::class.java).apply {
@@ -88,6 +94,13 @@ class FloatingBoosterService : Service() {
         fun stop(context: Context) {
             val intent = Intent(context, FloatingBoosterService::class.java).apply {
                 action = ACTION_STOP
+            }
+            context.startService(intent)
+        }
+
+        fun stopActiveRecording(context: Context) {
+            val intent = Intent(context, FloatingBoosterService::class.java).apply {
+                action = ACTION_STOP_RECORDING
             }
             context.startService(intent)
         }
@@ -193,6 +206,17 @@ class FloatingBoosterService : Service() {
         captureEngine = OverlayMediaCaptureEngine(applicationContext, serviceScope)
         thermalNotifier.ensureChannels()
 
+        serviceScope.launch {
+            captureEngine.isRecording.collect { rec ->
+                _isRecording.value = rec
+            }
+        }
+        serviceScope.launch {
+            captureEngine.recordingElapsedSeconds.collect { secs ->
+                _recordingElapsedSeconds.value = secs
+            }
+        }
+
         runCatching {
             ResourcesCompat.getFont(this, R.font.orbitron)?.let {
                 axgcDisplayTypeface = Typeface.create(it, Typeface.BOLD)
@@ -233,7 +257,7 @@ class FloatingBoosterService : Service() {
                 return START_STICKY
             }
             ACTION_MEDIA_PROJECTION_CANCELLED -> {
-                if (_isRunning.value && handleView == null && panelView == null) {
+                if (_isRunning.value && handleView == null && panelView == null && Settings.canDrawOverlays(this)) {
                     serviceScope.launch { showCollapsedHandle() }
                 }
                 return START_STICKY
@@ -250,7 +274,7 @@ class FloatingBoosterService : Service() {
                 }
                 if (resultCode == Activity.RESULT_OK && resultData != null) {
                     handleMediaProjectionGranted(mode, resultCode, resultData)
-                } else {
+                } else if (_isRunning.value && Settings.canDrawOverlays(this)) {
                     serviceScope.launch { showCollapsedHandle() }
                 }
                 return START_STICKY
@@ -295,6 +319,8 @@ class FloatingBoosterService : Service() {
 
     override fun onDestroy() {
         _isRunning.value = false
+        _isRecording.value = false
+        _recordingElapsedSeconds.value = 0
         if (captureEngine.isRecording.value) {
             captureEngine.stopRecording()
         }
@@ -309,9 +335,17 @@ class FloatingBoosterService : Service() {
     private fun promoteForegroundNotification(includeMediaProjection: Boolean) {
         val notification = buildForegroundNotification()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val hasAudioPerm = ContextCompat.checkSelfPermission(
+                this,
+                android.Manifest.permission.RECORD_AUDIO
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
             val type = if (includeMediaProjection) {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or
+                var mask = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+                if (hasAudioPerm) {
+                    mask = mask or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                }
+                mask
             } else {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
             }
@@ -319,12 +353,23 @@ class FloatingBoosterService : Service() {
                 startForeground(NOTIFICATION_ID, notification, type)
                 mediaProjectionForegroundActive = includeMediaProjection
             }.onFailure {
-                startForeground(
-                    NOTIFICATION_ID,
-                    notification,
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-                )
-                mediaProjectionForegroundActive = false
+                runCatching {
+                    val fallbackType = if (includeMediaProjection) {
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or
+                            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+                    } else {
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                    }
+                    startForeground(NOTIFICATION_ID, notification, fallbackType)
+                    mediaProjectionForegroundActive = includeMediaProjection
+                }.onFailure {
+                    startForeground(
+                        NOTIFICATION_ID,
+                        notification,
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                    )
+                    mediaProjectionForegroundActive = false
+                }
             }
         } else {
             startForeground(NOTIFICATION_ID, notification)
@@ -336,6 +381,7 @@ class FloatingBoosterService : Service() {
         when (mode) {
             ScreenCapturePermissionActivity.MODE_SCREENSHOT -> {
                 serviceScope.launch {
+                    val wasOverlayRunning = _isRunning.value
                     removeViews()
                     delay(240)
                     val res = captureEngine.captureScreenshot(resultCode, resultData)
@@ -355,21 +401,32 @@ class FloatingBoosterService : Service() {
                     if (!captureEngine.isRecording.value) {
                         promoteForegroundNotification(includeMediaProjection = false)
                     }
-                    showCollapsedHandle()
+                    if (wasOverlayRunning && Settings.canDrawOverlays(this@FloatingBoosterService)) {
+                        showCollapsedHandle()
+                    } else if (!captureEngine.isRecording.value && !wasOverlayRunning) {
+                        stopOverlayAndSelf()
+                    }
                 }
             }
             ScreenCapturePermissionActivity.MODE_RECORD -> {
                 serviceScope.launch {
-                    showCollapsedHandle()
+                    val prefs = prefsRepository.getSnapshot()
+                    if (_isRunning.value && Settings.canDrawOverlays(this@FloatingBoosterService)) {
+                        showCollapsedHandle()
+                    }
                     val res = captureEngine.startRecording(
                         resultCode = resultCode,
                         resultData = resultData,
+                        prefs = prefs,
                         onTick = { elapsed ->
                             updateRecordingUiState(elapsed)
                         },
                         onStoppedUnexpectedly = {
                             promoteForegroundNotification(includeMediaProjection = false)
                             updateRecordingUiState(0)
+                            if (!_isRunning.value) {
+                                stopOverlayAndSelf()
+                            }
                         }
                     )
                     res.onSuccess {
@@ -386,6 +443,9 @@ class FloatingBoosterService : Service() {
                             getString(R.string.overlay_capture_error),
                             Toast.LENGTH_SHORT
                         ).show()
+                        if (!_isRunning.value) {
+                            stopOverlayAndSelf()
+                        }
                     }
                 }
             }
@@ -402,6 +462,9 @@ class FloatingBoosterService : Service() {
                 getString(R.string.overlay_record_saved, savedName),
                 Toast.LENGTH_SHORT
             ).show()
+        }
+        if (!_isRunning.value) {
+            stopOverlayAndSelf()
         }
     }
 

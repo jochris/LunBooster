@@ -59,12 +59,14 @@ import com.example.ui.components.LunMechaBackdrop
 import com.example.ui.screens.BatteryScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.GamesScreen
+import com.example.ui.screens.RecorderScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.LunBoosterTheme
 import com.example.ui.viewmodel.LunBoosterViewModel
 
 const val ROUTE_DASHBOARD = "dashboard"
 const val ROUTE_GAMES = "games"
+const val ROUTE_RECORDER = "recorder"
 const val ROUTE_BATTERY = "battery"
 const val ROUTE_SETTINGS = "settings"
 
@@ -88,6 +90,12 @@ private val NAV_DESTINATIONS = listOf(
         labelRes = R.string.nav_games,
         iconRes = R.drawable.ic_lun_nav_games,
         testTag = "nav_games"
+    ),
+    NavDestination(
+        route = ROUTE_RECORDER,
+        labelRes = R.string.nav_recorder,
+        iconRes = R.drawable.ic_lun_nav_recorder,
+        testTag = "nav_recorder"
     ),
     NavDestination(
         route = ROUTE_BATTERY,
@@ -123,11 +131,24 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
         }
     )
 
+    val audioPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+        onResult = {
+            viewModel.refreshSystemStatus()
+        }
+    )
+
     val requestNotificationPermission: () -> Unit = remember(notificationPermissionLauncher) {
         {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
+        }
+    }
+
+    val requestAudioPermission: () -> Unit = remember(audioPermissionLauncher) {
+        {
+            audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 
@@ -346,6 +367,35 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                                     { profile, preset -> viewModel.applyGenrePreset(profile, preset) }
                                 },
                                 onLaunchGame = remember(viewModel) { { viewModel.launchGameWithProfile(it) } }
+                            )
+                        }
+
+                        composable(ROUTE_RECORDER) {
+                            val permissions by viewModel.permissions.collectAsStateWithLifecycle()
+                            val isScreenRecording by viewModel.isScreenRecording.collectAsStateWithLifecycle()
+                            val recordingElapsedSeconds by viewModel.recordingElapsedSeconds.collectAsStateWithLifecycle()
+                            val isFloatingOverlayActive by viewModel.isFloatingOverlayActive.collectAsStateWithLifecycle()
+                            val recordedVideos by viewModel.recordedVideos.collectAsStateWithLifecycle()
+
+                            RecorderScreen(
+                                preferences = preferences,
+                                permissions = permissions,
+                                isRecording = isScreenRecording,
+                                recordingElapsedSeconds = recordingElapsedSeconds,
+                                isFloatingOverlayActive = isFloatingOverlayActive,
+                                recordedVideos = recordedVideos,
+                                onToggleRecording = remember(viewModel) { { viewModel.toggleScreenRecording() } },
+                                onTakeScreenshot = remember(viewModel) { { viewModel.takeQuickScreenshot() } },
+                                onToggleFloatingOverlay = remember(viewModel) { { viewModel.toggleFloatingOverlay() } },
+                                onSelectAudioSource = remember(viewModel) { { viewModel.setRecorderAudioSource(it) } },
+                                onChangeMicGain = remember(viewModel) { { viewModel.setRecorderMicGainPercent(it) } },
+                                onSelectResolution = remember(viewModel) { { viewModel.setRecorderResolution(it) } },
+                                onSelectFps = remember(viewModel) { { viewModel.setRecorderFps(it) } },
+                                onSelectBitrate = remember(viewModel) { { viewModel.setRecorderBitrate(it) } },
+                                onRequestAudioPermission = requestAudioPermission,
+                                onPlayVideo = remember(viewModel) { { viewModel.playRecordedVideo(it) } },
+                                onShareVideo = remember(viewModel) { { viewModel.shareRecordedVideo(it) } },
+                                onDeleteVideo = remember(viewModel) { { viewModel.deleteRecordedVideo(it) } }
                             )
                         }
 

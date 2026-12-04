@@ -13,6 +13,10 @@ import com.example.data.model.CrosshairStyle
 import com.example.data.model.DarkModeOption
 import com.example.data.model.OverlaySide
 import com.example.data.model.OverlayStyle
+import com.example.data.model.RecorderAudioSource
+import com.example.data.model.RecorderBitrate
+import com.example.data.model.RecorderFps
+import com.example.data.model.RecorderResolution
 import com.example.data.model.ThemePalette
 import com.example.data.model.UserPreferences
 import kotlinx.coroutines.flow.Flow
@@ -81,6 +85,11 @@ class LunBoosterRepository(
     suspend fun setCrosshairStyle(style: CrosshairStyle) = preferencesRepository.setCrosshairStyle(style)
     suspend fun setCrosshairColor(color: CrosshairColor) = preferencesRepository.setCrosshairColor(color)
     suspend fun setAutoDetectGameEnabled(enabled: Boolean) = preferencesRepository.setAutoDetectGameEnabled(enabled)
+    suspend fun setRecorderAudioSource(source: RecorderAudioSource) = preferencesRepository.setRecorderAudioSource(source)
+    suspend fun setRecorderResolution(resolution: RecorderResolution) = preferencesRepository.setRecorderResolution(resolution)
+    suspend fun setRecorderFps(fps: RecorderFps) = preferencesRepository.setRecorderFps(fps)
+    suspend fun setRecorderBitrate(bitrate: RecorderBitrate) = preferencesRepository.setRecorderBitrate(bitrate)
+    suspend fun setRecorderMicGainPercent(gainPercent: Int) = preferencesRepository.setRecorderMicGainPercent(gainPercent)
     suspend fun addDismissedNoticeId(noticeId: String) = preferencesRepository.addDismissedNoticeId(noticeId)
     suspend fun addNotifiedNoticeId(noticeId: String) = preferencesRepository.addNotifiedNoticeId(noticeId)
 }

@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -15,6 +16,10 @@ import com.example.data.model.CrosshairStyle
 import com.example.data.model.DarkModeOption
 import com.example.data.model.OverlaySide
 import com.example.data.model.OverlayStyle
+import com.example.data.model.RecorderAudioSource
+import com.example.data.model.RecorderBitrate
+import com.example.data.model.RecorderFps
+import com.example.data.model.RecorderResolution
 import com.example.data.model.ThemePalette
 import com.example.data.model.UserPreferences
 import kotlinx.coroutines.flow.Flow
@@ -41,6 +46,11 @@ class UserPreferencesRepository(private val context: Context) {
         val CROSSHAIR_STYLE = stringPreferencesKey("crosshair_style")
         val CROSSHAIR_COLOR = stringPreferencesKey("crosshair_color")
         val AUTO_DETECT_GAME_ENABLED = booleanPreferencesKey("auto_detect_game_enabled")
+        val RECORDER_AUDIO_SOURCE = stringPreferencesKey("recorder_audio_source")
+        val RECORDER_RESOLUTION = stringPreferencesKey("recorder_resolution")
+        val RECORDER_FPS = stringPreferencesKey("recorder_fps")
+        val RECORDER_BITRATE = stringPreferencesKey("recorder_bitrate")
+        val RECORDER_MIC_GAIN = intPreferencesKey("recorder_mic_gain_percent")
         val DISMISSED_NOTICE_IDS = stringSetPreferencesKey("dismissed_notice_ids")
         val NOTIFIED_NOTICE_IDS = stringSetPreferencesKey("notified_notice_ids")
     }
@@ -67,6 +77,15 @@ class UserPreferencesRepository(private val context: Context) {
             crosshairColor = prefs[Keys.CROSSHAIR_COLOR]?.let { runCatching { CrosshairColor.valueOf(it) }.getOrNull() }
                 ?: CrosshairColor.NEON_GREEN,
             autoDetectGameEnabled = prefs[Keys.AUTO_DETECT_GAME_ENABLED] ?: false,
+            recorderAudioSource = prefs[Keys.RECORDER_AUDIO_SOURCE]?.let { runCatching { RecorderAudioSource.valueOf(it) }.getOrNull() }
+                ?: RecorderAudioSource.INTERNAL_AND_MIC,
+            recorderResolution = prefs[Keys.RECORDER_RESOLUTION]?.let { runCatching { RecorderResolution.valueOf(it) }.getOrNull() }
+                ?: RecorderResolution.RES_720P,
+            recorderFps = prefs[Keys.RECORDER_FPS]?.let { runCatching { RecorderFps.valueOf(it) }.getOrNull() }
+                ?: RecorderFps.FPS_60,
+            recorderBitrate = prefs[Keys.RECORDER_BITRATE]?.let { runCatching { RecorderBitrate.valueOf(it) }.getOrNull() }
+                ?: RecorderBitrate.BITRATE_8M,
+            recorderMicGainPercent = (prefs[Keys.RECORDER_MIC_GAIN] ?: 100).coerceIn(50, 150),
             dismissedNoticeIds = prefs[Keys.DISMISSED_NOTICE_IDS] ?: emptySet(),
             notifiedNoticeIds = prefs[Keys.NOTIFIED_NOTICE_IDS] ?: emptySet()
         )
@@ -126,6 +145,28 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setAutoDetectGameEnabled(enabled: Boolean) {
         context.lunBoosterDataStore.edit { it[Keys.AUTO_DETECT_GAME_ENABLED] = enabled }
+    }
+
+    suspend fun setRecorderAudioSource(source: RecorderAudioSource) {
+        context.lunBoosterDataStore.edit { it[Keys.RECORDER_AUDIO_SOURCE] = source.name }
+    }
+
+    suspend fun setRecorderResolution(resolution: RecorderResolution) {
+        context.lunBoosterDataStore.edit { it[Keys.RECORDER_RESOLUTION] = resolution.name }
+    }
+
+    suspend fun setRecorderFps(fps: RecorderFps) {
+        context.lunBoosterDataStore.edit { it[Keys.RECORDER_FPS] = fps.name }
+    }
+
+    suspend fun setRecorderBitrate(bitrate: RecorderBitrate) {
+        context.lunBoosterDataStore.edit { it[Keys.RECORDER_BITRATE] = bitrate.name }
+    }
+
+    suspend fun setRecorderMicGainPercent(gainPercent: Int) {
+        context.lunBoosterDataStore.edit {
+            it[Keys.RECORDER_MIC_GAIN] = gainPercent.coerceIn(50, 150)
+        }
     }
 
     suspend fun addDismissedNoticeId(noticeId: String) {
