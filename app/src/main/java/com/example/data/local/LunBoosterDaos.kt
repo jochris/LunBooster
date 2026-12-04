@@ -14,6 +14,9 @@ interface GameProfileDao {
     @Query("SELECT * FROM game_profiles WHERE packageName = :packageName LIMIT 1")
     suspend fun getByPackage(packageName: String): GameProfileEntity?
 
+    @Query("SELECT * FROM game_profiles ORDER BY lastPlayedAt DESC, isPinned DESC, displayName ASC LIMIT 1")
+    suspend fun getMostRecentProfile(): GameProfileEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(profile: GameProfileEntity)
 

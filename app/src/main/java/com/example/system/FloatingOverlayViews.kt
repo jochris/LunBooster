@@ -470,6 +470,72 @@ internal object OverlayThemeHelper {
     }
 }
 
+internal class TacticalGameIconView(
+    context: Context,
+    private val gameIconDrawable: Drawable?,
+    private val fallbackIconRes: Int,
+    private val accentColor: Int,
+    private val sizePx: Int
+) : View(context) {
+
+    private val density = context.resources.displayMetrics.density
+    private val clipPath = Path()
+    private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.rgb(22, 27, 42)
+    }
+    private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.2f * density
+        color = Color.argb(165, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+    }
+    private val fallbackDrawable: Drawable? =
+        androidx.core.content.ContextCompat.getDrawable(context, fallbackIconRes)?.mutate()?.apply {
+            setTint(accentColor)
+        }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        setMeasuredDimension(sizePx, sizePx)
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        val wf = w.toFloat()
+        val hf = h.toFloat()
+        val cut = 8.5f * density
+        val micro = 2.5f * density
+        val inset = borderPaint.strokeWidth * 0.5f
+
+        clipPath.reset()
+        clipPath.moveTo(inset + cut, inset)
+        clipPath.lineTo(wf - inset - micro, inset)
+        clipPath.lineTo(wf - inset, inset + micro)
+        clipPath.lineTo(wf - inset, hf - inset - cut)
+        clipPath.lineTo(wf - inset - cut, hf - inset)
+        clipPath.lineTo(inset + micro, hf - inset)
+        clipPath.lineTo(inset, hf - inset - micro)
+        clipPath.lineTo(inset, inset + cut)
+        clipPath.close()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        canvas.save()
+        canvas.clipPath(clipPath)
+        canvas.drawPath(clipPath, bgPaint)
+        if (gameIconDrawable != null) {
+            gameIconDrawable.setBounds(0, 0, width, height)
+            gameIconDrawable.draw(canvas)
+        } else if (fallbackDrawable != null) {
+            val pad = (width * 0.22f).toInt()
+            fallbackDrawable.setBounds(pad, pad, width - pad, height - pad)
+            fallbackDrawable.draw(canvas)
+        }
+        canvas.restore()
+        canvas.drawPath(clipPath, borderPaint)
+    }
+}
+
 internal class TacticalEdgeBladeView(
     context: Context,
     private val accentColor: Int,
