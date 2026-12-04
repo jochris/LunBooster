@@ -1,11 +1,15 @@
 package com.example.ui.viewmodel
 
+import android.Manifest
 import android.app.Application
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.R
@@ -27,6 +31,11 @@ import com.example.data.model.GameSessionSummary
 import com.example.data.model.InstalledAppInfo
 import com.example.data.model.OverlaySide
 import com.example.data.model.OverlayStyle
+import com.example.data.model.RecordedVideoItem
+import com.example.data.model.RecorderAudioSource
+import com.example.data.model.RecorderBitrate
+import com.example.data.model.RecorderFps
+import com.example.data.model.RecorderResolution
 import com.example.data.model.RemoteFeedResponse
 import com.example.data.model.RemoteNotice
 import com.example.data.model.TelemetrySample
@@ -37,6 +46,8 @@ import com.example.data.repository.LunBoosterRepository
 import com.example.system.AppUpdateManager
 import com.example.system.BoostAndFocusEngine
 import com.example.system.FloatingBoosterService
+import com.example.system.OverlayMediaCaptureEngine
+import com.example.system.ScreenCapturePermissionActivity
 import com.example.system.SmartGameWatcherService
 import com.example.system.SystemTelemetryEngine
 import com.example.system.ThermalAlertNotifier
@@ -64,7 +75,8 @@ data class PermissionsStatus(
     val hasNotificationPermission: Boolean = true,
     val supportsFreeformWindow: Boolean = false,
     val hasWriteSettingsPermission: Boolean = false,
-    val hasUsageStatsPermission: Boolean = false
+    val hasUsageStatsPermission: Boolean = false,
+    val hasRecordAudioPermission: Boolean = false
 )
 
 class LunBoosterViewModel(application: Application) : AndroidViewModel(application) {
@@ -128,6 +140,13 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
 
     val isFloatingOverlayActive: StateFlow<Boolean> = FloatingBoosterService.isRunning
 
+    val isScreenRecording: StateFlow<Boolean> = FloatingBoosterService.isRecording
+
+    val recordingElapsedSeconds: StateFlow<Int> = FloatingBoosterService.recordingElapsedSeconds
+
+    private val _recordedVideos = MutableStateFlow<List<RecordedVideoItem>>(emptyList())
+    val recordedVideos: StateFlow<List<RecordedVideoItem>> = _recordedVideos.asStateFlow()
+
     val isSmartWatcherActive: StateFlow<Boolean> = SmartGameWatcherService.isRunning
 
     private val _activeGamingSession = MutableStateFlow<ActiveGamingSession?>(null)
@@ -186,6 +205,12 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
         runCatching {
             FirebaseMessaging.getInstance().subscribeToTopic("lunbooster_all")
         }
+        viewModelScope.launch {
+            isScreenRecording.collect {
+                delay(400)
+                refreshRecordedVideos()
+            }
+        }
         viewModelScope.launch(Dispatchers.IO) {
             _permissions.value = readPermissions()
             _isFocusModeActive.value = boostEngine.isFocusModeActive()
@@ -194,6 +219,7 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
                 _lastSessionSummary.value = it
             }
             _customAppIcon.value = boostEngine.loadCustomAppIconBitmap()
+            _recordedVideos.value = OverlayMediaCaptureEngine.queryRecordedVideos(appContext)
             val snapPrefs = repository.getPreferencesSnapshot()
             if (snapPrefs.autoDetectGameEnabled &&
                 boostEngine.hasUsageStatsPermission() &&
@@ -215,7 +241,11 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
         hasNotificationPermission = thermalNotifier.hasNotificationPermission(),
         supportsFreeformWindow = boostEngine.supportsFreeformWindows(),
         hasWriteSettingsPermission = boostEngine.hasWriteSettingsPermission(),
-        hasUsageStatsPermission = boostEngine.hasUsageStatsPermission()
+        hasUsageStatsPermission = boostEngine.hasUsageStatsPermission(),
+        hasRecordAudioPermission = ContextCompat.checkSelfPermission(
+            appContext,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
     )
 
     fun refreshSystemStatus() {
@@ -224,6 +254,7 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
             _permissions.value = perms
             _isFocusModeActive.value = boostEngine.isFocusModeActive()
             _activeGamingSession.value = boostEngine.getActiveGamingSession()
+            _recordedVideos.value = OverlayMediaCaptureEngine.queryRecordedVideos(appContext)
             boostEngine.consumePendingSessionSummary()?.let {
                 _lastSessionSummary.value = it
             }
@@ -247,6 +278,7 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
             _isFocusModeActive.value = boostEngine.isFocusModeActive()
             val session = boostEngine.getActiveGamingSession()
             _activeGamingSession.value = session
+            _recordedVideos.value = OverlayMediaCaptureEngine.queryRecordedVideos(appContext)
             boostEngine.consumePendingSessionSummary()?.let {
                 _lastSessionSummary.value = it
             }
@@ -696,6 +728,92 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
 
     fun setAutoCacheCleanOnStart(enabled: Boolean) {
         viewModelScope.launch { repository.setAutoCacheCleanOnStart(enabled) }
+    }
+
+    fun setRecorderAudioSource(source: RecorderAudioSource) {
+        viewModelScope.launch { repository.setRecorderAudioSource(source) }
+    }
+
+    fun setRecorderResolution(resolution: RecorderResolution) {
+        viewModelScope.launch { repository.setRecorderResolution(resolution) }
+    }
+
+    fun setRecorderFps(fps: RecorderFps) {
+        viewModelScope.launch { repository.setRecorderFps(fps) }
+    }
+
+    fun setRecorderBitrate(bitrate: RecorderBitrate) {
+        viewModelScope.launch { repository.setRecorderBitrate(bitrate) }
+    }
+
+    fun setRecorderMicGainPercent(gainPercent: Int) {
+        viewModelScope.launch { repository.setRecorderMicGainPercent(gainPercent) }
+    }
+
+    fun toggleScreenRecording() {
+        if (FloatingBoosterService.isRecording.value) {
+            FloatingBoosterService.stopActiveRecording(appContext)
+            viewModelScope.launch {
+                delay(500)
+                refreshRecordedVideos()
+            }
+        } else {
+            ScreenCapturePermissionActivity.launch(
+                appContext,
+                ScreenCapturePermissionActivity.MODE_RECORD
+            )
+        }
+    }
+
+    fun takeQuickScreenshot() {
+        ScreenCapturePermissionActivity.launch(
+            appContext,
+            ScreenCapturePermissionActivity.MODE_SCREENSHOT
+        )
+    }
+
+    fun refreshRecordedVideos() {
+        viewModelScope.launch(Dispatchers.IO) {
+            _recordedVideos.value = OverlayMediaCaptureEngine.queryRecordedVideos(appContext)
+        }
+    }
+
+    fun playRecordedVideo(item: RecordedVideoItem) {
+        runCatching {
+            val uri = Uri.parse(item.contentUri)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "video/mp4")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            appContext.startActivity(intent)
+        }.onFailure {
+            _snackbarMessage.value = appContext.getString(R.string.recorder_open_video_error)
+        }
+    }
+
+    fun shareRecordedVideo(item: RecordedVideoItem) {
+        runCatching {
+            val uri = Uri.parse(item.contentUri)
+            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "video/mp4"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val chooser = Intent.createChooser(sendIntent, item.displayName).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            appContext.startActivity(chooser)
+        }
+    }
+
+    fun deleteRecordedVideo(item: RecordedVideoItem) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val uri = Uri.parse(item.contentUri)
+                appContext.contentResolver.delete(uri, null, null)
+            }
+            _recordedVideos.value = OverlayMediaCaptureEngine.queryRecordedVideos(appContext)
+        }
     }
 
     fun requestPinHomeWidget() {

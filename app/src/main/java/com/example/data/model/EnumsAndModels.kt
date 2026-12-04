@@ -74,6 +74,41 @@ enum class CrosshairColor(val argb: Int) {
     GOLD(0xFFFFD60A.toInt())
 }
 
+enum class RecorderAudioSource {
+    INTERNAL_AND_MIC,
+    INTERNAL_ONLY,
+    MIC_ONLY,
+    MUTE
+}
+
+enum class RecorderResolution(val maxLongEdge: Int, val labelShort: String) {
+    RES_720P(1280, "720p HD"),
+    RES_1080P(1920, "1080p FHD"),
+    RES_NATIVE(0, "Native")
+}
+
+enum class RecorderFps(val fps: Int) {
+    FPS_30(30),
+    FPS_60(60)
+}
+
+enum class RecorderBitrate(val bps: Int, val mbpsLabel: String) {
+    BITRATE_4M(4_000_000, "4 Mbps"),
+    BITRATE_8M(8_000_000, "8 Mbps"),
+    BITRATE_12M(12_000_000, "12 Mbps"),
+    BITRATE_16M(16_000_000, "16 Mbps")
+}
+
+@Immutable
+data class RecordedVideoItem(
+    val id: Long,
+    val contentUri: String,
+    val displayName: String,
+    val sizeBytes: Long,
+    val durationMs: Long,
+    val dateAddedSec: Long
+)
+
 @Immutable
 data class GameSessionSummary(
     val gameName: String,
@@ -112,6 +147,11 @@ data class UserPreferences(
     val crosshairStyle: CrosshairStyle = CrosshairStyle.CROSS_DOT,
     val crosshairColor: CrosshairColor = CrosshairColor.NEON_GREEN,
     val autoDetectGameEnabled: Boolean = false,
+    val recorderAudioSource: RecorderAudioSource = RecorderAudioSource.INTERNAL_AND_MIC,
+    val recorderResolution: RecorderResolution = RecorderResolution.RES_720P,
+    val recorderFps: RecorderFps = RecorderFps.FPS_60,
+    val recorderBitrate: RecorderBitrate = RecorderBitrate.BITRATE_8M,
+    val recorderMicGainPercent: Int = 100,
     val dismissedNoticeIds: Set<String> = emptySet(),
     val notifiedNoticeIds: Set<String> = emptySet()
 )

@@ -289,5 +289,46 @@
     <string name="overlay_record_started">Screen recording started</string>
     <string name="overlay_record_saved">Video saved to Gallery (%1$s)</string>
     <string name="overlay_capture_error">Screen capture failed or cancelled</string>
+    <string name="nav_recorder">Recorder</string>
+    <string name="recorder_screen_title">Screen Recorder</string>
+    <string name="recorder_screen_subtitle">Configure audio source, video resolution, FPS, and manage gameplay recordings.</string>
+    <string name="recorder_status_ready">Ready to Record</string>
+    <string name="recorder_status_recording">Recording • %1$s</string>
+    <string name="recorder_start_button">Start Recording</string>
+    <string name="recorder_overlay_shortcut_hint">You can also start recording directly from the in-game floating panel.</string>
+    <string name="recorder_overlay_active_btn">Overlay Active</string>
+    <string name="recorder_overlay_enable_btn">Enable Overlay</string>
+    <string name="recorder_audio_section_title">Audio Source</string>
+    <string name="recorder_audio_section_desc">Choose whether to record internal game audio, your microphone voice, or both simultaneously.</string>
+    <string name="recorder_mic_perm_needed_title">Microphone Permission Required</string>
+    <string name="recorder_mic_perm_needed_desc">Grant microphone access so the recorder can capture game sound and your voice.</string>
+    <string name="recorder_audio_both_title">Game Audio + Microphone</string>
+    <string name="recorder_audio_both_desc">Record internal game sound and your voice commentary at the same time.</string>
+    <string name="recorder_audio_both_short">Game+Mic</string>
+    <string name="recorder_audio_internal_title">Internal Audio (Game Only)</string>
+    <string name="recorder_audio_internal_desc">Record clean in-game sound only without external microphone noise (Android 10+).</string>
+    <string name="recorder_audio_internal_short">Game</string>
+    <string name="recorder_audio_mic_title">Microphone Only</string>
+    <string name="recorder_audio_mic_desc">Record only your voice and external sound through the device microphone.</string>
+    <string name="recorder_audio_mic_short">Mic</string>
+    <string name="recorder_audio_mute_title">No Audio (Mute)</string>
+    <string name="recorder_audio_mute_desc">Record gameplay video only without any audio track.</string>
+    <string name="recorder_audio_mute_short">Mute</string>
+    <string name="recorder_mic_gain_label">Microphone Volume / Boost</string>
+    <string name="recorder_mic_gain_hint">Adjust your microphone voice level relative to game sound (100% = normal).</string>
+    <string name="recorder_video_section_title">Video Quality &amp; Encoder</string>
+    <string name="recorder_resolution_label">Video Resolution</string>
+    <string name="recorder_res_720p">720p HD (Recommended)</string>
+    <string name="recorder_res_1080p">1080p Full HD</string>
+    <string name="recorder_res_native">Native Screen</string>
+    <string name="recorder_fps_label">Frame Rate (FPS)</string>
+    <string name="recorder_bitrate_label">Video Bitrate</string>
+    <string name="recorder_bitrate_estimate">~%1$d MB / min</string>
+    <string name="recorder_gallery_title">Recent Gameplay Recordings</string>
+    <string name="recorder_gallery_empty_title">No Recordings Yet</string>
+    <string name="recorder_gallery_empty_desc">Recorded gameplay videos saved to Movies/LunBooster will appear here.</string>
+    <string name="recorder_share_video">Share video</string>
+    <string name="recorder_delete_video">Delete video</string>
+    <string name="recorder_open_video_error">Unable to open video player</string>
 </resources>
 
