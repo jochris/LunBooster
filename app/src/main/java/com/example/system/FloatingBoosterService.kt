@@ -511,7 +511,6 @@ class FloatingBoosterService : Service() {
 
     private suspend fun showCollapsedHandle() {
         overlayMutex.withLock {
-            removeViews()
             val prefs = prefsRepository.getSnapshot()
             val customBitmap = if (prefs.overlayStyle == OverlayStyle.FLOATING_BUBBLE) {
                 withContext(Dispatchers.IO) {
@@ -648,7 +647,6 @@ class FloatingBoosterService : Service() {
 
     private suspend fun showExpandedPanel(animateDrop: Boolean = true) {
         overlayMutex.withLock {
-            removeViews()
             val prefs = prefsRepository.getSnapshot()
             val (accentColor, _) = paletteColors(prefs.themePalette)
             val cyanNeon = Color.rgb(0, 229, 255)
@@ -1086,8 +1084,9 @@ class FloatingBoosterService : Service() {
                 ).apply { topMargin = dp(6) }
             }
 
-            val hudActive = prefs.miniHudEnabled
-            val hudTile = createToolToggleTile(
+            var hudActive = prefs.miniHudEnabled
+            lateinit var hudTileRef: LinearLayout
+            hudTileRef = createToolToggleTile(
                 label = getString(R.string.mini_hud_short),
                 iconRes = R.drawable.ic_lun_mini_hud,
                 active = hudActive,
@@ -1095,14 +1094,23 @@ class FloatingBoosterService : Service() {
                 accentColor = accentColor,
                 marginStartDp = 0
             ) {
+                hudActive = !hudActive
+                OverlayThemeHelper.applyToolToggleTileStyle(
+                    context = this@FloatingBoosterService,
+                    tile = hudTileRef,
+                    active = hudActive,
+                    activeColor = cyanNeon,
+                    accentColor = accentColor
+                )
                 serviceScope.launch {
-                    prefsRepository.setMiniHudEnabled(!prefs.miniHudEnabled)
-                    showExpandedPanel(animateDrop = false)
+                    prefsRepository.setMiniHudEnabled(hudActive)
+                    syncAuxiliaryOverlays(prefsRepository.getSnapshot())
                 }
             }
 
-            val crosshairActive = prefs.crosshairEnabled
-            val crosshairTile = createToolToggleTile(
+            var crosshairActive = prefs.crosshairEnabled
+            lateinit var crosshairTileRef: LinearLayout
+            crosshairTileRef = createToolToggleTile(
                 label = getString(R.string.crosshair_short),
                 iconRes = R.drawable.ic_lun_crosshair,
                 active = crosshairActive,
@@ -1110,14 +1118,23 @@ class FloatingBoosterService : Service() {
                 accentColor = accentColor,
                 marginStartDp = 6
             ) {
+                crosshairActive = !crosshairActive
+                OverlayThemeHelper.applyToolToggleTileStyle(
+                    context = this@FloatingBoosterService,
+                    tile = crosshairTileRef,
+                    active = crosshairActive,
+                    activeColor = cyanNeon,
+                    accentColor = accentColor
+                )
                 serviceScope.launch {
-                    prefsRepository.setCrosshairEnabled(!prefs.crosshairEnabled)
-                    showExpandedPanel(animateDrop = false)
+                    prefsRepository.setCrosshairEnabled(crosshairActive)
+                    syncAuxiliaryOverlays(prefsRepository.getSnapshot())
                 }
             }
 
-            val brightLocked = boostEngine.isBrightnessLocked()
-            val brightTile = createToolToggleTile(
+            var brightLocked = boostEngine.isBrightnessLocked()
+            lateinit var brightTileRef: LinearLayout
+            brightTileRef = createToolToggleTile(
                 label = getString(R.string.brightness_lock_short),
                 iconRes = R.drawable.ic_lun_brightness_lock,
                 active = brightLocked,
@@ -1130,19 +1147,26 @@ class FloatingBoosterService : Service() {
                 } else {
                     val targetState = !boostEngine.isBrightnessLocked()
                     boostEngine.setBrightnessLock(targetState, 80)
+                    brightLocked = boostEngine.isBrightnessLocked()
+                    OverlayThemeHelper.applyToolToggleTileStyle(
+                        context = this@FloatingBoosterService,
+                        tile = brightTileRef,
+                        active = brightLocked,
+                        activeColor = amberNeon,
+                        accentColor = accentColor
+                    )
                     Toast.makeText(
                         applicationContext,
-                        if (targetState) getString(R.string.brightness_locked_toast, 80)
+                        if (brightLocked) getString(R.string.brightness_locked_toast, 80)
                         else getString(R.string.brightness_unlocked_toast),
                         Toast.LENGTH_SHORT
                     ).show()
-                    serviceScope.launch { showExpandedPanel(animateDrop = false) }
                 }
             }
 
-            toolsRow.addView(hudTile)
-            toolsRow.addView(crosshairTile)
-            toolsRow.addView(brightTile)
+            toolsRow.addView(hudTileRef)
+            toolsRow.addView(crosshairTileRef)
+            toolsRow.addView(brightTileRef)
             consoleRoot.addView(toolsRow)
 
             // 5. QUICK CHAT DOCK (CHAMFERED MECHA CHIPS)
