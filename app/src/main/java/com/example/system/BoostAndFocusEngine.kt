@@ -78,6 +78,7 @@ class BoostAndFocusEngine(
         private const val KEY_PENDING_SUMMARY_END_TEMP = "pending_summary_end_temp"
         private const val KEY_PENDING_SUMMARY_DRAIN = "pending_summary_drain"
         private const val KEY_PENDING_SUMMARY_RAM = "pending_summary_ram"
+        private const val KEY_MANUAL_OVERLAY_ENABLED = "manual_overlay_enabled"
 
         private val KNOWN_MESSENGER_PACKAGES = listOf(
             "com.whatsapp",
@@ -386,6 +387,13 @@ class BoostAndFocusEngine(
         )
     }
 
+    fun isManualOverlayEnabled(): Boolean =
+        sessionPrefs.getBoolean(KEY_MANUAL_OVERLAY_ENABLED, false)
+
+    fun setManualOverlayEnabled(enabled: Boolean) {
+        sessionPrefs.edit().putBoolean(KEY_MANUAL_OVERLAY_ENABLED, enabled).apply()
+    }
+
     fun restoreNormalMode(stopOverlay: Boolean = true): Boolean {
         val active = getActiveGamingSession()
         val hadDnd = isFocusModeActive()
@@ -404,7 +412,8 @@ class BoostAndFocusEngine(
             setBrightnessLock(false)
         }
 
-        if (stopOverlay && FloatingBoosterService.isRunning.value) {
+        val shouldStopOverlay = stopOverlay && !isManualOverlayEnabled()
+        if (shouldStopOverlay && FloatingBoosterService.isRunning.value) {
             FloatingBoosterService.stop(context)
         }
 

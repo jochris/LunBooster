@@ -228,11 +228,14 @@ class FloatingBoosterService : Service() {
                 axgcTechTypeface = Typeface.create(it, Typeface.BOLD)
             }
         }
+        promoteForegroundNotification(includeMediaProjection = false)
+        _isRunning.value = true
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                boostEngine.setManualOverlayEnabled(false)
                 if (captureEngine.isRecording.value) {
                     captureEngine.stopRecording()
                 }
@@ -243,21 +246,28 @@ class FloatingBoosterService : Service() {
                 if (captureEngine.isRecording.value) {
                     captureEngine.stopRecording()
                 }
-                boostEngine.restoreNormalMode(stopOverlay = false)
+                val keepManualOverlay = boostEngine.isManualOverlayEnabled()
+                boostEngine.restoreNormalMode(stopOverlay = !keepManualOverlay)
                 Toast.makeText(
                     applicationContext,
                     getString(R.string.restore_normal_done),
                     Toast.LENGTH_SHORT
                 ).show()
-                stopOverlayAndSelf()
-                return START_NOT_STICKY
+                if (keepManualOverlay && Settings.canDrawOverlays(this)) {
+                    serviceScope.launch { showCollapsedHandle() }
+                    return START_STICKY
+                } else {
+                    stopOverlayAndSelf()
+                    return START_NOT_STICKY
+                }
             }
             ACTION_STOP_RECORDING -> {
                 handleStopRecordingAction()
                 return START_STICKY
             }
             ACTION_MEDIA_PROJECTION_CANCELLED -> {
-                if (_isRunning.value && handleView == null && panelView == null && Settings.canDrawOverlays(this)) {
+                if ((_isRunning.value || boostEngine.isManualOverlayEnabled()) && Settings.canDrawOverlays(this)) {
+                    _isRunning.value = true
                     serviceScope.launch { showCollapsedHandle() }
                 }
                 return START_STICKY
@@ -274,7 +284,8 @@ class FloatingBoosterService : Service() {
                 }
                 if (resultCode == Activity.RESULT_OK && resultData != null) {
                     handleMediaProjectionGranted(mode, resultCode, resultData)
-                } else if (_isRunning.value && Settings.canDrawOverlays(this)) {
+                } else if ((_isRunning.value || boostEngine.isManualOverlayEnabled()) && Settings.canDrawOverlays(this)) {
+                    _isRunning.value = true
                     serviceScope.launch { showCollapsedHandle() }
                 }
                 return START_STICKY
@@ -282,7 +293,7 @@ class FloatingBoosterService : Service() {
             ACTION_REFRESH_STYLE -> {
                 if (Settings.canDrawOverlays(this)) {
                     serviceScope.launch {
-                        val wasExpanded = panelView != null
+                        val wasExpanded = panelView != null && panelView?.isAttachedToWindow == true
                         if (wasExpanded) {
                             showExpandedPanel(animateDrop = false)
                         } else {
@@ -305,7 +316,9 @@ class FloatingBoosterService : Service() {
         registerThermalReceiver()
 
         serviceScope.launch {
-            if (handleView == null && panelView == null && attachedMainViews.isEmpty()) {
+            val handleAttached = handleView != null && handleView?.isAttachedToWindow == true
+            val panelAttached = panelView != null && panelView?.isAttachedToWindow == true
+            if (!handleAttached && !panelAttached) {
                 showCollapsedHandle()
             } else {
                 syncAuxiliaryOverlays(prefsRepository.getSnapshot())
@@ -313,6 +326,29 @@ class FloatingBoosterService : Service() {
         }
 
         return START_STICKY
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (!_isRunning.value || !Settings.canDrawOverlays(this)) return
+        serviceScope.launch {
+            val wasExpanded = panelView != null && panelView?.isAttachedToWindow == true
+            if (wasExpanded) {
+                showExpandedPanel(animateDrop = false)
+            } else {
+                showCollapsedHandle()
+            }
+        }
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        val shouldStayAlive = _isRunning.value ||
+            boostEngine.isManualOverlayEnabled() ||
+            boostEngine.getActiveGamingSession()?.overlayStarted == true
+        if (shouldStayAlive && Settings.canDrawOverlays(this)) {
+            start(applicationContext)
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -381,7 +417,9 @@ class FloatingBoosterService : Service() {
         when (mode) {
             ScreenCapturePermissionActivity.MODE_SCREENSHOT -> {
                 serviceScope.launch {
-                    val wasOverlayRunning = _isRunning.value
+                    val shouldKeepOverlay = _isRunning.value ||
+                        boostEngine.isManualOverlayEnabled() ||
+                        boostEngine.getActiveGamingSession()?.overlayStarted == true
                     removeViews()
                     delay(240)
                     val res = captureEngine.captureScreenshot(resultCode, resultData)
@@ -401,17 +439,22 @@ class FloatingBoosterService : Service() {
                     if (!captureEngine.isRecording.value) {
                         promoteForegroundNotification(includeMediaProjection = false)
                     }
-                    if (wasOverlayRunning && Settings.canDrawOverlays(this@FloatingBoosterService)) {
+                    if (shouldKeepOverlay && Settings.canDrawOverlays(this@FloatingBoosterService)) {
+                        _isRunning.value = true
                         showCollapsedHandle()
-                    } else if (!captureEngine.isRecording.value && !wasOverlayRunning) {
+                    } else if (!captureEngine.isRecording.value && !shouldKeepOverlay) {
                         stopOverlayAndSelf()
                     }
                 }
             }
             ScreenCapturePermissionActivity.MODE_RECORD -> {
                 serviceScope.launch {
+                    val shouldKeepOverlay = _isRunning.value ||
+                        boostEngine.isManualOverlayEnabled() ||
+                        boostEngine.getActiveGamingSession()?.overlayStarted == true
                     val prefs = prefsRepository.getSnapshot()
-                    if (_isRunning.value && Settings.canDrawOverlays(this@FloatingBoosterService)) {
+                    if (shouldKeepOverlay && Settings.canDrawOverlays(this@FloatingBoosterService)) {
+                        _isRunning.value = true
                         showCollapsedHandle()
                     }
                     val res = captureEngine.startRecording(
@@ -424,7 +467,10 @@ class FloatingBoosterService : Service() {
                         onStoppedUnexpectedly = {
                             promoteForegroundNotification(includeMediaProjection = false)
                             updateRecordingUiState(0)
-                            if (!_isRunning.value) {
+                            val keepNow = _isRunning.value ||
+                                boostEngine.isManualOverlayEnabled() ||
+                                boostEngine.getActiveGamingSession()?.overlayStarted == true
+                            if (!keepNow) {
                                 stopOverlayAndSelf()
                             }
                         }
@@ -443,7 +489,7 @@ class FloatingBoosterService : Service() {
                             getString(R.string.overlay_capture_error),
                             Toast.LENGTH_SHORT
                         ).show()
-                        if (!_isRunning.value) {
+                        if (!shouldKeepOverlay) {
                             stopOverlayAndSelf()
                         }
                     }
@@ -463,7 +509,15 @@ class FloatingBoosterService : Service() {
                 Toast.LENGTH_SHORT
             ).show()
         }
-        if (!_isRunning.value) {
+        val shouldKeepOverlay = _isRunning.value ||
+            boostEngine.isManualOverlayEnabled() ||
+            boostEngine.getActiveGamingSession()?.overlayStarted == true
+        if (shouldKeepOverlay && Settings.canDrawOverlays(this)) {
+            _isRunning.value = true
+            if (handleView == null && panelView == null) {
+                serviceScope.launch { showCollapsedHandle() }
+            }
+        } else if (!shouldKeepOverlay) {
             stopOverlayAndSelf()
         }
     }
@@ -1096,7 +1150,7 @@ class FloatingBoosterService : Service() {
                 cutDp = 8.5f,
                 showLeftRail = true
             ) {
-                detachViewSafely(outerWrapper)
+                collapseImmediately()
                 ScreenCapturePermissionActivity.launch(
                     applicationContext,
                     ScreenCapturePermissionActivity.MODE_SCREENSHOT
@@ -1114,7 +1168,7 @@ class FloatingBoosterService : Service() {
                     if (captureEngine.isRecording.value) {
                         handleStopRecordingAction()
                     } else {
-                        detachViewSafely(outerWrapper)
+                        collapseImmediately()
                         ScreenCapturePermissionActivity.launch(
                             applicationContext,
                             ScreenCapturePermissionActivity.MODE_RECORD

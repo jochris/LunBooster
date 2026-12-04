@@ -221,6 +221,14 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
             _customAppIcon.value = boostEngine.loadCustomAppIconBitmap()
             _recordedVideos.value = OverlayMediaCaptureEngine.queryRecordedVideos(appContext)
             val snapPrefs = repository.getPreferencesSnapshot()
+            if (boostEngine.isManualOverlayEnabled() &&
+                boostEngine.hasOverlayPermission() &&
+                !FloatingBoosterService.isRunning.value
+            ) {
+                withContext(Dispatchers.Main) {
+                    FloatingBoosterService.start(appContext)
+                }
+            }
             if (snapPrefs.autoDetectGameEnabled &&
                 boostEngine.hasUsageStatsPermission() &&
                 !SmartGameWatcherService.isRunning.value
@@ -292,12 +300,15 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
             }
             if (hasLeftAppSinceLaunch &&
                 session != null &&
-                System.currentTimeMillis() - session.startedAtMs >= 2500L
+                System.currentTimeMillis() - session.startedAtMs >= 8000L
             ) {
-                if (session.autoRestoreOnReturn) {
+                val openedFromOverlay = boostEngine.isOutsideActiveGame()
+                if (session.autoRestoreOnReturn && !openedFromOverlay) {
                     hasLeftAppSinceLaunch = false
                     withContext(Dispatchers.Main) {
-                        restoreNormalMode(stopOverlay = session.overlayStarted)
+                        restoreNormalMode(
+                            stopOverlay = session.overlayStarted && !boostEngine.isManualOverlayEnabled()
+                        )
                     }
                 } else {
                     boostEngine.markOutsideActiveGame(true)
@@ -440,8 +451,10 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
             return
         }
         if (FloatingBoosterService.isRunning.value) {
+            boostEngine.setManualOverlayEnabled(false)
             FloatingBoosterService.stop(appContext)
         } else {
+            boostEngine.setManualOverlayEnabled(true)
             FloatingBoosterService.start(appContext)
         }
     }
