@@ -116,6 +116,15 @@
                 android:resource="@xml/lunbooster_widget_info" />
         </receiver>
 
+        <receiver
+            android:name=".system.AdbPairingBroadcastReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.example.system.ACTION_SUBMIT_ADB_PAIRING" />
+                <action android:name="com.example.system.ACTION_CANCEL_ADB_PAIRING" />
+            </intent-filter>
+        </receiver>
+
     </application>
 
 </manifest>

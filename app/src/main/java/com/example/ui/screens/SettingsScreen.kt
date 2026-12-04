@@ -69,6 +69,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.QuickChatAppEntity
+import com.example.data.model.AdbEngineRuntimeState
 import com.example.data.model.AppUpdateInfo
 import com.example.data.model.CrosshairColor
 import com.example.data.model.CrosshairStyle
@@ -96,6 +97,8 @@ fun SettingsScreen(
     permissions: PermissionsStatus,
     quickChatApps: List<QuickChatAppEntity>,
     installedApps: List<InstalledAppInfo>,
+    adbRuntimeState: AdbEngineRuntimeState = AdbEngineRuntimeState(),
+    onOpenAdditionalSettings: () -> Unit = {},
     onSelectPalette: (ThemePalette) -> Unit,
     onSelectDarkMode: (DarkModeOption) -> Unit,
     customAppIcon: Bitmap? = null,
@@ -180,6 +183,18 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+            }
+
+            item {
+                PastelSectionHeader(title = stringResource(R.string.additional_settings_title))
+            }
+
+            item {
+                AdditionalSettingsGatewayCard(
+                    preferences = preferences,
+                    adbState = adbRuntimeState,
+                    onClick = onOpenAdditionalSettings
+                )
             }
 
             item {

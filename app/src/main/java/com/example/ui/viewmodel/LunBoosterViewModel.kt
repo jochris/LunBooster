@@ -19,6 +19,7 @@ import com.example.data.local.LunBoosterDatabase
 import com.example.data.local.QuickChatAppEntity
 import com.example.data.local.UserPreferencesRepository
 import com.example.data.model.ActiveGamingSession
+import com.example.data.model.AdbEngineRuntimeState
 import com.example.data.model.AppIconVariant
 import com.example.data.model.AppUpdateInfo
 import com.example.data.model.BoostResult
@@ -46,6 +47,7 @@ import com.example.data.repository.LunBoosterRepository
 import com.example.system.AppUpdateManager
 import com.example.system.BoostAndFocusEngine
 import com.example.system.FloatingBoosterService
+import com.example.system.InternalAdbEngine
 import com.example.system.OverlayMediaCaptureEngine
 import com.example.system.ScreenCapturePermissionActivity
 import com.example.system.SmartGameWatcherService
@@ -101,6 +103,8 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = UserPreferences()
     )
+
+    val adbRuntimeState: StateFlow<AdbEngineRuntimeState> = InternalAdbEngine.runtimeState
 
     val gameProfiles: StateFlow<List<GameProfileEntity>> = repository.gameProfiles.stateIn(
         scope = viewModelScope,
@@ -221,6 +225,7 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
             _customAppIcon.value = boostEngine.loadCustomAppIconBitmap()
             _recordedVideos.value = OverlayMediaCaptureEngine.queryRecordedVideos(appContext)
             val snapPrefs = repository.getPreferencesSnapshot()
+            InternalAdbEngine.syncInitialState(appContext, snapPrefs)
             if (boostEngine.isManualOverlayEnabled() &&
                 boostEngine.hasOverlayPermission() &&
                 !FloatingBoosterService.isRunning.value
@@ -263,6 +268,7 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
             _isFocusModeActive.value = boostEngine.isFocusModeActive()
             _activeGamingSession.value = boostEngine.getActiveGamingSession()
             _recordedVideos.value = OverlayMediaCaptureEngine.queryRecordedVideos(appContext)
+            InternalAdbEngine.syncInitialState(appContext, preferences.value)
             boostEngine.consumePendingSessionSummary()?.let {
                 _lastSessionSummary.value = it
             }
@@ -287,6 +293,7 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
             val session = boostEngine.getActiveGamingSession()
             _activeGamingSession.value = session
             _recordedVideos.value = OverlayMediaCaptureEngine.queryRecordedVideos(appContext)
+            InternalAdbEngine.syncInitialState(appContext, preferences.value)
             boostEngine.consumePendingSessionSummary()?.let {
                 _lastSessionSummary.value = it
             }
@@ -391,8 +398,25 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             _isBoosting.value = true
             try {
-                val cleanCache = preferences.value.autoCacheCleanOnStart
+                val currentPrefs = preferences.value
+                val cleanCache = currentPrefs.autoCacheCleanOnStart
                 val result = boostEngine.performBoost(cleanCache = cleanCache)
+
+                val adbResult = if (currentPrefs.adbEngineEnabled && currentPrefs.adbPaired) {
+                    val whitelist = quickChatApps.value
+                        .filter { it.isEnabled }
+                        .map { it.packageName }
+                        .toSet()
+                    InternalAdbEngine.executeOnDemandOptimization(
+                        context = appContext,
+                        prefs = currentPrefs,
+                        targetGamePackages = gameProfiles.value.map { it.packageName },
+                        whitelistedPackages = whitelist
+                    )
+                } else {
+                    null
+                }
+
                 _lastBoostResult.value = result
                 repository.recordBoostLog(
                     BoostSessionLogEntity(
@@ -400,18 +424,22 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
                         cacheCleanedMb = result.cacheCleanedMb,
                         temperatureBeforeC = result.tempBeforeC,
                         temperatureAfterC = result.tempAfterC,
-                        triggerSource = triggerSource
+                        triggerSource = if (adbResult?.executed == true) "$triggerSource + ADB" else triggerSource
                     )
                 )
                 _telemetry.value = withContext(Dispatchers.IO) {
                     telemetryEngine.captureSnapshot(forceRefreshSlowMetrics = true)
                 }
                 LunBoosterWidgetProvider.requestRefreshAll(appContext)
-                _snackbarMessage.value = appContext.getString(
-                    R.string.boost_summary_format,
-                    result.ramFreedMb,
-                    result.cacheCleanedMb
-                )
+                _snackbarMessage.value = if (adbResult?.executed == true && adbResult.summaryText.isNotBlank()) {
+                    "${appContext.getString(R.string.boost_summary_format, result.ramFreedMb, result.cacheCleanedMb)} • ${adbResult.summaryText}"
+                } else {
+                    appContext.getString(
+                        R.string.boost_summary_format,
+                        result.ramFreedMb,
+                        result.cacheCleanedMb
+                    )
+                }
             } finally {
                 _isBoosting.value = false
             }
@@ -549,7 +577,21 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
                 profile.displayName
             )
 
+            val currentPrefs = preferences.value
             val result = boostEngine.performBoost(cleanCache = profile.autoCleanCache)
+            if (currentPrefs.adbEngineEnabled && currentPrefs.adbPaired) {
+                val whitelist = quickChatApps.value
+                    .filter { it.isEnabled }
+                    .map { it.packageName }
+                    .toSet()
+                InternalAdbEngine.executeOnDemandOptimization(
+                    context = appContext,
+                    prefs = currentPrefs,
+                    targetGamePackages = listOf(profile.packageName),
+                    whitelistedPackages = whitelist
+                )
+            }
+
             repository.recordBoostLog(
                 BoostSessionLogEntity(
                     ramFreedMb = result.ramFreedMb,
@@ -761,6 +803,87 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
 
     fun setRecorderMicGainPercent(gainPercent: Int) {
         viewModelScope.launch { repository.setRecorderMicGainPercent(gainPercent) }
+    }
+
+    fun setAdbEngineEnabled(enabled: Boolean) {
+        viewModelScope.launch { repository.setAdbEngineEnabled(enabled) }
+    }
+
+    fun setAdbForceStopBackground(enabled: Boolean) {
+        viewModelScope.launch { repository.setAdbForceStopBackground(enabled) }
+    }
+
+    fun setAdbGameModePerformance(enabled: Boolean) {
+        viewModelScope.launch { repository.setAdbGameModePerformance(enabled) }
+    }
+
+    fun setAdbTrimSystemCache(enabled: Boolean) {
+        viewModelScope.launch { repository.setAdbTrimSystemCache(enabled) }
+    }
+
+    fun setAdbCompileSpeedProfile(enabled: Boolean) {
+        viewModelScope.launch { repository.setAdbCompileSpeedProfile(enabled) }
+    }
+
+    fun startAdbPortDiscovery() {
+        InternalAdbEngine.startPortDiscovery(appContext)
+    }
+
+    fun stopAdbPortDiscovery() {
+        InternalAdbEngine.stopPortDiscovery(appContext)
+    }
+
+    fun startAdbNotificationPairing() {
+        InternalAdbEngine.startNotificationPairingFlow(
+            context = appContext,
+            openDeveloperSettings = true
+        )
+    }
+
+    fun cancelAdbPairing() {
+        InternalAdbEngine.cancelPairingFlow(appContext)
+    }
+
+    fun submitManualAdbPairing(
+        pairingCode: String,
+        pairingPort: Int,
+        connectPort: Int
+    ) {
+        InternalAdbEngine.processPairingInputAsync(
+            context = appContext,
+            rawInput = pairingCode,
+            explicitPairingPort = pairingPort,
+            explicitConnectPort = connectPort
+        ) { _, message ->
+            _snackbarMessage.value = message
+        }
+    }
+
+    fun disconnectAdbEngine() {
+        viewModelScope.launch {
+            InternalAdbEngine.disconnectAdbEngine(appContext)
+            _snackbarMessage.value = appContext.getString(R.string.adb_status_disconnected_detail)
+        }
+    }
+
+    fun runOnDemandAdbBoostNow() {
+        viewModelScope.launch {
+            val currentPrefs = preferences.value
+            val whitelist = quickChatApps.value
+                .filter { it.isEnabled }
+                .map { it.packageName }
+                .toSet()
+            val batch = InternalAdbEngine.executeOnDemandOptimization(
+                context = appContext,
+                prefs = currentPrefs,
+                targetGamePackages = gameProfiles.value.map { it.packageName },
+                whitelistedPackages = whitelist,
+                forceRunEvenIfDisabled = true
+            )
+            if (batch.summaryText.isNotBlank()) {
+                _snackbarMessage.value = batch.summaryText
+            }
+        }
     }
 
     fun toggleScreenRecording() {

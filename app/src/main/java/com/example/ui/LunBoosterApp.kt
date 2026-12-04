@@ -56,6 +56,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.R
 import com.example.ui.components.LunMechaBackdrop
+import com.example.ui.screens.AdbAdvancedSettingsScreen
+import com.example.ui.screens.AdditionalSettingsScreen
 import com.example.ui.screens.BatteryScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.GamesScreen
@@ -67,6 +69,8 @@ const val ROUTE_DASHBOARD = "dashboard"
 const val ROUTE_GAMES = "games"
 const val ROUTE_BATTERY = "battery"
 const val ROUTE_SETTINGS = "settings"
+const val ROUTE_SETTINGS_ADDITIONAL = "settings_additional"
+const val ROUTE_SETTINGS_ADB_ADVANCED = "settings_adb_advanced"
 
 @Immutable
 private data class NavDestination(
@@ -223,7 +227,13 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                             tonalElevation = 0.dp
                         ) {
                             NAV_DESTINATIONS.forEach { dest ->
-                                val selected = currentRoute == dest.route
+                                val selected = if (dest.route == ROUTE_SETTINGS) {
+                                    currentRoute == ROUTE_SETTINGS ||
+                                        currentRoute == ROUTE_SETTINGS_ADDITIONAL ||
+                                        currentRoute == ROUTE_SETTINGS_ADB_ADVANCED
+                                } else {
+                                    currentRoute == dest.route
+                                }
                                 NavigationBarItem(
                                     selected = selected,
                                     onClick = { navigateTo(dest.route) },
@@ -269,7 +279,13 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                         ) {
                             NAV_DESTINATIONS.forEach { dest ->
-                                val selected = currentRoute == dest.route
+                                val selected = if (dest.route == ROUTE_SETTINGS) {
+                                    currentRoute == ROUTE_SETTINGS ||
+                                        currentRoute == ROUTE_SETTINGS_ADDITIONAL ||
+                                        currentRoute == ROUTE_SETTINGS_ADB_ADVANCED
+                                } else {
+                                    currentRoute == dest.route
+                                }
                                 NavigationRailItem(
                                     selected = selected,
                                     onClick = { navigateTo(dest.route) },
@@ -388,12 +404,17 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                             val isScreenRecording by viewModel.isScreenRecording.collectAsStateWithLifecycle()
                             val recordingElapsedSeconds by viewModel.recordingElapsedSeconds.collectAsStateWithLifecycle()
                             val recordedVideos by viewModel.recordedVideos.collectAsStateWithLifecycle()
+                            val adbRuntimeState by viewModel.adbRuntimeState.collectAsStateWithLifecycle()
 
                             SettingsScreen(
                                 preferences = preferences,
                                 permissions = permissions,
                                 quickChatApps = quickChatApps,
                                 installedApps = installedApps,
+                                adbRuntimeState = adbRuntimeState,
+                                onOpenAdditionalSettings = remember(navController) {
+                                    { navController.navigate(ROUTE_SETTINGS_ADDITIONAL) { launchSingleTop = true } }
+                                },
                                 onSelectPalette = remember(viewModel) { { viewModel.setThemePalette(it) } },
                                 onSelectDarkMode = remember(viewModel) { { viewModel.setDarkModeOption(it) } },
                                 customAppIcon = customAppIcon,
@@ -439,6 +460,43 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                                 isCheckingUpdate = isCheckingUpdate,
                                 onCheckForUpdates = remember(viewModel) { { viewModel.checkForAppUpdates(userInitiated = true) } },
                                 onDownloadUpdate = remember(viewModel) { { viewModel.downloadLatestUpdate() } }
+                            )
+                        }
+
+                        composable(ROUTE_SETTINGS_ADDITIONAL) {
+                            val adbRuntimeState by viewModel.adbRuntimeState.collectAsStateWithLifecycle()
+
+                            AdditionalSettingsScreen(
+                                preferences = preferences,
+                                adbState = adbRuntimeState,
+                                onNavigateBack = remember(navController) { { navController.popBackStack() } },
+                                onOpenAdbAdvanced = remember(navController) {
+                                    { navController.navigate(ROUTE_SETTINGS_ADB_ADVANCED) { launchSingleTop = true } }
+                                }
+                            )
+                        }
+
+                        composable(ROUTE_SETTINGS_ADB_ADVANCED) {
+                            val adbRuntimeState by viewModel.adbRuntimeState.collectAsStateWithLifecycle()
+
+                            AdbAdvancedSettingsScreen(
+                                preferences = preferences,
+                                adbState = adbRuntimeState,
+                                onNavigateBack = remember(navController) { { navController.popBackStack() } },
+                                onStartPortDiscovery = remember(viewModel) { { viewModel.startAdbPortDiscovery() } },
+                                onStopPortDiscovery = remember(viewModel) { { viewModel.stopAdbPortDiscovery() } },
+                                onStartNotificationPairing = remember(viewModel) { { viewModel.startAdbNotificationPairing() } },
+                                onCancelPairing = remember(viewModel) { { viewModel.cancelAdbPairing() } },
+                                onSubmitManualPairing = remember(viewModel) {
+                                    { code, pPort, cPort -> viewModel.submitManualAdbPairing(code, pPort, cPort) }
+                                },
+                                onDisconnectAdb = remember(viewModel) { { viewModel.disconnectAdbEngine() } },
+                                onRunOnDemandAdbNow = remember(viewModel) { { viewModel.runOnDemandAdbBoostNow() } },
+                                onToggleAdbEngineEnabled = remember(viewModel) { { viewModel.setAdbEngineEnabled(it) } },
+                                onToggleForceStopBackground = remember(viewModel) { { viewModel.setAdbForceStopBackground(it) } },
+                                onToggleGameModePerformance = remember(viewModel) { { viewModel.setAdbGameModePerformance(it) } },
+                                onToggleTrimSystemCache = remember(viewModel) { { viewModel.setAdbTrimSystemCache(it) } },
+                                onToggleCompileSpeedProfile = remember(viewModel) { { viewModel.setAdbCompileSpeedProfile(it) } }
                             )
                         }
                     }
