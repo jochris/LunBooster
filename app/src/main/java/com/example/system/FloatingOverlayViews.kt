@@ -225,50 +225,22 @@ internal object OverlayThemeHelper {
         uiTypeface: Typeface,
         onClick: () -> Unit
     ): LinearLayout {
-        val bgColor = if (active) {
-            Color.argb(46, Color.red(activeColor), Color.green(activeColor), Color.blue(activeColor))
-        } else {
-            Color.argb(235, 18, 23, 36)
-        }
-        val strokeColor = if (active) {
-            Color.argb(215, Color.red(activeColor), Color.green(activeColor), Color.blue(activeColor))
-        } else {
-            Color.argb(72, 148, 163, 196)
-        }
-        val bracketColor = if (active) {
-            activeColor
-        } else {
-            Color.argb(120, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
-        }
-        val contentColor = if (active) Color.WHITE else Color.rgb(212, 220, 238)
-
         return LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(context, 10), dp(context, 7), dp(context, 9), dp(context, 7))
-            background = TacticalChamferBoxDrawable(
-                context = context,
-                fillColor = bgColor,
-                strokeColor = strokeColor,
-                bracketColor = bracketColor,
-                cutDp = 8f,
-                showBrackets = true,
-                showLeftRail = true
-            )
             layoutParams = LinearLayout.LayoutParams(0, dp(context, 38), 1f).apply {
                 marginStart = dp(context, marginStartDp)
             }
 
             val icon = ImageView(context).apply {
                 setImageResource(iconRes)
-                setColorFilter(if (active) activeColor else accentColor)
                 layoutParams = LinearLayout.LayoutParams(dp(context, 14), dp(context, 14)).apply {
                     marginEnd = dp(context, 6)
                 }
             }
             val text = TextView(context).apply {
                 text = label.uppercase()
-                setTextColor(contentColor)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
                 typeface = uiTypeface
                 letterSpacing = 0.03f
@@ -289,8 +261,61 @@ internal object OverlayThemeHelper {
             addView(icon)
             addView(text)
             addView(statusDot)
+            applyToolToggleTileStyle(
+                context = context,
+                tile = this,
+                active = active,
+                activeColor = activeColor,
+                accentColor = accentColor
+            )
             setOnClickListener { onClick() }
         }
+    }
+
+    fun applyToolToggleTileStyle(
+        context: Context,
+        tile: LinearLayout,
+        active: Boolean,
+        activeColor: Int,
+        accentColor: Int
+    ) {
+        val bgColor = if (active) {
+            Color.argb(46, Color.red(activeColor), Color.green(activeColor), Color.blue(activeColor))
+        } else {
+            Color.argb(235, 18, 23, 36)
+        }
+        val strokeColor = if (active) {
+            Color.argb(215, Color.red(activeColor), Color.green(activeColor), Color.blue(activeColor))
+        } else {
+            Color.argb(72, 148, 163, 196)
+        }
+        val bracketColor = if (active) {
+            activeColor
+        } else {
+            Color.argb(120, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+        }
+        val contentColor = if (active) Color.WHITE else Color.rgb(212, 220, 238)
+
+        tile.background = TacticalChamferBoxDrawable(
+            context = context,
+            fillColor = bgColor,
+            strokeColor = strokeColor,
+            bracketColor = bracketColor,
+            cutDp = 8f,
+            showBrackets = true,
+            showLeftRail = true
+        )
+        (tile.getChildAt(0) as? ImageView)?.setColorFilter(if (active) activeColor else accentColor)
+        (tile.getChildAt(1) as? TextView)?.setTextColor(contentColor)
+        val dotColor = if (active) activeColor else Color.argb(70, 255, 255, 255)
+        tile.getChildAt(2)?.background = TacticalChamferBoxDrawable(
+            context = context,
+            fillColor = dotColor,
+            strokeColor = dotColor,
+            cutDp = 1.5f,
+            showBrackets = false,
+            strokeWidthDp = 0.5f
+        )
     }
 
     fun createIconActionButton(
