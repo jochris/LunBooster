@@ -1298,90 +1298,9 @@ class FloatingBoosterService : Service() {
                 }
             }
 
-            val activeMatchedProfile = withContext(Dispatchers.IO) {
-                resolvedGameInfo?.first?.let { pkg ->
-                    database.gameProfileDao().getByPackage(pkg)
-                }
-            }
-            var potatoActive = activeMatchedProfile?.let {
-                boostEngine.potatoGfxEngine.isPotatoModeProfile(it)
-            } ?: false
-            lateinit var potatoTileRef: LinearLayout
-            potatoTileRef = createToolToggleTile(
-                label = getString(R.string.potato_overlay_short),
-                iconRes = R.drawable.ic_lun_graphics_magic,
-                active = potatoActive,
-                activeColor = amberNeon,
-                accentColor = accentColor,
-                marginStartDp = 6
-            ) {
-                serviceScope.launch {
-                    val targetPkg = resolvedGameInfo?.first
-                    val profile = withContext(Dispatchers.IO) {
-                        if (!targetPkg.isNullOrBlank()) {
-                            database.gameProfileDao().getByPackage(targetPkg)
-                        } else {
-                            database.gameProfileDao().getMostRecentProfile()
-                        }
-                    }
-                    if (profile == null) {
-                        Toast.makeText(
-                            applicationContext,
-                            getString(R.string.potato_no_game_toast),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        return@launch
-                    }
-
-                    val targetBurik = !potatoActive
-                    val updated = if (targetBurik) {
-                        profile.copy(
-                            genrePreset = com.example.data.model.GameGenrePreset.POTATO_BURIK.name,
-                            graphicsPreset = com.example.data.model.GraphicsPreset.POTATO_BURIK.name,
-                            resolutionScalePercent = 50
-                        )
-                    } else {
-                        profile.copy(
-                            genrePreset = com.example.data.model.GameGenrePreset.CUSTOM.name,
-                            graphicsPreset = com.example.data.model.GraphicsPreset.SMOOTH.name,
-                            resolutionScalePercent = 85
-                        )
-                    }
-                    withContext(Dispatchers.IO) {
-                        database.gameProfileDao().upsert(updated)
-                    }
-                    val report = boostEngine.potatoGfxEngine.applyPotatoGfxForGame(updated)
-                    potatoActive = targetBurik
-                    OverlayThemeHelper.applyToolToggleTileStyle(
-                        context = this@FloatingBoosterService,
-                        tile = potatoTileRef,
-                        active = potatoActive,
-                        activeColor = amberNeon,
-                        accentColor = accentColor
-                    )
-                    Toast.makeText(
-                        applicationContext,
-                        if (potatoActive) {
-                            getString(
-                                R.string.potato_mode_enabled_toast,
-                                updated.displayName,
-                                report.scalePercent,
-                                report.targetWidth,
-                                report.targetHeight,
-                                report.gpuLoadReductionPercent
-                            )
-                        } else {
-                            getString(R.string.potato_mode_disabled_toast, updated.displayName)
-                        },
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-            }
-
             toolsRow.addView(hudTileRef)
             toolsRow.addView(crosshairTileRef)
             toolsRow.addView(brightTileRef)
-            toolsRow.addView(potatoTileRef)
             consoleRoot.addView(toolsRow)
 
             // 5. QUICK CHAT DOCK (CHAMFERED MECHA CHIPS)

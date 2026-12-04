@@ -219,8 +219,6 @@ class SmartGameWatcherService : Service() {
             brightnessLocked = boostEngine.setBrightnessLock(true, profile.targetBrightnessPercent)
         }
 
-        boostEngine.potatoGfxEngine.applyPotatoGfxForGame(profile)
-
         var overlayStarted = false
         if (profile.launchFloatingOverlay && boostEngine.hasOverlayPermission()) {
             FloatingBoosterService.start(applicationContext)
