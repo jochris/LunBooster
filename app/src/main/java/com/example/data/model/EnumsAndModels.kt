@@ -41,6 +41,8 @@ enum class PerformanceMode {
 
 enum class GraphicsPreset {
     AUTO,
+    POTATO_BURIK,
+    ULTRA_POTATO,
     SMOOTH,
     BALANCED,
     HD
@@ -54,6 +56,7 @@ enum class ThermalLevel {
 }
 
 enum class GameGenrePreset {
+    POTATO_BURIK,
     MOBA_PING,
     HEAVY_OPEN_WORLD,
     CASUAL_SAVER,

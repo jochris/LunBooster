@@ -36,8 +36,10 @@ import com.example.data.model.PerformanceMode
 import com.example.data.model.TelemetrySnapshot
 import java.io.File
 import java.io.FileOutputStream
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.min
 
@@ -51,6 +53,7 @@ class BoostAndFocusEngine(
         context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     private val sessionPrefs =
         context.getSharedPreferences("lunbooster_session_restore", Context.MODE_PRIVATE)
+    val potatoGfxEngine = PotatoGfxEngine(context)
 
     companion object {
         private const val KEY_ACTIVE = "session_active"
@@ -417,6 +420,10 @@ class BoostAndFocusEngine(
             FloatingBoosterService.stop(context)
         }
 
+        CoroutineScope(Dispatchers.IO).launch {
+            potatoGfxEngine.restoreNormalGfx()
+        }
+
         sessionPrefs.edit()
             .remove(KEY_ACTIVE)
             .remove(KEY_GAME_NAME)
@@ -657,6 +664,21 @@ class BoostAndFocusEngine(
         preset: GameGenrePreset,
         snapshot: TelemetrySnapshot
     ): GameProfileEntity = when (preset) {
+        GameGenrePreset.POTATO_BURIK -> base.copy(
+            genrePreset = GameGenrePreset.POTATO_BURIK.name,
+            performanceMode = PerformanceMode.PERFORMANCE.name,
+            graphicsPreset = GraphicsPreset.POTATO_BURIK.name,
+            targetFps = 60,
+            resolutionScalePercent = 50,
+            enableFocusMode = true,
+            autoCleanCache = true,
+            launchFloatingOverlay = true,
+            networkPriorityMonitor = true,
+            pauseAutoSync = true,
+            autoRestoreOnExit = true,
+            lockBrightness = true,
+            targetBrightnessPercent = 65
+        )
         GameGenrePreset.MOBA_PING -> base.copy(
             genrePreset = GameGenrePreset.MOBA_PING.name,
             performanceMode = PerformanceMode.PERFORMANCE.name,
@@ -710,11 +732,21 @@ class BoostAndFocusEngine(
         val isWarm = snapshot.temperatureCelsius >= 38.5f
 
         return when {
+            totalRamGb <= 3.6f -> base.copy(
+                genrePreset = GameGenrePreset.POTATO_BURIK.name,
+                performanceMode = PerformanceMode.PERFORMANCE.name,
+                graphicsPreset = GraphicsPreset.POTATO_BURIK.name,
+                targetFps = 60,
+                resolutionScalePercent = 50,
+                pauseAutoSync = true,
+                autoCleanCache = true,
+                targetBrightnessPercent = 65
+            )
             isWarm -> base.copy(
                 performanceMode = PerformanceMode.BALANCED.name,
                 graphicsPreset = GraphicsPreset.SMOOTH.name,
                 targetFps = 60,
-                resolutionScalePercent = 85,
+                resolutionScalePercent = 75,
                 targetBrightnessPercent = 65
             )
             totalRamGb >= 7.5f && snapshot.cpuCores >= 8 -> base.copy(
@@ -732,10 +764,11 @@ class BoostAndFocusEngine(
                 targetBrightnessPercent = 75
             )
             else -> base.copy(
-                performanceMode = PerformanceMode.BALANCED.name,
-                graphicsPreset = GraphicsPreset.SMOOTH.name,
+                performanceMode = PerformanceMode.PERFORMANCE.name,
+                graphicsPreset = GraphicsPreset.POTATO_BURIK.name,
                 targetFps = 60,
-                resolutionScalePercent = 75,
+                resolutionScalePercent = 60,
+                pauseAutoSync = true,
                 targetBrightnessPercent = 70
             )
         }

@@ -330,5 +330,23 @@
     <string name="recorder_share_video">Bagikan video</string>
     <string name="recorder_delete_video">Hapus video</string>
     <string name="recorder_open_video_error">Tidak dapat membuka pemutar video</string>
+    <string name="preset_potato_burik">HP Kentang (Grafik Burik)</string>
+    <string name="graphics_potato_burik">Burik 50% (FPS+)</string>
+    <string name="graphics_ultra_potato">Ultra Burik 40%</string>
+    <string name="potato_card_active_title">Mode Grafik Burik Aktif (Skala %1$d%% • -%2$d%% Beban GPU)</string>
+    <string name="potato_card_inactive_title">Mode Grafik Burik (Khusus HP Kentang)</string>
+    <string name="potato_card_subtitle">Turunkan resolusi render piksel game &amp; matikan beban animasi sistem</string>
+    <string name="badge_potato_gfx">Burik %1$d%%</string>
+    <string name="potato_engine_card_title">Mesin Downscaler Grafik Burik</string>
+    <string name="potato_engine_resolution_readout">Layar %1$dx%2$d → Render Burik %3$dx%4$d (Skala %5$d%%)</string>
+    <string name="potato_engine_card_desc">Otomatis memangkas beban piksel GPU via Android GameManager (Root/Shell) &amp; mematikan animasi sistem saat bermain. Untuk HP non-root, tersedia juga tombol salin command resmi Android 12+ untuk Brevent / LADB.</string>
+    <string name="potato_copy_adb_btn">Salin Command Brevent/ADB</string>
+    <string name="potato_reset_adb_btn">Reset Normal</string>
+    <string name="potato_overlay_short">Burik</string>
+    <string name="potato_no_game_toast">Tambahkan game terlebih dahulu di menu Game</string>
+    <string name="potato_mode_enabled_toast">Grafik Burik %1$s Aktif: Skala %2$d%% (%3$dx%4$d • -%5$d%% beban GPU)</string>
+    <string name="potato_mode_disabled_toast">Grafik %1$s dikembalikan ke standar</string>
+    <string name="potato_adb_copied_toast">Command downscale grafik burik disalin (siap tempel di Brevent/LADB)</string>
+    <string name="potato_adb_reset_copied_toast">Command reset resolusi normal disalin ke clipboard</string>
 </resources>
 
