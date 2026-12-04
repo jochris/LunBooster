@@ -559,16 +559,13 @@ class FloatingBoosterService : Service() {
             } else {
                 LinearLayout(this).apply {
                     gravity = Gravity.CENTER
-                    val size = dp(48)
+                    val size = dp(50)
                     layoutParams = LinearLayout.LayoutParams(size, size)
-                    background = TacticalChamferBoxDrawable(
-                        context = this@FloatingBoosterService,
-                        fillColor = Color.argb(242, 12, 16, 26),
-                        strokeColor = Color.argb(185, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)),
-                        bracketColor = accentColor,
-                        cutDp = 10f,
-                        showBrackets = true
-                    )
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        shape = android.graphics.drawable.GradientDrawable.OVAL
+                        setColor(Color.argb(238, 12, 15, 23))
+                        setStroke(dp(2), accentColor)
+                    }
                     elevation = dp(8).toFloat()
                     val icon = ImageView(context).apply {
                         if (customBitmap != null) {
@@ -577,7 +574,12 @@ class FloatingBoosterService : Service() {
                             setImageResource(R.drawable.ic_launcher_logo)
                         }
                         scaleType = ImageView.ScaleType.CENTER_CROP
-                        layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
+                        background = android.graphics.drawable.GradientDrawable().apply {
+                            shape = android.graphics.drawable.GradientDrawable.OVAL
+                            setColor(Color.argb(255, 18, 22, 32))
+                        }
+                        clipToOutline = true
+                        layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
                         contentDescription = getString(R.string.app_name)
                     }
                     addView(icon)
@@ -664,13 +666,41 @@ class FloatingBoosterService : Service() {
                     }.getOrNull()
                 }
             }
-            val customBitmap = withContext(Dispatchers.IO) {
-                boostEngine.loadCustomAppIconBitmap()
-            }
             val initialSnapshot = withContext(Dispatchers.IO) {
                 telemetryEngine.captureSnapshot(measureNetworkPing = false)
             }
-            val activeGame = boostEngine.getActiveGamingSession()
+            val activeSession = boostEngine.getActiveGamingSession()
+            val resolvedGameInfo = withContext(Dispatchers.IO) {
+                if (activeSession != null && activeSession.packageName.isNotBlank()) {
+                    activeSession.packageName to activeSession.gameName
+                } else {
+                    val fgPkg = if (boostEngine.hasUsageStatsPermission()) {
+                        boostEngine.detectForegroundPackage(lookbackMs = 60_000L)
+                    } else {
+                        null
+                    }
+                    val fgProfile = if (!fgPkg.isNullOrBlank() && fgPkg != packageName) {
+                        database.gameProfileDao().getByPackage(fgPkg)
+                    } else {
+                        null
+                    }
+                    if (fgProfile != null) {
+                        fgProfile.packageName to fgProfile.displayName
+                    } else {
+                        val recent = database.gameProfileDao().getMostRecentProfile()
+                        if (recent != null) {
+                            recent.packageName to recent.displayName
+                        } else {
+                            null
+                        }
+                    }
+                }
+            }
+            val activeGameDrawable = withContext(Dispatchers.IO) {
+                resolvedGameInfo?.first?.let { pkg ->
+                    runCatching { packageManager.getApplicationIcon(pkg) }.getOrNull()
+                }
+            }
 
             removeViews()
             syncAuxiliaryOverlays(prefs)
@@ -747,30 +777,17 @@ class FloatingBoosterService : Service() {
                 )
             }
 
-            val headerLogoBox = LinearLayout(this).apply {
-                gravity = Gravity.CENTER
-                background = TacticalChamferBoxDrawable(
-                    context = this@FloatingBoosterService,
-                    fillColor = Color.rgb(18, 23, 36),
-                    strokeColor = Color.argb(180, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)),
-                    bracketColor = accentColor,
-                    cutDp = 7f,
-                    showBrackets = true
-                )
-                layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply {
+            val headerLogoView = TacticalGameIconView(
+                context = this,
+                gameIconDrawable = activeGameDrawable,
+                fallbackIconRes = R.drawable.ic_lun_nav_games,
+                accentColor = accentColor,
+                sizePx = dp(36)
+            ).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(36), dp(36)).apply {
                     marginEnd = dp(10)
                 }
-                val logoImg = ImageView(context).apply {
-                    if (customBitmap != null) {
-                        setImageBitmap(customBitmap)
-                    } else {
-                        setImageResource(R.drawable.ic_launcher_logo)
-                    }
-                    scaleType = ImageView.ScaleType.CENTER_CROP
-                    layoutParams = LinearLayout.LayoutParams(dp(24), dp(24))
-                    contentDescription = getString(R.string.app_name)
-                }
-                addView(logoImg)
+                contentDescription = resolvedGameInfo?.second ?: getString(R.string.app_name)
             }
 
             val titleColumn = LinearLayout(this).apply {
@@ -790,8 +807,8 @@ class FloatingBoosterService : Service() {
             }
             titleColumn.addView(title)
 
-            val subtitleText = if (activeGame != null && activeGame.gameName.isNotBlank()) {
-                activeGame.gameName.uppercase()
+            val subtitleText = if (!resolvedGameInfo?.second.isNullOrBlank()) {
+                resolvedGameInfo!!.second.uppercase()
             } else {
                 getString(R.string.floating_panel_title).uppercase()
             }
@@ -837,7 +854,7 @@ class FloatingBoosterService : Service() {
 
             val collapseBtn = makeTacticalIconButton("✕", accentColor, collapseImmediately)
 
-            header.addView(headerLogoBox)
+            header.addView(headerLogoView)
             header.addView(titleColumn)
             header.addView(liveBadge)
             header.addView(collapseBtn)
