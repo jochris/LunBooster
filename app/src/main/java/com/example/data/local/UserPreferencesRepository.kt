@@ -51,6 +51,14 @@ class UserPreferencesRepository(private val context: Context) {
         val RECORDER_FPS = stringPreferencesKey("recorder_fps")
         val RECORDER_BITRATE = stringPreferencesKey("recorder_bitrate")
         val RECORDER_MIC_GAIN = intPreferencesKey("recorder_mic_gain_percent")
+        val ADB_ENGINE_ENABLED = booleanPreferencesKey("adb_engine_enabled")
+        val ADB_FORCE_STOP_BG = booleanPreferencesKey("adb_force_stop_bg")
+        val ADB_GAME_MODE_PERF = booleanPreferencesKey("adb_game_mode_perf")
+        val ADB_TRIM_SYSTEM_CACHE = booleanPreferencesKey("adb_trim_system_cache")
+        val ADB_COMPILE_SPEED_PROFILE = booleanPreferencesKey("adb_compile_speed_profile")
+        val ADB_PAIRED = booleanPreferencesKey("adb_paired")
+        val ADB_LAST_CONNECT_PORT = intPreferencesKey("adb_last_connect_port")
+        val ADB_LAST_PAIRING_PORT = intPreferencesKey("adb_last_pairing_port")
         val DISMISSED_NOTICE_IDS = stringSetPreferencesKey("dismissed_notice_ids")
         val NOTIFIED_NOTICE_IDS = stringSetPreferencesKey("notified_notice_ids")
     }
@@ -86,6 +94,14 @@ class UserPreferencesRepository(private val context: Context) {
             recorderBitrate = prefs[Keys.RECORDER_BITRATE]?.let { runCatching { RecorderBitrate.valueOf(it) }.getOrNull() }
                 ?: RecorderBitrate.BITRATE_8M,
             recorderMicGainPercent = (prefs[Keys.RECORDER_MIC_GAIN] ?: 100).coerceIn(50, 150),
+            adbEngineEnabled = prefs[Keys.ADB_ENGINE_ENABLED] ?: true,
+            adbForceStopBackground = prefs[Keys.ADB_FORCE_STOP_BG] ?: true,
+            adbGameModePerformance = prefs[Keys.ADB_GAME_MODE_PERF] ?: true,
+            adbTrimSystemCache = prefs[Keys.ADB_TRIM_SYSTEM_CACHE] ?: true,
+            adbCompileSpeedProfile = prefs[Keys.ADB_COMPILE_SPEED_PROFILE] ?: false,
+            adbPaired = prefs[Keys.ADB_PAIRED] ?: false,
+            adbLastConnectPort = (prefs[Keys.ADB_LAST_CONNECT_PORT] ?: 5555).coerceIn(1024, 65535),
+            adbLastPairingPort = (prefs[Keys.ADB_LAST_PAIRING_PORT] ?: 0).coerceIn(0, 65535),
             dismissedNoticeIds = prefs[Keys.DISMISSED_NOTICE_IDS] ?: emptySet(),
             notifiedNoticeIds = prefs[Keys.NOTIFIED_NOTICE_IDS] ?: emptySet()
         )
@@ -166,6 +182,42 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun setRecorderMicGainPercent(gainPercent: Int) {
         context.lunBoosterDataStore.edit {
             it[Keys.RECORDER_MIC_GAIN] = gainPercent.coerceIn(50, 150)
+        }
+    }
+
+    suspend fun setAdbEngineEnabled(enabled: Boolean) {
+        context.lunBoosterDataStore.edit { it[Keys.ADB_ENGINE_ENABLED] = enabled }
+    }
+
+    suspend fun setAdbForceStopBackground(enabled: Boolean) {
+        context.lunBoosterDataStore.edit { it[Keys.ADB_FORCE_STOP_BG] = enabled }
+    }
+
+    suspend fun setAdbGameModePerformance(enabled: Boolean) {
+        context.lunBoosterDataStore.edit { it[Keys.ADB_GAME_MODE_PERF] = enabled }
+    }
+
+    suspend fun setAdbTrimSystemCache(enabled: Boolean) {
+        context.lunBoosterDataStore.edit { it[Keys.ADB_TRIM_SYSTEM_CACHE] = enabled }
+    }
+
+    suspend fun setAdbCompileSpeedProfile(enabled: Boolean) {
+        context.lunBoosterDataStore.edit { it[Keys.ADB_COMPILE_SPEED_PROFILE] = enabled }
+    }
+
+    suspend fun setAdbPaired(paired: Boolean) {
+        context.lunBoosterDataStore.edit { it[Keys.ADB_PAIRED] = paired }
+    }
+
+    suspend fun setAdbLastConnectPort(port: Int) {
+        context.lunBoosterDataStore.edit {
+            it[Keys.ADB_LAST_CONNECT_PORT] = port.coerceIn(1024, 65535)
+        }
+    }
+
+    suspend fun setAdbLastPairingPort(port: Int) {
+        context.lunBoosterDataStore.edit {
+            it[Keys.ADB_LAST_PAIRING_PORT] = port.coerceIn(0, 65535)
         }
     }
 

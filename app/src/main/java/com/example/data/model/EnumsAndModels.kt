@@ -132,6 +132,26 @@ data class ActiveGamingSession(
     val brightnessLocked: Boolean = false
 )
 
+enum class AdbConnectionStatus {
+    DISCONNECTED,
+    WAITING_PAIRING,
+    PAIRING_IN_PROGRESS,
+    CONNECTED_READY,
+    EXECUTING
+}
+
+@Immutable
+data class AdbEngineRuntimeState(
+    val status: AdbConnectionStatus = AdbConnectionStatus.DISCONNECTED,
+    val detectedPairingPort: Int = 0,
+    val detectedConnectPort: Int = 0,
+    val activePort: Int = 0,
+    val isWirelessDebuggingEnabled: Boolean = false,
+    val lastExecutionSummary: String = "",
+    val lastExecutionTimestampMs: Long = 0L,
+    val statusDetail: String = ""
+)
+
 @Immutable
 data class UserPreferences(
     val themePalette: ThemePalette = ThemePalette.CRIMSON_MECHA,
@@ -152,6 +172,14 @@ data class UserPreferences(
     val recorderFps: RecorderFps = RecorderFps.FPS_60,
     val recorderBitrate: RecorderBitrate = RecorderBitrate.BITRATE_8M,
     val recorderMicGainPercent: Int = 100,
+    val adbEngineEnabled: Boolean = true,
+    val adbForceStopBackground: Boolean = true,
+    val adbGameModePerformance: Boolean = true,
+    val adbTrimSystemCache: Boolean = true,
+    val adbCompileSpeedProfile: Boolean = false,
+    val adbPaired: Boolean = false,
+    val adbLastConnectPort: Int = 5555,
+    val adbLastPairingPort: Int = 0,
     val dismissedNoticeIds: Set<String> = emptySet(),
     val notifiedNoticeIds: Set<String> = emptySet()
 )
