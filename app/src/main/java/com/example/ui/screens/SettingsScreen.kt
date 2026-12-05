@@ -186,18 +186,6 @@ fun SettingsScreen(
             }
 
             item {
-                PastelSectionHeader(title = stringResource(R.string.additional_settings_title))
-            }
-
-            item {
-                AdditionalSettingsGatewayCard(
-                    preferences = preferences,
-                    adbState = adbRuntimeState,
-                    onClick = onOpenAdditionalSettings
-                )
-            }
-
-            item {
                 PastelSectionHeader(title = stringResource(R.string.recorder_screen_title))
             }
 
@@ -686,6 +674,18 @@ fun SettingsScreen(
                         }
                     }
                 }
+            }
+
+            item {
+                PastelSectionHeader(title = stringResource(R.string.additional_settings_title))
+            }
+
+            item {
+                AdditionalSettingsGatewayCard(
+                    preferences = preferences,
+                    adbState = adbRuntimeState,
+                    onClick = onOpenAdditionalSettings
+                )
             }
 
             item {
