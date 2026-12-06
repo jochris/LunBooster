@@ -135,17 +135,29 @@ internal class RogGameGenieCockpitLayout(
         canvas.drawRect(w * 0.14f, 0f, w * 0.86f, 2.5f * density, topGlowPaint)
         canvas.drawPath(innerRimPath, innerRimPaint)
         canvas.restore()
+    }
 
+    override fun dispatchDraw(canvas: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) {
+            super.dispatchDraw(canvas)
+            return
+        }
+
+        // Clip all children (including scrolled footer/icons) strictly inside the chamfered hull
+        canvas.save()
+        canvas.clipPath(hullPath)
+        super.dispatchDraw(canvas)
+        canvas.restore()
+
+        // Draw outer border & shoulder accents on top so scrolling content stays cleanly framed
         canvas.drawPath(hullPath, outerArmorPaint)
-
-        // Symmetric top shoulder accent ticks
         val bLen = 12f * density
         val pad = 1.5f * density
         val topCut = 15f * density
         canvas.drawLine(pad + topCut, pad, pad + topCut + bLen, pad, bracketPaint)
         canvas.drawLine(w - pad - topCut - bLen, pad, w - pad - topCut, pad, bracketPaint)
-
-        super.onDraw(canvas)
     }
 }
 
