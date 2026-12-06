@@ -74,9 +74,9 @@ internal fun FloatingBoosterService.refreshPerformanceModeButtons(accentColor: I
     cockpitRootView?.setAccentColor(crownAccent)
     headerCrownModeView?.apply {
         text = when (selectedPerformanceMode) {
-            PerformanceMode.PERFORMANCE -> "X-MODE"
+            PerformanceMode.PERFORMANCE -> "BOOST"
             PerformanceMode.BALANCED -> "BALANCED"
-            PerformanceMode.SAVER -> "SAVER MODE"
+            PerformanceMode.SAVER -> "SAVER"
         }
         setShadowLayer(dp(6).toFloat(), 0f, 0f, crownAccent)
     }
@@ -127,7 +127,7 @@ internal fun FloatingBoosterService.applyRogPerformanceMode(
                 boostEngine.setWifiLowLatencyLock(false)
                 boostEngine.restoreBackgroundAutoSync()
                 boostEngine.applyNativeGameModeAndAdpfHint(targetFps = 60, isLoading = false)
-                Toast.makeText(applicationContext, "ROG MODE: SAVER", Toast.LENGTH_SHORT).show()
+                Toast.makeText(applicationContext, "Mode: Saver", Toast.LENGTH_SHORT).show()
             }
             PerformanceMode.BALANCED -> {
                 if (boostEngine.hasWriteSettingsPermission()) {
@@ -136,7 +136,7 @@ internal fun FloatingBoosterService.applyRogPerformanceMode(
                 boostEngine.setWifiLowLatencyLock(prefs.nativeWifiLowLatencyLock)
                 boostEngine.restoreBackgroundAutoSync()
                 boostEngine.performBoost(cleanCache = false, targetFps = 60)
-                Toast.makeText(applicationContext, "ROG MODE: BALANCED", Toast.LENGTH_SHORT).show()
+                Toast.makeText(applicationContext, "Mode: Balanced", Toast.LENGTH_SHORT).show()
             }
             PerformanceMode.PERFORMANCE -> {
                 val peakHz = boostEngine.getDevicePeakRefreshRateHz()
@@ -153,7 +153,7 @@ internal fun FloatingBoosterService.applyRogPerformanceMode(
                             cacheCleanedMb = res.cacheCleanedMb,
                             temperatureBeforeC = res.tempBeforeC,
                             temperatureAfterC = res.tempAfterC,
-                            triggerSource = "ROG X-MODE"
+                            triggerSource = "Floating Panel"
                         )
                     )
                 }
@@ -168,7 +168,7 @@ internal fun FloatingBoosterService.applyRogPerformanceMode(
                 LunBoosterWidgetProvider.requestRefreshAll(applicationContext)
                 Toast.makeText(
                     applicationContext,
-                    "X-MODE ACTIVE • +${res.ramFreedMb} MB RAM",
+                    "Boost Active • +${res.ramFreedMb} MB RAM",
                     Toast.LENGTH_SHORT
                 ).show()
             }
@@ -181,7 +181,7 @@ internal fun FloatingBoosterService.applyTelemetrySnapshotToRogPanel(
     snap: TelemetrySnapshot,
     prefs: UserPreferences
 ) {
-    headerClockView?.text = SimpleDateFormat("a hh:mm", Locale.US).format(Date()).uppercase()
+    headerClockView?.text = SimpleDateFormat("HH:mm", Locale.US).format(Date())
     headerBatteryTextView?.text = "${snap.batteryPercent}%"
 
     val adbReady = (prefs.adbPaired || InternalAdbEngine.runtimeState.value.status == AdbConnectionStatus.CONNECTED_READY) &&

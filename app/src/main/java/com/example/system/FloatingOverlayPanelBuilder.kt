@@ -231,11 +231,10 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
             metrics.widthPixels > metrics.heightPixels
 
-        // Wide & well-proportioned ROG Game Genie Console that leaves clean side margins (never covers full screen)
         val panelWidthPx = if (isLandscape) {
-            (metrics.widthPixels * 0.86f).toInt().coerceIn(dp(460), dp(660))
+            (metrics.widthPixels * 0.72f).toInt().coerceIn(dp(420), dp(540))
         } else {
-            (metrics.widthPixels * 0.92f).toInt().coerceAtMost(dp(420))
+            (metrics.widthPixels * 0.90f).toInt().coerceAtMost(dp(380))
         }
         val maxPanelHeightPx = (metrics.heightPixels * 0.88f).toInt()
 
@@ -284,8 +283,7 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
 
         val contentColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            // Top padding accommodates the raised X-MODE crown tab & chevron
-            setPadding(dp(16), dp(16), dp(16), dp(16))
+            setPadding(dp(14), dp(12), dp(14), dp(14))
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT
@@ -339,42 +337,10 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
             }
         }
 
-        // ============================================================
-        // TOP CROWN BANNER ("X-MODE" raised trapezoid header like screenshot)
-        // ============================================================
-        val crownLabel = TextView(this).apply {
-            text = when (selectedPerformanceMode) {
-                PerformanceMode.PERFORMANCE -> "X-MODE"
-                PerformanceMode.BALANCED -> "BALANCED"
-                PerformanceMode.SAVER -> "SAVER MODE"
-            }
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-            typeface = orbitronTypeface
-            letterSpacing = 0.12f
-            gravity = Gravity.CENTER
-            setShadowLayer(dp(6).toFloat(), 0f, 0f, accentColor)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                topMargin = dp(2)
-            }
-            setOnClickListener { v ->
-                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                val nextMode = when (selectedPerformanceMode) {
-                    PerformanceMode.SAVER -> PerformanceMode.BALANCED
-                    PerformanceMode.BALANCED -> PerformanceMode.PERFORMANCE
-                    PerformanceMode.PERFORMANCE -> PerformanceMode.SAVER
-                }
-                applyRogPerformanceMode(nextMode, accentColor)
-            }
-        }
-        headerCrownModeView = crownLabel
-        contentColumn.addView(crownLabel)
+        headerCrownModeView = null
 
         // ============================================================
-        // ZONE 1 — Header Status Strip (Active Game | PM 12:29 /// 84% | ADB ON | X)
+        // ZONE 1 — Header Status Strip (Active Game | HH:mm | Battery | ADB | X)
         // ============================================================
         val headerRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -382,9 +348,7 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                topMargin = dp(6)
-            }
+            )
         }
 
         val statusDot = OverlayThemeHelper.createGlowingDot(
@@ -412,7 +376,7 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         }
 
         val clockView = TextView(this).apply {
-            text = SimpleDateFormat("a hh:mm", Locale.US).format(Date()).uppercase()
+            text = SimpleDateFormat("HH:mm", Locale.US).format(Date())
             setTextColor(Color.argb(215, 200, 210, 230))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
             typeface = monoTypeface
@@ -524,34 +488,14 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         contentColumn.addView(headerRow)
 
         // ============================================================
-        // COCKPIT CENTER EMBLEM ("GAME GENIE" glowing banner)
-        // ============================================================
-        val gameGenieEmblem = TextView(this).apply {
-            text = "GAME GENIE"
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-            typeface = orbitronTypeface
-            letterSpacing = 0.14f
-            gravity = Gravity.CENTER
-            setShadowLayer(dp(10).toFloat(), 0f, 0f, accentColor)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                topMargin = dp(8)
-            }
-        }
-        contentColumn.addView(gameGenieEmblem)
-
-        // ============================================================
-        // ZONE 2 — Live Telemetry Ribbon (4 equal columns, gap 6dp, height 58dp)
+        // ZONE 2 — Live Telemetry Ribbon (4 equal columns, gap 6dp)
         // ============================================================
         val telemetryRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(8) }
+            ).apply { topMargin = dp(10) }
         }
 
         val fpsCell = OverlayThemeHelper.createRogTelemetryCell(
@@ -637,7 +581,7 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
 
         val xBoostBtn = OverlayThemeHelper.createRogModeButton(
             context = this,
-            title = "X-BOOST",
+            title = "BOOST",
             mode = PerformanceMode.PERFORMANCE,
             includeMarginEnd = false,
             displayTypeface = orbitronTypeface
@@ -692,7 +636,7 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
                             cacheCleanedMb = result.cacheCleanedMb,
                             temperatureBeforeC = result.tempBeforeC,
                             temperatureAfterC = result.tempAfterC,
-                            triggerSource = "ROG Game Genie"
+                            triggerSource = "Floating Panel"
                         )
                     )
                 }
