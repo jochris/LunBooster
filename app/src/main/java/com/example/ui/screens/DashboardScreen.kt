@@ -181,7 +181,7 @@ fun DashboardScreen(
                     if (telemetry.selfRamMb > 0f) {
                         val isLight = telemetry.selfRamMb <= 80f
                         Surface(
-                            shape = CutCornerShape(topStart = 8.dp, topEnd = 2.dp, bottomEnd = 8.dp, bottomStart = 2.dp),
+                            shape = RoundedCornerShape(8.dp),
                             color = if (isLight) {
                                 MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f)
                             } else {
@@ -321,7 +321,7 @@ fun DashboardScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(44.dp)
-                                            .clip(CutCornerShape(topStart = 10.dp, bottomEnd = 10.dp))
+                                            .clip(RoundedCornerShape(10.dp))
                                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -352,42 +352,21 @@ fun DashboardScreen(
                     chamferDp = 20.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        Image(
-                            painter = painterResource(id = R.drawable.bg_dashboard_hero),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            alpha = 0.14f,
-                            modifier = Modifier.matchParentSize()
-                        )
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .background(
-                                    Brush.verticalGradient(
-                                        colors = listOf(
-                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f),
-                                            MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.94f)
-                                        )
-                                    )
-                                )
-                        )
-
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { showFastfetchDialog = true }
+                                .padding(6.dp)
+                                .testTag("hero_telemetry_fastfetch_trigger"),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(CutCornerShape(topStart = 12.dp, bottomEnd = 12.dp))
-                                    .clickable { showFastfetchDialog = true }
-                                    .padding(6.dp)
-                                    .testTag("hero_telemetry_fastfetch_trigger"),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -447,7 +426,7 @@ fun DashboardScreen(
                             Button(
                                 onClick = onBoostClick,
                                 enabled = !isBoosting,
-                                shape = CutCornerShape(topStart = 14.dp, topEnd = 3.dp, bottomEnd = 14.dp, bottomStart = 3.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = MaterialTheme.colorScheme.primary,
                                     contentColor = MaterialTheme.colorScheme.onPrimary
@@ -490,7 +469,6 @@ fun DashboardScreen(
                                 }
                             }
                         }
-                    }
                 }
             }
 

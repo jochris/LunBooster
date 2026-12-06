@@ -122,6 +122,10 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: ROUTE_DASHBOARD
 
+    LaunchedEffect(currentRoute) {
+        viewModel.setCurrentRoute(currentRoute)
+    }
+
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
         onResult = { granted ->

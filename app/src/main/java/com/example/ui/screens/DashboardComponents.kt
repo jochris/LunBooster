@@ -115,7 +115,7 @@ internal fun DashboardRemoteNoticeBanner(
                     modifier = Modifier.weight(1f)
                 ) {
                     Surface(
-                        shape = CutCornerShape(topStart = 6.dp, bottomEnd = 6.dp),
+                        shape = RoundedCornerShape(6.dp),
                         color = accentColor.copy(alpha = 0.18f)
                     ) {
                         Row(
@@ -184,7 +184,7 @@ internal fun DashboardRemoteNoticeBanner(
                 ) {
                     Button(
                         onClick = { onActionClick(actionUrl) },
-                        shape = CutCornerShape(topStart = 10.dp, bottomEnd = 10.dp),
+                        shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = accentColor,
                             contentColor = Color(0xFF0A0A10)
@@ -219,7 +219,7 @@ internal fun ForceUpdateRequiredDialog(
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .clip(CutCornerShape(topStart = 12.dp, bottomEnd = 12.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center
             ) {
@@ -260,7 +260,7 @@ internal fun ForceUpdateRequiredDialog(
         confirmButton = {
             Button(
                 onClick = onDownloadUpdate,
-                shape = CutCornerShape(topStart = 12.dp, bottomEnd = 12.dp),
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("force_update_download_button")
@@ -560,7 +560,7 @@ internal fun QuickControlTile(
                 Box(
                     modifier = Modifier
                         .size(40.dp)
-                        .clip(CutCornerShape(topStart = 10.dp, bottomEnd = 10.dp))
+                        .clip(RoundedCornerShape(10.dp))
                         .background(
                             if (active) {
                                 onAccentContainer.copy(alpha = 0.16f)

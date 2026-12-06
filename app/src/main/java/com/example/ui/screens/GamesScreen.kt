@@ -120,7 +120,7 @@ fun GamesScreen(
                     }
                     FilledTonalButton(
                         onClick = { showAddAppSheet = true },
-                        shape = CutCornerShape(topStart = 10.dp, topEnd = 2.dp, bottomEnd = 10.dp, bottomStart = 2.dp),
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.testTag("add_game_button")
                     ) {
                         Icon(
@@ -215,8 +215,11 @@ fun GamesScreen(
 
     if (showAddAppSheet) {
         val existingPackages = remember(gameProfiles) { gameProfiles.map { it.packageName }.toSet() }
+        val availableApps = remember(installedApps, existingPackages) {
+            installedApps.filterNot { it.packageName in existingPackages }
+        }
         AddGamePickerSheet(
-            installedApps = installedApps.filterNot { it.packageName in existingPackages },
+            installedApps = availableApps,
             onSelect = { app ->
                 onAddGame(app)
                 showAddAppSheet = false
@@ -284,7 +287,7 @@ private fun GameProfileCard(
                 }
                 FilledTonalIconButton(
                     onClick = onConfigure,
-                    shape = CutCornerShape(topStart = 8.dp, topEnd = 2.dp, bottomEnd = 8.dp, bottomStart = 2.dp),
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.testTag("configure_game_${profile.packageName}")
                 ) {
                     Icon(
@@ -340,7 +343,7 @@ private fun GameProfileCard(
 
                 Button(
                     onClick = onLaunch,
-                    shape = CutCornerShape(topStart = 12.dp, topEnd = 2.dp, bottomEnd = 12.dp, bottomStart = 2.dp),
+                    shape = RoundedCornerShape(12.dp),
                     contentPadding = PaddingValues(horizontal = 18.dp, vertical = 9.dp),
                     modifier = Modifier.testTag("launch_game_${profile.packageName}")
                 ) {
@@ -364,7 +367,7 @@ private fun GameProfileCard(
 @Composable
 private fun MiniFeatureBadge(@DrawableRes iconRes: Int, text: String) {
     Surface(
-        shape = CutCornerShape(topStart = 6.dp, topEnd = 2.dp, bottomEnd = 6.dp, bottomStart = 2.dp),
+        shape = RoundedCornerShape(6.dp),
         color = MaterialTheme.colorScheme.secondaryContainer
     ) {
         Row(
