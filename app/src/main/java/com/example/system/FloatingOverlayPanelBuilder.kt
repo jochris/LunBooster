@@ -77,7 +77,6 @@ internal suspend fun FloatingBoosterService.showCollapsedHandle() {
         }
 
         val view: View = if (prefs.overlayStyle == OverlayStyle.EDGE_SIDEBAR) {
-            // Slim ROG Game Genie Edge Handle: 5dp x 58dp glowing blade inside a 16dp edge hit target
             TacticalEdgeBladeView(
                 context = this,
                 accentColor = accentColor,
@@ -232,15 +231,14 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
             metrics.widthPixels > metrics.heightPixels
 
-        // Adaptive ROG Game Genie width & max height
+        // Wide & well-proportioned ROG Game Genie Console that leaves clean side margins (never covers full screen)
         val panelWidthPx = if (isLandscape) {
-            minOf((metrics.widthPixels * 0.72f).toInt(), dp(500))
+            (metrics.widthPixels * 0.86f).toInt().coerceIn(dp(460), dp(660))
         } else {
-            minOf((metrics.widthPixels * 0.90f).toInt(), dp(360))
+            (metrics.widthPixels * 0.92f).toInt().coerceAtMost(dp(420))
         }
-        val maxPanelHeightPx = (metrics.heightPixels * 0.86f).toInt()
+        val maxPanelHeightPx = (metrics.heightPixels * 0.88f).toInt()
 
-        // Fullscreen Backdrop Scrim (#66000000) so tapping outside closes the panel with 140ms exit animation
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -255,33 +253,24 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
 
         val scrimWrapper = FrameLayout(this).apply {
             setBackgroundColor(OverlayThemeHelper.COLOR_SCRIM_BG)
-            setPadding(dp(10), dp(10), dp(10), dp(10))
+            setPadding(dp(12), dp(10), dp(12), dp(10))
         }
 
-        // Main ROG Tactical HUD Container (chamfer 14dp top-left & bottom-right, 6dp others, 1.5dp accent border, 2dp x 14dp L-brackets)
-        val rogCardFrame = LinearLayout(this).apply {
+        // Main ROG Game Genie Winged Cockpit Hull
+        val rogCockpit = RogGameGenieCockpitLayout(
+            context = this,
+            accentColor = accentColor
+        ).apply {
             orientation = LinearLayout.VERTICAL
-            background = TacticalChamferBoxDrawable(
-                context = this@showExpandedPanel,
-                fillColor = OverlayThemeHelper.COLOR_PANEL_BG,
-                strokeColor = accentColor,
-                bracketColor = accentColor,
-                cutDp = 14f,
-                otherCutDp = 6f,
-                showBrackets = true,
-                showTopAccentBar = true,
-                strokeWidthDp = 1.5f,
-                bracketStrokeDp = 2.0f,
-                bracketArmDp = 14f
-            )
             layoutParams = FrameLayout.LayoutParams(
                 panelWidthPx,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.CENTER
             )
-            elevation = dp(20).toFloat()
+            elevation = dp(22).toFloat()
             isClickable = true
         }
+        cockpitRootView = rogCockpit
 
         val scrollView = MaxHeightScrollView(
             context = this,
@@ -295,7 +284,8 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
 
         val contentColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(12), dp(14), dp(12))
+            // Top padding accommodates the raised X-MODE crown tab & chevron
+            setPadding(dp(16), dp(16), dp(16), dp(16))
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT
@@ -313,7 +303,7 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
                         .setDuration(140L)
                         .setInterpolator(DecelerateInterpolator())
                         .start()
-                    rogCardFrame.animate()
+                    rogCockpit.animate()
                         .alpha(0f)
                         .scaleX(0.94f)
                         .scaleY(0.94f)
@@ -350,7 +340,41 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         }
 
         // ============================================================
-        // ZONE 1 — Header Status Strip (1 horizontal row)
+        // TOP CROWN BANNER ("X-MODE" raised trapezoid header like screenshot)
+        // ============================================================
+        val crownLabel = TextView(this).apply {
+            text = when (selectedPerformanceMode) {
+                PerformanceMode.PERFORMANCE -> "X-MODE"
+                PerformanceMode.BALANCED -> "BALANCED"
+                PerformanceMode.SAVER -> "SAVER MODE"
+            }
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            typeface = orbitronTypeface
+            letterSpacing = 0.12f
+            gravity = Gravity.CENTER
+            setShadowLayer(dp(6).toFloat(), 0f, 0f, accentColor)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(2)
+            }
+            setOnClickListener { v ->
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                val nextMode = when (selectedPerformanceMode) {
+                    PerformanceMode.SAVER -> PerformanceMode.BALANCED
+                    PerformanceMode.BALANCED -> PerformanceMode.PERFORMANCE
+                    PerformanceMode.PERFORMANCE -> PerformanceMode.SAVER
+                }
+                applyRogPerformanceMode(nextMode, accentColor)
+            }
+        }
+        headerCrownModeView = crownLabel
+        contentColumn.addView(crownLabel)
+
+        // ============================================================
+        // ZONE 1 — Header Status Strip (Active Game | PM 12:29 /// 84% | ADB ON | X)
         // ============================================================
         val headerRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -358,7 +382,9 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            )
+            ).apply {
+                topMargin = dp(6)
+            }
         }
 
         val statusDot = OverlayThemeHelper.createGlowingDot(
@@ -367,7 +393,7 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
             sizeDp = 6
         ).apply {
             layoutParams = LinearLayout.LayoutParams(dp(6), dp(6)).apply {
-                marginEnd = dp(7)
+                marginEnd = dp(6)
             }
         }
         headerStatusDotView = statusDot
@@ -375,7 +401,7 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         val gameTitleView = TextView(this).apply {
             text = resolvedGameName.uppercase()
             setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
             typeface = oxaniumTypeface
             letterSpacing = 0.05f
             maxLines = 1
@@ -386,9 +412,9 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         }
 
         val clockView = TextView(this).apply {
-            text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
-            setTextColor(Color.argb(200, 198, 208, 228))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+            text = SimpleDateFormat("a hh:mm", Locale.US).format(Date()).uppercase()
+            setTextColor(Color.argb(215, 200, 210, 230))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
             typeface = monoTypeface
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -398,6 +424,35 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
             }
         }
         headerClockView = clockView
+
+        // Green Segmented Battery Bar + Percentage (/// 84%)
+        val batteryBox = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                marginEnd = dp(8)
+            }
+        }
+        val batteryIcon = ImageView(this).apply {
+            setImageResource(R.drawable.ic_lun_battery_health)
+            setColorFilter(OverlayThemeHelper.COLOR_TEMP_GREEN)
+            layoutParams = LinearLayout.LayoutParams(dp(13), dp(13)).apply {
+                marginEnd = dp(3)
+            }
+        }
+        val batteryText = TextView(this).apply {
+            text = "${initialSnapshot.batteryPercent}%"
+            setTextColor(OverlayThemeHelper.COLOR_TEMP_GREEN)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
+            typeface = monoTypeface
+            maxLines = 1
+        }
+        headerBatteryTextView = batteryText
+        batteryBox.addView(batteryIcon)
+        batteryBox.addView(batteryText)
 
         // ADB Status Pill (ADB ON green #22C55E / ADB OFF dimmed)
         val adbPill = LinearLayout(this).apply {
@@ -441,7 +496,7 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
             }
         }
         val adbLabel = TextView(this).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f)
             typeface = monoTypeface
             letterSpacing = 0.04f
             maxLines = 1
@@ -452,36 +507,6 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         headerAdbDotView = adbDot
         headerAdbLabelView = adbLabel
 
-        // Battery Icon & Percentage
-        val batteryBox = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                marginEnd = dp(8)
-            }
-        }
-        val batteryIcon = ImageView(this).apply {
-            setImageResource(R.drawable.ic_lun_battery_health)
-            setColorFilter(Color.argb(215, 198, 212, 236))
-            layoutParams = LinearLayout.LayoutParams(dp(13), dp(13)).apply {
-                marginEnd = dp(3)
-            }
-        }
-        val batteryText = TextView(this).apply {
-            text = "${initialSnapshot.batteryPercent}%"
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
-            typeface = monoTypeface
-            maxLines = 1
-        }
-        headerBatteryTextView = batteryText
-        batteryBox.addView(batteryIcon)
-        batteryBox.addView(batteryText)
-
-        // Small chamfered close button (X)
         val closeBtn = OverlayThemeHelper.createRogCloseButton(
             context = this,
             accentColor = accentColor,
@@ -493,20 +518,40 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         headerRow.addView(statusDot)
         headerRow.addView(gameTitleView)
         headerRow.addView(clockView)
-        headerRow.addView(adbPill)
         headerRow.addView(batteryBox)
+        headerRow.addView(adbPill)
         headerRow.addView(closeBtn)
         contentColumn.addView(headerRow)
 
         // ============================================================
-        // ZONE 2 — Live Telemetry Ribbon (4 equal columns, gap 6dp, height 56dp)
+        // COCKPIT CENTER EMBLEM ("GAME GENIE" glowing banner)
+        // ============================================================
+        val gameGenieEmblem = TextView(this).apply {
+            text = "GAME GENIE"
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            typeface = orbitronTypeface
+            letterSpacing = 0.14f
+            gravity = Gravity.CENTER
+            setShadowLayer(dp(10).toFloat(), 0f, 0f, accentColor)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(8)
+            }
+        }
+        contentColumn.addView(gameGenieEmblem)
+
+        // ============================================================
+        // ZONE 2 — Live Telemetry Ribbon (4 equal columns, gap 6dp, height 58dp)
         // ============================================================
         val telemetryRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(10) }
+            ).apply { topMargin = dp(8) }
         }
 
         val fpsCell = OverlayThemeHelper.createRogTelemetryCell(
@@ -610,21 +655,21 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         contentColumn.addView(modeRow)
 
         // ============================================================
-        // ZONE 4 — Quick Controls Grid (4 columns x 2 rows = 8 tiles, gap 8dp, height 62dp)
+        // ZONE 4 — Quick Controls Grid (4 columns x 2 rows = 8 circular ROG tactical nodes)
         // ============================================================
         val gridRow1 = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(10) }
+            ).apply { topMargin = dp(12) }
         }
 
-        // Row 1 Tile 1: BOOST (RAM clean + flash effect on press)
+        // Row 1 Tile 1: Speed up / BOOST
         lateinit var boostRefs: RogQuickTileRefs
         boostRefs = OverlayThemeHelper.createRogQuickTile(
             context = this,
-            label = "BOOST",
+            label = "Speed up",
             iconRes = R.drawable.ic_lun_boost_rocket,
             active = false,
             accentColor = accentColor,
@@ -632,7 +677,6 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
             labelTypeface = sansTypeface
         ) { v ->
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-            // Flash active state on press
             OverlayThemeHelper.applyRogQuickTileStyle(this, boostRefs, active = true, accentColor = accentColor)
             serviceScope.launch {
                 val targetFps = if (selectedPerformanceMode == PerformanceMode.PERFORMANCE) {
@@ -648,7 +692,7 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
                             cacheCleanedMb = result.cacheCleanedMb,
                             temperatureBeforeC = result.tempBeforeC,
                             temperatureAfterC = result.tempAfterC,
-                            triggerSource = "ROG Overlay"
+                            triggerSource = "ROG Game Genie"
                         )
                     )
                 }
@@ -659,7 +703,7 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
                     Toast.LENGTH_SHORT
                 ).show()
                 updatePanelTelemetry()
-                delay(280)
+                delay(320)
                 boostTileRefs?.let {
                     OverlayThemeHelper.applyRogQuickTileStyle(
                         this@showExpandedPanel,
@@ -672,11 +716,11 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         }
         boostTileRefs = boostRefs
 
-        // Row 1 Tile 2: FOCUS (DND toggle)
+        // Row 1 Tile 2: No alerts / FOCUS (DND)
         lateinit var focusRefs: RogQuickTileRefs
         focusRefs = OverlayThemeHelper.createRogQuickTile(
             context = this,
-            label = "FOCUS",
+            label = "No alerts",
             iconRes = R.drawable.ic_lun_focus_shield,
             active = boostEngine.isFocusModeActive(),
             accentColor = accentColor,
@@ -693,11 +737,11 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         }
         focusTileRefs = focusRefs
 
-        // Row 1 Tile 3: BRIGHT (Brightness Lock toggle)
+        // Row 1 Tile 3: Lock bright / BRIGHT
         lateinit var brightRefs: RogQuickTileRefs
         brightRefs = OverlayThemeHelper.createRogQuickTile(
             context = this,
-            label = "BRIGHT",
+            label = "Lock bright",
             iconRes = R.drawable.ic_lun_brightness_lock,
             active = boostEngine.isBrightnessLocked(),
             accentColor = accentColor,
@@ -722,12 +766,12 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         }
         brightTileRefs = brightRefs
 
-        // Row 1 Tile 4: HUD (Mini HUD toggle)
+        // Row 1 Tile 4: Real-time info / HUD
         var hudActive = prefs.miniHudEnabled
         lateinit var hudRefs: RogQuickTileRefs
         hudRefs = OverlayThemeHelper.createRogQuickTile(
             context = this,
-            label = "HUD",
+            label = "Real-time",
             iconRes = R.drawable.ic_lun_mini_hud,
             active = hudActive,
             accentColor = accentColor,
@@ -758,12 +802,12 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
             ).apply { topMargin = dp(8) }
         }
 
-        // Row 2 Tile 1: AIM (Crosshair toggle)
+        // Row 2 Tile 1: Crosshair / AIM
         var aimActive = prefs.crosshairEnabled
         lateinit var aimRefs: RogQuickTileRefs
         aimRefs = OverlayThemeHelper.createRogQuickTile(
             context = this,
-            label = "AIM",
+            label = "Crosshair",
             iconRes = R.drawable.ic_lun_crosshair,
             active = aimActive,
             accentColor = accentColor,
@@ -780,10 +824,10 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         }
         aimTileRefs = aimRefs
 
-        // Row 2 Tile 2: SHOT (Screenshot via OverlayMediaCaptureEngine)
+        // Row 2 Tile 2: Screenshot / SHOT
         val shotRefs = OverlayThemeHelper.createRogQuickTile(
             context = this,
-            label = "SHOT",
+            label = "Screenshot",
             iconRes = R.drawable.ic_lun_screenshot,
             active = false,
             accentColor = accentColor,
@@ -800,10 +844,10 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         }
         shotTileRefs = shotRefs
 
-        // Row 2 Tile 3: REC (Screen Record toggle — pulsing red icon + timer 00:12 when recording)
+        // Row 2 Tile 3: Record / REC (pulsing red node + timer 00:12 when recording)
         val recRefs = OverlayThemeHelper.createRogQuickTile(
             context = this,
-            label = "REC",
+            label = "Record",
             iconRes = R.drawable.ic_lun_screen_record,
             active = captureEngine.isRecording.value,
             accentColor = OverlayThemeHelper.COLOR_CRIMSON_PRIMARY,
@@ -824,11 +868,11 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         }
         recTileRefs = recRefs
 
-        // Row 2 Tile 4: CHAT (expand/scroll to Zone 5 Quick-Chat / Freeform bar)
+        // Row 2 Tile 4: PiP Mode / CHAT (expand/scroll to Zone 5 Quick-Chat / Freeform bar)
         lateinit var chatRefs: RogQuickTileRefs
         chatRefs = OverlayThemeHelper.createRogQuickTile(
             context = this,
-            label = "CHAT",
+            label = "PiP Mode",
             iconRes = R.drawable.ic_lun_chat_bubbles,
             active = chatSectionVisible,
             accentColor = accentColor,
@@ -868,7 +912,7 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(10) }
+            ).apply { topMargin = dp(12) }
         }
         chatFooterContainer = footerBar
 
@@ -926,7 +970,6 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         }
         chatScroll.addView(chatIconsRow)
 
-        // Compact NORMAL restore button (preserves 1-tap restore normal mode from overlay)
         val restoreCompactBtn = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -973,7 +1016,6 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
             }
         }
 
-        // Far-right compact APP button (opens MainActivity)
         val openAppCompactBtn = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -1028,10 +1070,9 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         contentColumn.addView(footerBar)
 
         scrollView.addView(contentColumn)
-        rogCardFrame.addView(scrollView)
-        scrimWrapper.addView(rogCardFrame)
+        rogCockpit.addView(scrollView)
+        scrimWrapper.addView(rogCockpit)
 
-        // Populate initial telemetry & recording state immediately
         applyTelemetrySnapshotToRogPanel(initialSnapshot, prefs)
         updateRecordingUiState(captureEngine.recordingElapsedSeconds.value)
 
@@ -1042,15 +1083,15 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
 
         if (animateDrop) {
             scrimWrapper.alpha = 0f
-            rogCardFrame.alpha = 0f
-            rogCardFrame.scaleX = 0.94f
-            rogCardFrame.scaleY = 0.94f
+            rogCockpit.alpha = 0f
+            rogCockpit.scaleX = 0.94f
+            rogCockpit.scaleY = 0.94f
             scrimWrapper.animate()
                 .alpha(1f)
                 .setDuration(160L)
                 .setInterpolator(DecelerateInterpolator())
                 .start()
-            rogCardFrame.animate()
+            rogCockpit.animate()
                 .alpha(1f)
                 .scaleX(1f)
                 .scaleY(1f)

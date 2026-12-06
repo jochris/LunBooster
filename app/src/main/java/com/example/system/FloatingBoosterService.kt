@@ -154,7 +154,9 @@ class FloatingBoosterService : Service() {
         }
     }
 
-    // Zone 1: Header Status Strip references
+    // Zone 1: Header Status Strip & Crown references
+    internal var cockpitRootView: RogGameGenieCockpitLayout? = null
+    internal var headerCrownModeView: TextView? = null
     internal var headerStatusDotView: View? = null
     internal var headerClockView: TextView? = null
     internal var headerAdbPillContainer: LinearLayout? = null
