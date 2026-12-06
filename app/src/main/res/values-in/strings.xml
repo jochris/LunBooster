@@ -408,4 +408,5 @@
     <string name="native_opt_wifi_desc">Mengaktifkan kunci resmi WIFI_MODE_FULL_LOW_LATENCY bawaan Android 10+ untuk mencegah ping loncat saat war.</string>
     <string name="native_opt_autosleep_title">Auto-Sleep 0%% CPU Saat Bermain</string>
     <string name="native_opt_autosleep_desc">Otomatis menghentikan seluruh pembacaan telemetri latar saat game berjalan dan panel mengambang tertutup.</string>
+    <string name="adb_modules_locked_notice">Terkunci — Lakukan Pairing Wireless ADB terlebih dahulu untuk mengaktifkan fitur optimasi ini.</string>
 </resources>

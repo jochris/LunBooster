@@ -408,5 +408,6 @@
     <string name="native_opt_wifi_desc">Acquires Android 10+ WIFI_MODE_FULL_LOW_LATENCY lock to reduce packet jitter and ping spikes during matches.</string>
     <string name="native_opt_autosleep_title">Zero-Polling In-Game Auto-Sleep (0%% CPU)</string>
     <string name="native_opt_autosleep_desc">Automatically suspends background telemetry polling while your game is running and the floating panel is collapsed.</string>
+    <string name="adb_modules_locked_notice">Locked — Pair Wireless ADB first to unlock and toggle these optimization modules.</string>
 </resources>
 

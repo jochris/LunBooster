@@ -869,23 +869,48 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    private fun isAdbConnected(): Boolean {
+        return preferences.value.adbPaired ||
+            adbRuntimeState.value.status == com.example.data.model.AdbConnectionStatus.CONNECTED_READY
+    }
+
     fun setAdbEngineEnabled(enabled: Boolean) {
+        if (!isAdbConnected()) {
+            _snackbarMessage.value = appContext.getString(R.string.adb_modules_locked_notice)
+            return
+        }
         viewModelScope.launch { repository.setAdbEngineEnabled(enabled) }
     }
 
     fun setAdbForceStopBackground(enabled: Boolean) {
+        if (!isAdbConnected()) {
+            _snackbarMessage.value = appContext.getString(R.string.adb_modules_locked_notice)
+            return
+        }
         viewModelScope.launch { repository.setAdbForceStopBackground(enabled) }
     }
 
     fun setAdbGameModePerformance(enabled: Boolean) {
+        if (!isAdbConnected()) {
+            _snackbarMessage.value = appContext.getString(R.string.adb_modules_locked_notice)
+            return
+        }
         viewModelScope.launch { repository.setAdbGameModePerformance(enabled) }
     }
 
     fun setAdbTrimSystemCache(enabled: Boolean) {
+        if (!isAdbConnected()) {
+            _snackbarMessage.value = appContext.getString(R.string.adb_modules_locked_notice)
+            return
+        }
         viewModelScope.launch { repository.setAdbTrimSystemCache(enabled) }
     }
 
     fun setAdbCompileSpeedProfile(enabled: Boolean) {
+        if (!isAdbConnected()) {
+            _snackbarMessage.value = appContext.getString(R.string.adb_modules_locked_notice)
+            return
+        }
         viewModelScope.launch { repository.setAdbCompileSpeedProfile(enabled) }
     }
 
@@ -931,6 +956,10 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun runOnDemandAdbBoostNow() {
+        if (!isAdbConnected()) {
+            _snackbarMessage.value = appContext.getString(R.string.adb_modules_locked_notice)
+            return
+        }
         viewModelScope.launch {
             val currentPrefs = preferences.value
             val whitelist = quickChatApps.value
