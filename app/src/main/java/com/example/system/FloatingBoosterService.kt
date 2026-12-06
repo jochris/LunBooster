@@ -9,7 +9,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
-import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Build
 import android.os.IBinder
@@ -17,7 +16,7 @@ import android.provider.Settings
 import android.view.Choreographer
 import android.view.View
 import android.view.WindowManager
-import android.widget.ImageView
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -28,6 +27,7 @@ import com.example.MainActivity
 import com.example.R
 import com.example.data.local.LunBoosterDatabase
 import com.example.data.local.UserPreferencesRepository
+import com.example.data.model.PerformanceMode
 import com.example.data.model.ThemePalette
 import com.example.data.model.UserPreferences
 import kotlinx.coroutines.CoroutineScope
@@ -57,6 +57,7 @@ class FloatingBoosterService : Service() {
         const val EXTRA_RESULT_DATA = "extra_result_data"
 
         private const val NOTIFICATION_ID = 4201
+        private const val KEY_OVERLAY_PERF_MODE = "overlay_rog_perf_mode"
 
         private val _isRunning = MutableStateFlow(false)
         val isRunning: StateFlow<Boolean> = _isRunning.asStateFlow()
@@ -114,6 +115,12 @@ class FloatingBoosterService : Service() {
     internal lateinit var database: LunBoosterDatabase
     internal lateinit var captureEngine: OverlayMediaCaptureEngine
 
+    // Bundled res/font/ Typefaces for ROG Game Genie HUD
+    internal var orbitronTypeface: Typeface = Typeface.DEFAULT_BOLD
+    internal var oxaniumTypeface: Typeface = Typeface.DEFAULT_BOLD
+    internal var monoTypeface: Typeface = Typeface.MONOSPACE
+    internal var sansTypeface: Typeface = Typeface.DEFAULT_BOLD
+
     internal var axgcDisplayTypeface: Typeface = Typeface.DEFAULT_BOLD
     internal var axgcUiTypeface: Typeface = Typeface.DEFAULT_BOLD
     internal var axgcTechTypeface: Typeface = Typeface.MONOSPACE
@@ -147,21 +154,42 @@ class FloatingBoosterService : Service() {
         }
     }
 
-    internal var fpsStatView: TextView? = null
-    internal var ramStatView: TextView? = null
-    internal var tempStatView: TextView? = null
-    internal var pingStatView: TextView? = null
-    internal var focusButtonContainer: LinearLayout? = null
-    internal var focusButtonIcon: ImageView? = null
-    internal var focusButtonText: TextView? = null
-    internal var focusStatusDot: View? = null
-    internal var recordButtonContainer: LinearLayout? = null
-    internal var recordButtonIcon: ImageView? = null
-    internal var recordButtonText: TextView? = null
-    internal var recordStatusDot: View? = null
-    internal var liveBadgeLabelView: TextView? = null
-    internal var liveBadgeDotView: View? = null
-    internal var liveBadgeContainerView: LinearLayout? = null
+    // Zone 1: Header Status Strip references
+    internal var headerStatusDotView: View? = null
+    internal var headerClockView: TextView? = null
+    internal var headerAdbPillContainer: LinearLayout? = null
+    internal var headerAdbDotView: View? = null
+    internal var headerAdbLabelView: TextView? = null
+    internal var headerBatteryTextView: TextView? = null
+
+    // Zone 2: Live Telemetry Ribbon (4 columns)
+    internal var fpsCellRefs: RogTelemetryCellRefs? = null
+    internal var cpuCellRefs: RogTelemetryCellRefs? = null
+    internal var ramCellRefs: RogTelemetryCellRefs? = null
+    internal var tempCellRefs: RogTelemetryCellRefs? = null
+
+    // Zone 3: Performance Mode Selector (SAVER / BALANCED / X-BOOST)
+    internal var selectedPerformanceMode: PerformanceMode = PerformanceMode.BALANCED
+    internal var saverModeBtn: LinearLayout? = null
+    internal var balancedModeBtn: LinearLayout? = null
+    internal var xBoostModeBtn: LinearLayout? = null
+
+    // Zone 4: Quick Controls Grid (4x2 = 8 symmetrical tiles)
+    internal var boostTileRefs: RogQuickTileRefs? = null
+    internal var focusTileRefs: RogQuickTileRefs? = null
+    internal var brightTileRefs: RogQuickTileRefs? = null
+    internal var hudTileRefs: RogQuickTileRefs? = null
+    internal var aimTileRefs: RogQuickTileRefs? = null
+    internal var shotTileRefs: RogQuickTileRefs? = null
+    internal var recTileRefs: RogQuickTileRefs? = null
+    internal var chatTileRefs: RogQuickTileRefs? = null
+
+    // Zone 5: Quick-Chat / Freeform Footer Bar
+    internal var chatSectionVisible: Boolean = true
+    internal var chatFooterContainer: LinearLayout? = null
+    internal var chatHorizontalScroll: HorizontalScrollView? = null
+
+    internal var currentPanelAccentColor: Int = OverlayThemeHelper.COLOR_CRIMSON_PRIMARY
     internal var shownFreeformHint = false
     internal var mediaProjectionForegroundActive = false
 
@@ -195,6 +223,8 @@ class FloatingBoosterService : Service() {
         captureEngine = OverlayMediaCaptureEngine(applicationContext, serviceScope)
         thermalNotifier.ensureChannels()
 
+        selectedPerformanceMode = loadSavedPerformanceMode()
+
         serviceScope.launch {
             captureEngine.isRecording.collect { rec ->
                 _isRecording.value = rec
@@ -208,17 +238,35 @@ class FloatingBoosterService : Service() {
 
         runCatching {
             ResourcesCompat.getFont(this, R.font.orbitron)?.let {
-                axgcDisplayTypeface = Typeface.create(it, Typeface.BOLD)
-            }
-            ResourcesCompat.getFont(this, R.font.chakra_petch)?.let {
-                axgcUiTypeface = Typeface.create(it, Typeface.BOLD)
+                orbitronTypeface = Typeface.create(it, Typeface.BOLD)
             }
             ResourcesCompat.getFont(this, R.font.oxanium)?.let {
-                axgcTechTypeface = Typeface.create(it, Typeface.BOLD)
+                oxaniumTypeface = Typeface.create(it, Typeface.BOLD)
             }
+            ResourcesCompat.getFont(this, R.font.jetbrains_mono)?.let {
+                monoTypeface = Typeface.create(it, Typeface.BOLD)
+            }
+            ResourcesCompat.getFont(this, R.font.plus_jakarta_sans)?.let {
+                sansTypeface = Typeface.create(it, Typeface.BOLD)
+            }
+            axgcDisplayTypeface = orbitronTypeface
+            axgcUiTypeface = sansTypeface
+            axgcTechTypeface = monoTypeface
         }
         promoteForegroundNotification(includeMediaProjection = false)
         _isRunning.value = true
+    }
+
+    internal fun loadSavedPerformanceMode(): PerformanceMode {
+        val raw = boostEngine.sessionPrefs.getString(KEY_OVERLAY_PERF_MODE, null)
+        return runCatching {
+            if (raw != null) PerformanceMode.valueOf(raw) else PerformanceMode.BALANCED
+        }.getOrDefault(PerformanceMode.BALANCED)
+    }
+
+    internal fun savePerformanceMode(mode: PerformanceMode) {
+        selectedPerformanceMode = mode
+        boostEngine.sessionPrefs.edit().putString(KEY_OVERLAY_PERF_MODE, mode.name).apply()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -237,6 +285,7 @@ class FloatingBoosterService : Service() {
                 }
                 val keepManualOverlay = boostEngine.isManualOverlayEnabled()
                 boostEngine.restoreNormalMode(stopOverlay = !keepManualOverlay)
+                savePerformanceMode(PerformanceMode.BALANCED)
                 Toast.makeText(
                     applicationContext,
                     getString(R.string.restore_normal_done),

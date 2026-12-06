@@ -8,10 +8,18 @@ import android.view.Choreographer
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.WindowManager
-import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import com.example.R
+import com.example.data.local.BoostSessionLogEntity
+import com.example.data.model.AdbConnectionStatus
+import com.example.data.model.PerformanceMode
+import com.example.data.model.TelemetrySnapshot
 import com.example.data.model.UserPreferences
+import com.example.widget.LunBoosterWidgetProvider
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -20,86 +28,280 @@ import kotlinx.coroutines.withContext
 
 internal fun FloatingBoosterService.updateRecordingUiState(
     elapsedSeconds: Int,
-    crimsonRecord: Int = Color.rgb(255, 59, 92),
-    accentColor: Int = Color.rgb(255, 46, 85),
-    emeraldNeon: Int = Color.rgb(0, 245, 160)
+    crimsonRecord: Int = OverlayThemeHelper.COLOR_CRIMSON_PRIMARY,
+    accentColor: Int = currentPanelAccentColor,
+    @Suppress("UNUSED_PARAMETER") emeraldNeon: Int = OverlayThemeHelper.COLOR_TEMP_GREEN
 ) {
     val isRec = captureEngine.isRecording.value
     val timeStr = captureEngine.formatElapsed(elapsedSeconds)
 
-    recordButtonText?.apply {
-        text = if (isRec) {
-            getString(R.string.overlay_record_stop_btn, timeStr).uppercase()
+    recTileRefs?.let { refs ->
+        if (isRec) {
+            // Pulsing red effect on odd/even seconds + timer 00:12 label
+            val pulseAlpha = if (elapsedSeconds % 2 == 0) 0x42 else 0x24
+            refs.container.background = TacticalChamferBoxDrawable(
+                context = this,
+                fillColor = OverlayThemeHelper.withAlpha(crimsonRecord, pulseAlpha),
+                strokeColor = crimsonRecord,
+                bracketColor = crimsonRecord,
+                cutDp = 8.5f,
+                otherCutDp = 3f,
+                showBrackets = true,
+                strokeWidthDp = 1.3f,
+                bracketStrokeDp = 1.8f,
+                bracketArmDp = 7.5f
+            )
+            refs.iconView.setColorFilter(crimsonRecord)
+            refs.iconView.alpha = if (elapsedSeconds % 2 == 0) 1.0f else 0.65f
+            refs.labelView.text = timeStr
+            refs.labelView.setTextColor(Color.WHITE)
         } else {
-            getString(R.string.overlay_record_btn).uppercase()
+            refs.iconView.alpha = 1.0f
+            refs.labelView.text = "REC"
+            OverlayThemeHelper.applyRogQuickTileStyle(
+                context = this,
+                refs = refs,
+                active = false,
+                accentColor = accentColor
+            )
         }
-        setTextColor(Color.WHITE)
     }
-    recordButtonIcon?.setColorFilter(if (isRec) crimsonRecord else accentColor)
-    recordStatusDot?.background = TacticalChamferBoxDrawable(
-        context = this,
-        fillColor = if (isRec) crimsonRecord else Color.argb(65, 255, 255, 255),
-        strokeColor = if (isRec) crimsonRecord else Color.argb(65, 255, 255, 255),
-        cutDp = 1.5f,
-        showBrackets = false,
-        strokeWidthDp = 0.5f
-    )
-    recordButtonContainer?.background = TacticalChamferBoxDrawable(
-        context = this,
-        fillColor = if (isRec) Color.argb(65, 255, 46, 85) else Color.argb(235, 18, 24, 38),
-        strokeColor = if (isRec) {
-            crimsonRecord
-        } else {
-            Color.argb(120, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
-        },
-        bracketColor = if (isRec) crimsonRecord else accentColor,
-        cutDp = 8.5f,
-        showBrackets = true,
-        showLeftRail = true
-    )
 
-    val badgeColor = if (isRec) crimsonRecord else emeraldNeon
-    liveBadgeLabelView?.apply {
-        text = if (isRec) "REC $timeStr" else "ACTIVE"
-        setTextColor(badgeColor)
-    }
-    liveBadgeDotView?.background = TacticalChamferBoxDrawable(
+    val statusDotColor = if (isRec) crimsonRecord else accentColor
+    headerStatusDotView?.background = TacticalChamferBoxDrawable(
         context = this,
-        fillColor = badgeColor,
-        strokeColor = badgeColor,
-        cutDp = 1.5f,
+        fillColor = statusDotColor,
+        strokeColor = statusDotColor,
+        cutDp = 1.8f,
+        otherCutDp = 0.8f,
         showBrackets = false,
         strokeWidthDp = 0.5f
-    )
-    liveBadgeContainerView?.background = TacticalChamferBoxDrawable(
-        context = this,
-        fillColor = if (isRec) Color.argb(42, 255, 59, 92) else Color.argb(32, 0, 245, 160),
-        strokeColor = if (isRec) Color.argb(170, 255, 59, 92) else Color.argb(135, 0, 245, 160),
-        bracketColor = badgeColor,
-        cutDp = 6f,
-        showBrackets = true
     )
 }
 
-internal fun FloatingBoosterService.createToolToggleTile(
-    label: String,
-    iconRes: Int,
-    active: Boolean,
-    activeColor: Int,
-    accentColor: Int,
-    marginStartDp: Int,
-    onClick: () -> Unit
-): LinearLayout = OverlayThemeHelper.createToolToggleTile(
-    context = this,
-    label = label,
-    iconRes = iconRes,
-    active = active,
-    activeColor = activeColor,
-    accentColor = accentColor,
-    marginStartDp = marginStartDp,
-    uiTypeface = axgcUiTypeface,
-    onClick = onClick
-)
+internal fun FloatingBoosterService.refreshPerformanceModeButtons(accentColor: Int = currentPanelAccentColor) {
+    saverModeBtn?.let {
+        OverlayThemeHelper.applyRogModeButtonStyle(
+            context = this,
+            button = it,
+            mode = PerformanceMode.SAVER,
+            selectedMode = selectedPerformanceMode,
+            accentColor = accentColor
+        )
+    }
+    balancedModeBtn?.let {
+        OverlayThemeHelper.applyRogModeButtonStyle(
+            context = this,
+            button = it,
+            mode = PerformanceMode.BALANCED,
+            selectedMode = selectedPerformanceMode,
+            accentColor = accentColor
+        )
+    }
+    xBoostModeBtn?.let {
+        OverlayThemeHelper.applyRogModeButtonStyle(
+            context = this,
+            button = it,
+            mode = PerformanceMode.PERFORMANCE,
+            selectedMode = selectedPerformanceMode,
+            accentColor = accentColor
+        )
+    }
+}
+
+internal fun FloatingBoosterService.applyRogPerformanceMode(
+    mode: PerformanceMode,
+    accentColor: Int = currentPanelAccentColor
+) {
+    savePerformanceMode(mode)
+    refreshPerformanceModeButtons(accentColor)
+
+    serviceScope.launch {
+        val prefs = prefsRepository.getSnapshot()
+        when (mode) {
+            PerformanceMode.SAVER -> {
+                if (boostEngine.hasWriteSettingsPermission()) {
+                    boostEngine.setPeakRefreshRateLock(false)
+                }
+                boostEngine.setWifiLowLatencyLock(false)
+                boostEngine.restoreBackgroundAutoSync()
+                boostEngine.applyNativeGameModeAndAdpfHint(targetFps = 60, isLoading = false)
+                Toast.makeText(applicationContext, "ROG MODE: SAVER", Toast.LENGTH_SHORT).show()
+            }
+            PerformanceMode.BALANCED -> {
+                if (boostEngine.hasWriteSettingsPermission()) {
+                    boostEngine.setPeakRefreshRateLock(false)
+                }
+                boostEngine.setWifiLowLatencyLock(prefs.nativeWifiLowLatencyLock)
+                boostEngine.restoreBackgroundAutoSync()
+                boostEngine.performBoost(cleanCache = false, targetFps = 60)
+                Toast.makeText(applicationContext, "ROG MODE: BALANCED", Toast.LENGTH_SHORT).show()
+            }
+            PerformanceMode.PERFORMANCE -> {
+                val peakHz = boostEngine.getDevicePeakRefreshRateHz()
+                if (boostEngine.hasWriteSettingsPermission()) {
+                    boostEngine.setPeakRefreshRateLock(true)
+                }
+                boostEngine.setWifiLowLatencyLock(true)
+                boostEngine.pauseBackgroundAutoSync()
+                val res = boostEngine.performBoost(cleanCache = true, targetFps = peakHz)
+                withContext(Dispatchers.IO) {
+                    database.boostSessionLogDao().insertLog(
+                        BoostSessionLogEntity(
+                            ramFreedMb = res.ramFreedMb,
+                            cacheCleanedMb = res.cacheCleanedMb,
+                            temperatureBeforeC = res.tempBeforeC,
+                            temperatureAfterC = res.tempAfterC,
+                            triggerSource = "ROG X-BOOST"
+                        )
+                    )
+                }
+                if (prefs.adbPaired && prefs.adbEngineEnabled) {
+                    val activeGamePkg = boostEngine.getActiveGamingSession()?.packageName
+                    InternalAdbEngine.executeOnDemandOptimization(
+                        context = applicationContext,
+                        prefs = prefs,
+                        targetGamePackages = listOfNotNull(activeGamePkg)
+                    )
+                }
+                LunBoosterWidgetProvider.requestRefreshAll(applicationContext)
+                Toast.makeText(
+                    applicationContext,
+                    "X-BOOST ACTIVE • +${res.ramFreedMb} MB RAM",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+        updatePanelTelemetry()
+    }
+}
+
+internal fun FloatingBoosterService.applyTelemetrySnapshotToRogPanel(
+    snap: TelemetrySnapshot,
+    prefs: UserPreferences
+) {
+    // Zone 1: Clock, ADB Pill, Battery %
+    headerClockView?.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+    headerBatteryTextView?.text = "${snap.batteryPercent}%"
+
+    val adbReady = (prefs.adbPaired || InternalAdbEngine.runtimeState.value.status == AdbConnectionStatus.CONNECTED_READY) &&
+        prefs.adbEngineEnabled
+    val adbColor = if (adbReady) OverlayThemeHelper.COLOR_ADB_ON else Color.argb(145, 160, 174, 198)
+    headerAdbLabelView?.apply {
+        text = if (adbReady) "ADB ON" else "ADB OFF"
+        setTextColor(adbColor)
+    }
+    headerAdbDotView?.background = TacticalChamferBoxDrawable(
+        context = this,
+        fillColor = adbColor,
+        strokeColor = adbColor,
+        cutDp = 1.5f,
+        otherCutDp = 0.8f,
+        showBrackets = false,
+        strokeWidthDp = 0.5f
+    )
+    headerAdbPillContainer?.background = TacticalChamferBoxDrawable(
+        context = this,
+        fillColor = if (adbReady) OverlayThemeHelper.withAlpha(OverlayThemeHelper.COLOR_ADB_ON, 0x22) else OverlayThemeHelper.COLOR_TILE_INACTIVE_BG,
+        strokeColor = if (adbReady) OverlayThemeHelper.withAlpha(OverlayThemeHelper.COLOR_ADB_ON, 190) else OverlayThemeHelper.COLOR_TILE_INACTIVE_BORDER,
+        bracketColor = adbColor,
+        cutDp = 5f,
+        otherCutDp = 2f,
+        showBrackets = adbReady,
+        strokeWidthDp = 1.0f,
+        bracketStrokeDp = 1.4f,
+        bracketArmDp = 5f
+    )
+
+    // Zone 2: Live Telemetry Ribbon (FPS, CPU, RAM, TEMP)
+    val peakHz = boostEngine.getDevicePeakRefreshRateHz().coerceAtLeast(60)
+    fpsCellRefs?.let { cell ->
+        cell.valueText.text = "$currentMeasuredFps"
+        cell.progressBar?.setProgress(currentMeasuredFps.toFloat() / peakHz.toFloat())
+    }
+
+    cpuCellRefs?.let { cell ->
+        val cpuPct = snap.cpuLoadPercent.coerceIn(1, 100)
+        cell.valueText.text = "${cpuPct}%"
+        cell.progressBar?.setProgress(cpuPct / 100f)
+    }
+
+    ramCellRefs?.let { cell ->
+        val usedGb = snap.ramUsedMb / 1024f
+        cell.valueText.text = if (snap.ramTotalMb >= 1024L) {
+            String.format(Locale.US, "%.1fGB", usedGb)
+        } else {
+            "${snap.ramPercent}%"
+        }
+        cell.progressBar?.setProgress((snap.ramPercentExact / 100f).coerceIn(0.05f, 1f))
+    }
+
+    tempCellRefs?.let { cell ->
+        val tempC = snap.temperatureCelsius
+        val tempColor = OverlayThemeHelper.dynamicTempColor(tempC)
+        cell.valueText.text = String.format(Locale.US, "%.1f°C", tempC)
+        cell.valueText.setTextColor(tempColor)
+        val tempFraction = ((tempC - 25f) / 25f).coerceIn(0.1f, 1f)
+        cell.progressBar?.setProgress(tempFraction, tempColor)
+    }
+
+    // Zone 4: Sync toggle tiles with live system states
+    focusTileRefs?.let {
+        OverlayThemeHelper.applyRogQuickTileStyle(
+            context = this,
+            refs = it,
+            active = boostEngine.isFocusModeActive(),
+            accentColor = currentPanelAccentColor
+        )
+    }
+    brightTileRefs?.let {
+        OverlayThemeHelper.applyRogQuickTileStyle(
+            context = this,
+            refs = it,
+            active = boostEngine.isBrightnessLocked(),
+            accentColor = currentPanelAccentColor
+        )
+    }
+    hudTileRefs?.let {
+        OverlayThemeHelper.applyRogQuickTileStyle(
+            context = this,
+            refs = it,
+            active = prefs.miniHudEnabled,
+            accentColor = currentPanelAccentColor
+        )
+    }
+    aimTileRefs?.let {
+        OverlayThemeHelper.applyRogQuickTileStyle(
+            context = this,
+            refs = it,
+            active = prefs.crosshairEnabled,
+            accentColor = currentPanelAccentColor
+        )
+    }
+}
+
+internal fun FloatingBoosterService.updatePanelTelemetry() {
+    serviceScope.launch {
+        val (snap, prefs) = withContext(Dispatchers.IO) {
+            telemetryEngine.captureSnapshot(measureNetworkPing = false) to prefsRepository.getSnapshot()
+        }
+        applyTelemetrySnapshotToRogPanel(snap, prefs)
+    }
+}
+
+internal fun FloatingBoosterService.updateFocusButtonStyle(
+    @Suppress("UNUSED_PARAMETER") activeNeonColor: Int,
+    accentColor: Int
+) {
+    focusTileRefs?.let {
+        OverlayThemeHelper.applyRogQuickTileStyle(
+            context = this,
+            refs = it,
+            active = boostEngine.isFocusModeActive(),
+            accentColor = accentColor
+        )
+    }
+}
 
 internal fun FloatingBoosterService.syncAuxiliaryOverlays(prefs: UserPreferences) {
     val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -128,16 +330,18 @@ internal fun FloatingBoosterService.syncAuxiliaryOverlays(prefs: UserPreferences
                 text = "60 FPS • --ms • --°C"
                 setTextColor(Color.WHITE)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
-                typeface = axgcTechTypeface
+                typeface = monoTypeface
                 setPadding(dp(11), dp(6), dp(11), dp(6))
                 background = TacticalChamferBoxDrawable(
                     context = this@syncAuxiliaryOverlays,
-                    fillColor = Color.argb(235, 11, 14, 22),
-                    strokeColor = Color.argb(195, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)),
+                    fillColor = OverlayThemeHelper.COLOR_PANEL_BG,
+                    strokeColor = OverlayThemeHelper.withAlpha(accentColor, 200),
                     bracketColor = accentColor,
                     cutDp = 7f,
+                    otherCutDp = 2.5f,
                     showBrackets = true,
-                    showLeftRail = true
+                    showLeftRail = true,
+                    strokeWidthDp = 1.2f
                 )
             }
             var initX = 0
@@ -175,6 +379,7 @@ internal fun FloatingBoosterService.syncAuxiliaryOverlays(prefs: UserPreferences
                     }
                     val pingStr = snap.pingMs?.let { "${it}ms" } ?: "--ms"
                     miniHudTextView?.text = String.format(
+                        Locale.US,
                         "%d FPS • %s • %.1f°C",
                         currentMeasuredFps,
                         pingStr,
@@ -239,107 +444,6 @@ internal fun FloatingBoosterService.removeAuxiliaryOverlays() {
     stopCrosshairOverlay()
 }
 
-internal fun FloatingBoosterService.createIconActionButton(
-    label: String,
-    iconRes: Int,
-    textColor: Int,
-    iconTint: Int,
-    bgColor: Int,
-    strokeColor: Int?,
-    heightDp: Int,
-    weight: Float,
-    marginStartDp: Int,
-    textSizeSp: Float = 10.5f,
-    iconSizeDp: Int = 14,
-    cutDp: Float = 8.5f,
-    showLeftRail: Boolean = false,
-    onClick: () -> Unit
-): LinearLayout = OverlayThemeHelper.createIconActionButton(
-    context = this,
-    label = label,
-    iconRes = iconRes,
-    textColor = textColor,
-    iconTint = iconTint,
-    bgColor = bgColor,
-    strokeColor = strokeColor,
-    heightDp = heightDp,
-    weight = weight,
-    marginStartDp = marginStartDp,
-    uiTypeface = axgcUiTypeface,
-    textSizeSp = textSizeSp,
-    iconSizeDp = iconSizeDp,
-    cutDp = cutDp,
-    showLeftRail = showLeftRail,
-    onClick = onClick
-)
-
-internal fun FloatingBoosterService.updatePanelTelemetry() {
-    serviceScope.launch {
-        val snap = withContext(Dispatchers.IO) {
-            telemetryEngine.captureSnapshot(measureNetworkPing = true)
-        }
-        fpsStatView?.text = "$currentMeasuredFps"
-        ramStatView?.text = String.format("%.1f%%", snap.ramPercentExact)
-        tempStatView?.text = String.format("%.1f°C", snap.temperatureCelsius)
-        pingStatView?.text = snap.pingMs?.let { "${it}ms" } ?: "--"
-    }
-}
-
-internal fun FloatingBoosterService.updateFocusButtonStyle(activeNeonColor: Int, accentColor: Int) {
-    val active = boostEngine.isFocusModeActive()
-    val fgColor = if (active) Color.WHITE else Color.rgb(218, 226, 242)
-    focusButtonText?.apply {
-        text = getString(R.string.focus_mode_title).uppercase()
-        setTextColor(fgColor)
-    }
-    focusButtonIcon?.setColorFilter(if (active) activeNeonColor else accentColor)
-    focusStatusDot?.background = TacticalChamferBoxDrawable(
-        context = this,
-        fillColor = if (active) activeNeonColor else Color.argb(65, 255, 255, 255),
-        strokeColor = if (active) activeNeonColor else Color.argb(65, 255, 255, 255),
-        cutDp = 1.5f,
-        showBrackets = false,
-        strokeWidthDp = 0.5f
-    )
-    focusButtonContainer?.background = TacticalChamferBoxDrawable(
-        context = this,
-        fillColor = if (active) Color.argb(48, 0, 229, 255) else Color.argb(235, 18, 24, 38),
-        strokeColor = if (active) {
-            activeNeonColor
-        } else {
-            Color.argb(95, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
-        },
-        bracketColor = if (active) activeNeonColor else accentColor,
-        cutDp = 8.5f,
-        showBrackets = true,
-        showLeftRail = true
-    )
-}
-
-internal fun FloatingBoosterService.createMetricBox(
-    label: String,
-    valueColor: Int,
-    includeMarginEnd: Boolean
-): Pair<LinearLayout, TextView> = OverlayThemeHelper.createMetricBox(
-    context = this,
-    label = label,
-    valueColor = valueColor,
-    includeMarginEnd = includeMarginEnd,
-    techTypeface = axgcTechTypeface
-)
-
-internal fun FloatingBoosterService.makeTacticalIconButton(
-    text: String,
-    accentColor: Int,
-    onClick: () -> Unit
-): TextView = OverlayThemeHelper.makeTacticalIconButton(
-    context = this,
-    text = text,
-    accentColor = accentColor,
-    displayTypeface = axgcDisplayTypeface,
-    onClick = onClick
-)
-
 internal fun FloatingBoosterService.removeViews() {
     panelRefreshJob?.cancel()
     panelRefreshJob = null
@@ -350,19 +454,27 @@ internal fun FloatingBoosterService.removeViews() {
     snapshotViews.forEach { detachViewSafely(it) }
     handleView = null
     panelView = null
-    fpsStatView = null
-    ramStatView = null
-    tempStatView = null
-    pingStatView = null
-    focusButtonContainer = null
-    focusButtonIcon = null
-    focusButtonText = null
-    focusStatusDot = null
-    recordButtonContainer = null
-    recordButtonIcon = null
-    recordButtonText = null
-    recordStatusDot = null
-    liveBadgeLabelView = null
-    liveBadgeDotView = null
-    liveBadgeContainerView = null
+    headerStatusDotView = null
+    headerClockView = null
+    headerAdbPillContainer = null
+    headerAdbDotView = null
+    headerAdbLabelView = null
+    headerBatteryTextView = null
+    fpsCellRefs = null
+    cpuCellRefs = null
+    ramCellRefs = null
+    tempCellRefs = null
+    saverModeBtn = null
+    balancedModeBtn = null
+    xBoostModeBtn = null
+    boostTileRefs = null
+    focusTileRefs = null
+    brightTileRefs = null
+    hudTileRefs = null
+    aimTileRefs = null
+    shotTileRefs = null
+    recTileRefs = null
+    chatTileRefs = null
+    chatFooterContainer = null
+    chatHorizontalScroll = null
 }
