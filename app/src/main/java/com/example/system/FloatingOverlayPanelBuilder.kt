@@ -309,15 +309,21 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
             context = this,
             maxHeightPx = maxScrollBodyHeightPx
         ).apply {
+            clipToPadding = true
+            clipChildren = true
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            )
+            ).apply {
+                bottomMargin = dp(4)
+            }
         }
 
         val contentColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(8), dp(14), dp(14))
+            clipToPadding = false
+            clipChildren = true
+            setPadding(dp(14), dp(8), dp(14), dp(10))
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT
