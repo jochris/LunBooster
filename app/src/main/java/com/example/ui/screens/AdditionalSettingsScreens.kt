@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PlayArrow
@@ -54,6 +55,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -75,12 +77,17 @@ fun AdditionalSettingsGatewayCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val activeModuleCount = listOf(
-        preferences.adbForceStopBackground,
-        preferences.adbGameModePerformance,
-        preferences.adbTrimSystemCache,
-        preferences.adbCompileSpeedProfile
-    ).count { it }
+    val isConnected = preferences.adbPaired || adbState.status == AdbConnectionStatus.CONNECTED_READY
+    val activeModuleCount = if (isConnected && preferences.adbEngineEnabled) {
+        listOf(
+            preferences.adbForceStopBackground,
+            preferences.adbGameModePerformance,
+            preferences.adbTrimSystemCache,
+            preferences.adbCompileSpeedProfile
+        ).count { it }
+    } else {
+        0
+    }
 
     Surface(
         shape = MaterialTheme.shapes.medium,
@@ -645,6 +652,7 @@ fun AdbAdvancedSettingsScreen(
             }
 
             item(key = "adb_modules_card") {
+                val modulesUnlocked = isConnected && preferences.adbEngineEnabled
                 Surface(
                     shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -656,12 +664,38 @@ fun AdbAdvancedSettingsScreen(
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        if (!isConnected) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                                    .testTag("adb_modules_locked_banner"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Lock,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.adb_modules_locked_notice),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
                         AdbModuleSwitchRow(
                             icon = Icons.Filled.Bolt,
                             title = stringResource(R.string.adb_master_toggle_title),
                             description = stringResource(R.string.adb_master_toggle_desc),
-                            checked = preferences.adbEngineEnabled,
-                            enabled = true,
+                            checked = isConnected && preferences.adbEngineEnabled,
+                            enabled = isConnected,
+                            locked = !isConnected,
                             onCheckedChange = onToggleAdbEngineEnabled,
                             testTag = "adb_master_toggle_switch"
                         )
@@ -672,8 +706,9 @@ fun AdbAdvancedSettingsScreen(
                             icon = Icons.Filled.Memory,
                             title = stringResource(R.string.adb_mod_force_stop_title),
                             description = stringResource(R.string.adb_mod_force_stop_desc),
-                            checked = preferences.adbForceStopBackground,
-                            enabled = preferences.adbEngineEnabled,
+                            checked = modulesUnlocked && preferences.adbForceStopBackground,
+                            enabled = modulesUnlocked,
+                            locked = !isConnected,
                             onCheckedChange = onToggleForceStopBackground,
                             testTag = "adb_toggle_force_stop"
                         )
@@ -682,8 +717,9 @@ fun AdbAdvancedSettingsScreen(
                             icon = Icons.Filled.SportsEsports,
                             title = stringResource(R.string.adb_mod_game_mode_title),
                             description = stringResource(R.string.adb_mod_game_mode_desc),
-                            checked = preferences.adbGameModePerformance,
-                            enabled = preferences.adbEngineEnabled,
+                            checked = modulesUnlocked && preferences.adbGameModePerformance,
+                            enabled = modulesUnlocked,
+                            locked = !isConnected,
                             onCheckedChange = onToggleGameModePerformance,
                             testTag = "adb_toggle_game_mode"
                         )
@@ -692,8 +728,9 @@ fun AdbAdvancedSettingsScreen(
                             icon = Icons.Filled.CleaningServices,
                             title = stringResource(R.string.adb_mod_trim_cache_title),
                             description = stringResource(R.string.adb_mod_trim_cache_desc),
-                            checked = preferences.adbTrimSystemCache,
-                            enabled = preferences.adbEngineEnabled,
+                            checked = modulesUnlocked && preferences.adbTrimSystemCache,
+                            enabled = modulesUnlocked,
+                            locked = !isConnected,
                             onCheckedChange = onToggleTrimSystemCache,
                             testTag = "adb_toggle_trim_cache"
                         )
@@ -702,8 +739,9 @@ fun AdbAdvancedSettingsScreen(
                             icon = Icons.Filled.Speed,
                             title = stringResource(R.string.adb_mod_speed_profile_title),
                             description = stringResource(R.string.adb_mod_speed_profile_desc),
-                            checked = preferences.adbCompileSpeedProfile,
-                            enabled = preferences.adbEngineEnabled,
+                            checked = modulesUnlocked && preferences.adbCompileSpeedProfile,
+                            enabled = modulesUnlocked,
+                            locked = !isConnected,
                             onCheckedChange = onToggleCompileSpeedProfile,
                             testTag = "adb_toggle_speed_profile"
                         )
@@ -711,8 +749,9 @@ fun AdbAdvancedSettingsScreen(
                 }
             }
 
-            // 3. One-Shot Test Card (Same clean style as AppUpdateSettingsCard)
+            // 3. One-Shot Test Card (Clean Surface style with full-width horizontal button)
             item(key = "adb_test_now_card") {
+                val canExecuteAdb = isConnected && preferences.adbEngineEnabled && !isExecuting
                 Surface(
                     shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -722,10 +761,12 @@ fun AdbAdvancedSettingsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .alpha(if (isConnected) 1f else 0.55f),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
@@ -737,13 +778,16 @@ fun AdbAdvancedSettingsScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.PlayArrow,
+                                    imageVector = if (isConnected) Icons.Filled.PlayArrow else Icons.Filled.Lock,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
                                 Text(
                                     text = stringResource(R.string.adb_test_card_title),
                                     style = MaterialTheme.typography.titleSmall
@@ -758,15 +802,29 @@ fun AdbAdvancedSettingsScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Button(
-                                onClick = onRunOnDemandAdbNow,
-                                enabled = !isExecuting,
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                                modifier = Modifier.testTag("run_on_demand_adb_now_button")
-                            ) {
-                                Text(stringResource(R.string.adb_run_now_btn))
-                            }
+                        }
+
+                        Button(
+                            onClick = onRunOnDemandAdbNow,
+                            enabled = canExecuteAdb,
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp)
+                                .testTag("run_on_demand_adb_now_button")
+                        ) {
+                            Icon(
+                                imageVector = if (isConnected) Icons.Filled.PlayArrow else Icons.Filled.Lock,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.adb_run_now_btn),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
@@ -785,10 +843,13 @@ private fun AdbModuleSwitchRow(
     checked: Boolean,
     enabled: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    testTag: String
+    testTag: String,
+    locked: Boolean = false
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.45f),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -800,7 +861,7 @@ private fun AdbModuleSwitchRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Icon(
-                imageVector = icon,
+                imageVector = if (locked) Icons.Filled.Lock else icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(20.dp)
