@@ -98,6 +98,9 @@ class LunBoosterRepository(
     suspend fun setAdbPaired(paired: Boolean) = preferencesRepository.setAdbPaired(paired)
     suspend fun setAdbLastConnectPort(port: Int) = preferencesRepository.setAdbLastConnectPort(port)
     suspend fun setAdbLastPairingPort(port: Int) = preferencesRepository.setAdbLastPairingPort(port)
+    suspend fun setNativePeakRefreshRateLock(enabled: Boolean) = preferencesRepository.setNativePeakRefreshRateLock(enabled)
+    suspend fun setNativeWifiLowLatencyLock(enabled: Boolean) = preferencesRepository.setNativeWifiLowLatencyLock(enabled)
+    suspend fun setNativeZeroPollingAutoSleep(enabled: Boolean) = preferencesRepository.setNativeZeroPollingAutoSleep(enabled)
     suspend fun addDismissedNoticeId(noticeId: String) = preferencesRepository.addDismissedNoticeId(noticeId)
     suspend fun addNotifiedNoticeId(noticeId: String) = preferencesRepository.addNotifiedNoticeId(noticeId)
 }

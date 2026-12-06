@@ -180,6 +180,9 @@ data class UserPreferences(
     val adbPaired: Boolean = false,
     val adbLastConnectPort: Int = 5555,
     val adbLastPairingPort: Int = 0,
+    val nativePeakRefreshRateLock: Boolean = true,
+    val nativeWifiLowLatencyLock: Boolean = true,
+    val nativeZeroPollingAutoSleep: Boolean = true,
     val dismissedNoticeIds: Set<String> = emptySet(),
     val notifiedNoticeIds: Set<String> = emptySet()
 )

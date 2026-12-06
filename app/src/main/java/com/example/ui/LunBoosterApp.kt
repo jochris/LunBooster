@@ -5,9 +5,14 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -306,10 +311,66 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                         navController = navController,
                         startDestination = ROUTE_DASHBOARD,
                         modifier = Modifier.weight(1f),
-                        enterTransition = { fadeIn(animationSpec = tween(110)) },
-                        exitTransition = { fadeOut(animationSpec = tween(90)) },
-                        popEnterTransition = { fadeIn(animationSpec = tween(110)) },
-                        popExitTransition = { fadeOut(animationSpec = tween(90)) }
+                        enterTransition = {
+                            val target = targetState.destination.route
+                            if (target == ROUTE_SETTINGS_ADDITIONAL || target == ROUTE_SETTINGS_ADB_ADVANCED) {
+                                slideIntoContainer(
+                                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                                    animationSpec = tween(220, easing = FastOutSlowInEasing),
+                                    initialOffset = { it / 7 }
+                                ) + fadeIn(animationSpec = tween(180, easing = LinearOutSlowInEasing))
+                            } else {
+                                fadeIn(animationSpec = tween(170, easing = LinearOutSlowInEasing)) +
+                                    scaleIn(
+                                        initialScale = 0.985f,
+                                        animationSpec = tween(190, easing = FastOutSlowInEasing)
+                                    )
+                            }
+                        },
+                        exitTransition = {
+                            val target = targetState.destination.route
+                            if (target == ROUTE_SETTINGS_ADDITIONAL || target == ROUTE_SETTINGS_ADB_ADVANCED) {
+                                slideOutOfContainer(
+                                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                                    animationSpec = tween(200, easing = FastOutSlowInEasing),
+                                    targetOffset = { it / 10 }
+                                ) + fadeOut(animationSpec = tween(140))
+                            } else {
+                                fadeOut(animationSpec = tween(120))
+                            }
+                        },
+                        popEnterTransition = {
+                            val initial = initialState.destination.route
+                            if (initial == ROUTE_SETTINGS_ADDITIONAL || initial == ROUTE_SETTINGS_ADB_ADVANCED) {
+                                slideIntoContainer(
+                                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                                    animationSpec = tween(210, easing = FastOutSlowInEasing),
+                                    initialOffset = { it / 10 }
+                                ) + fadeIn(animationSpec = tween(160, easing = LinearOutSlowInEasing))
+                            } else {
+                                fadeIn(animationSpec = tween(170, easing = LinearOutSlowInEasing)) +
+                                    scaleIn(
+                                        initialScale = 0.985f,
+                                        animationSpec = tween(190, easing = FastOutSlowInEasing)
+                                    )
+                            }
+                        },
+                        popExitTransition = {
+                            val initial = initialState.destination.route
+                            if (initial == ROUTE_SETTINGS_ADDITIONAL || initial == ROUTE_SETTINGS_ADB_ADVANCED) {
+                                slideOutOfContainer(
+                                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                                    animationSpec = tween(200, easing = FastOutSlowInEasing),
+                                    targetOffset = { it / 7 }
+                                ) + fadeOut(animationSpec = tween(140))
+                            } else {
+                                fadeOut(animationSpec = tween(120)) +
+                                    scaleOut(
+                                        targetScale = 0.985f,
+                                        animationSpec = tween(140)
+                                    )
+                            }
+                        }
                     ) {
                         composable(ROUTE_DASHBOARD) {
                             val telemetry by viewModel.telemetry.collectAsStateWithLifecycle()
@@ -465,10 +526,22 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
 
                         composable(ROUTE_SETTINGS_ADDITIONAL) {
                             val adbRuntimeState by viewModel.adbRuntimeState.collectAsStateWithLifecycle()
+                            val permissions by viewModel.permissions.collectAsStateWithLifecycle()
 
                             AdditionalSettingsScreen(
                                 preferences = preferences,
                                 adbState = adbRuntimeState,
+                                peakRefreshRateHz = viewModel.devicePeakRefreshRateHz,
+                                hasWriteSettingsPermission = permissions.hasWriteSettingsPermission,
+                                onTogglePeakRefreshRateLock = remember(viewModel) {
+                                    { viewModel.setNativePeakRefreshRateLock(it) }
+                                },
+                                onToggleWifiLowLatencyLock = remember(viewModel) {
+                                    { viewModel.setNativeWifiLowLatencyLock(it) }
+                                },
+                                onToggleZeroPollingAutoSleep = remember(viewModel) {
+                                    { viewModel.setNativeZeroPollingAutoSleep(it) }
+                                },
                                 onNavigateBack = remember(navController) { { navController.popBackStack() } },
                                 onOpenAdbAdvanced = remember(navController) {
                                     { navController.navigate(ROUTE_SETTINGS_ADB_ADVANCED) { launchSingleTop = true } }

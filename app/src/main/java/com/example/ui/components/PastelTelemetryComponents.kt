@@ -1,13 +1,14 @@
 package com.example.ui.components
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.util.LruCache
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -43,6 +44,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -50,6 +52,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -71,8 +74,8 @@ private val TacticalIconShape = CutCornerShape(topStart = 10.dp, topEnd = 3.dp, 
 private val TacticalDotShape = CutCornerShape(2.dp)
 private val TacticalBarShape = CutCornerShape(topStart = 2.dp, bottomEnd = 2.dp)
 
-private object AppIconBitmapCache {
-    private val cache = LruCache<String, ImageBitmap>(128)
+object AppIconBitmapCache {
+    private val cache = LruCache<String, ImageBitmap>(160)
 
     fun get(packageName: String): ImageBitmap? = synchronized(cache) {
         cache.get(packageName)
@@ -80,6 +83,18 @@ private object AppIconBitmapCache {
 
     fun put(packageName: String, bitmap: ImageBitmap) = synchronized(cache) {
         cache.put(packageName, bitmap)
+    }
+
+    fun preloadPackages(context: Context, packageNames: Iterable<String>) {
+        val pm = context.packageManager
+        for (pkg in packageNames) {
+            if (pkg.isBlank() || get(pkg) != null) continue
+            runCatching {
+                val drawable = pm.getApplicationIcon(pkg)
+                val bmp = drawableToBitmap(drawable, 84).asImageBitmap()
+                put(pkg, bmp)
+            }
+        }
     }
 }
 
@@ -96,6 +111,7 @@ fun LunMechaBackdrop(
     Spacer(
         modifier = modifier
             .fillMaxSize()
+            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
             .drawWithCache {
                 val w = size.width
                 val h = size.height
@@ -328,7 +344,10 @@ fun PastelArcGauge(
     val quantizedTarget = ((progress.coerceIn(0f, 1f) * 200f).roundToInt()) / 200f
     val animatedProgress by animateFloatAsState(
         targetValue = quantizedTarget,
-        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
         label = "arc_gauge_progress"
     )
 

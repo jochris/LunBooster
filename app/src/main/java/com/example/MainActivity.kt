@@ -1,6 +1,7 @@
 package com.example
 
 import android.content.ComponentCallbacks2
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -8,7 +9,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import com.example.ui.LunBoosterApp
 import com.example.ui.viewmodel.LunBoosterViewModel
-import com.google.firebase.messaging.FirebaseMessaging
 
 class MainActivity : ComponentActivity() {
 
@@ -17,11 +17,39 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        runCatching {
-            FirebaseMessaging.getInstance().subscribeToTopic("lunbooster_all")
-        }
+        requestPeakWindowRefreshRate()
         setContent {
             LunBoosterApp(viewModel = viewModel)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        requestPeakWindowRefreshRate()
+    }
+
+    private fun requestPeakWindowRefreshRate() {
+        runCatching {
+            val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                this.display
+            } else {
+                @Suppress("DEPRECATION")
+                windowManager.defaultDisplay
+            } ?: return
+
+            val bestMode = display.supportedModes.maxWithOrNull(
+                compareBy<android.view.Display.Mode> { it.refreshRate }
+                    .thenBy { it.physicalWidth * it.physicalHeight }
+            ) ?: return
+
+            val attrs = window.attributes
+            if (attrs.preferredDisplayModeId != bestMode.modeId ||
+                attrs.preferredRefreshRate != bestMode.refreshRate
+            ) {
+                attrs.preferredDisplayModeId = bestMode.modeId
+                attrs.preferredRefreshRate = bestMode.refreshRate
+                window.attributes = attrs
+            }
         }
     }
 

@@ -401,5 +401,12 @@
     <string name="adb_pairing_success_live">Connected to local Wireless ADB (Port %1$d) • 0%% background load</string>
     <string name="adb_pairing_success_on_demand">On-Demand ADB profile linked (Port %1$d) • Zero-Daemon Standby</string>
     <string name="adb_execution_summary_format">ADB On-Demand: %1$d Apps Force-Stopped • %2$d GameMode • Cache %3$s • %4$d Speed-Profile (%5$d ms)</string>
+    <string name="section_native_builtin_opt">BUILT-IN NATIVE OPTIMIZATION (NO ADB REQUIRED)</string>
+    <string name="native_opt_refresh_title">Peak Refresh Rate Lock (%1$dHz)</string>
+    <string name="native_opt_refresh_desc">Locks screen refresh rate to maximum Hz during gaming via Write Settings and restores normal mode on exit.</string>
+    <string name="native_opt_wifi_title">Low-Latency Wi-Fi Gaming Lock</string>
+    <string name="native_opt_wifi_desc">Acquires Android 10+ WIFI_MODE_FULL_LOW_LATENCY lock to reduce packet jitter and ping spikes during matches.</string>
+    <string name="native_opt_autosleep_title">Zero-Polling In-Game Auto-Sleep (0%% CPU)</string>
+    <string name="native_opt_autosleep_desc">Automatically suspends background telemetry polling while your game is running and the floating panel is collapsed.</string>
 </resources>
 
