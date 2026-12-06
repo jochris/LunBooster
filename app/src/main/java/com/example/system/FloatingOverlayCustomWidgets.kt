@@ -71,16 +71,16 @@ internal class RogGameGenieCockpitLayout(
         requestRebuildPaths(w, h)
     }
 
-    private fun buildChamferPath(target: Path, left: Float, top: Float, right: Float, bottom: Float, major: Float, minor: Float) {
+    private fun buildChamferPath(target: Path, left: Float, top: Float, right: Float, bottom: Float, topCut: Float, bottomCut: Float) {
         target.reset()
-        target.moveTo(left + major, top)
-        target.lineTo(right - minor, top)
-        target.lineTo(right, top + minor)
-        target.lineTo(right, bottom - major)
-        target.lineTo(right - major, bottom)
-        target.lineTo(left + minor, bottom)
-        target.lineTo(left, bottom - minor)
-        target.lineTo(left, top + major)
+        target.moveTo(left + topCut, top)
+        target.lineTo(right - topCut, top)
+        target.lineTo(right, top + topCut)
+        target.lineTo(right, bottom - bottomCut)
+        target.lineTo(right - bottomCut, bottom)
+        target.lineTo(left + bottomCut, bottom)
+        target.lineTo(left, bottom - bottomCut)
+        target.lineTo(left, top + topCut)
         target.close()
     }
 
@@ -89,8 +89,8 @@ internal class RogGameGenieCockpitLayout(
         val wf = w.toFloat()
         val hf = h.toFloat()
         val pad = 1.5f * density
-        val majorCut = 14f * density
-        val minorCut = 6f * density
+        val topCut = 15f * density
+        val bottomCut = 5f * density
 
         hullFillPaint.shader = LinearGradient(
             0f,
@@ -98,30 +98,30 @@ internal class RogGameGenieCockpitLayout(
             0f,
             hf,
             intArrayOf(
-                Color.argb(244, 13, 15, 22),
-                Color.argb(248, 8, 9, 14)
+                Color.argb(244, 14, 16, 24),
+                Color.argb(250, 8, 9, 14)
             ),
             floatArrayOf(0f, 1f),
             Shader.TileMode.CLAMP
         )
 
         topGlowPaint.shader = LinearGradient(
-            wf * 0.2f,
+            wf * 0.16f,
             0f,
-            wf * 0.8f,
+            wf * 0.84f,
             0f,
             intArrayOf(
                 Color.TRANSPARENT,
-                Color.argb(180, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)),
+                Color.argb(215, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)),
                 Color.TRANSPARENT
             ),
             floatArrayOf(0f, 0.5f, 1f),
             Shader.TileMode.CLAMP
         )
 
-        buildChamferPath(hullPath, pad, pad, wf - pad, hf - pad, majorCut, minorCut)
+        buildChamferPath(hullPath, pad, pad, wf - pad, hf - pad, topCut, bottomCut)
         val inPad = 4.5f * density
-        buildChamferPath(innerRimPath, inPad, inPad, wf - inPad, hf - inPad, majorCut - 2f * density, minorCut - 1.5f * density)
+        buildChamferPath(innerRimPath, inPad, inPad, wf - inPad, hf - inPad, topCut - 2f * density, bottomCut - 1f * density)
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -132,18 +132,18 @@ internal class RogGameGenieCockpitLayout(
         canvas.drawPath(hullPath, hullFillPaint)
         canvas.save()
         canvas.clipPath(hullPath)
-        canvas.drawRect(w * 0.18f, 0f, w * 0.82f, 2.5f * density, topGlowPaint)
+        canvas.drawRect(w * 0.14f, 0f, w * 0.86f, 2.5f * density, topGlowPaint)
         canvas.drawPath(innerRimPath, innerRimPaint)
         canvas.restore()
 
         canvas.drawPath(hullPath, outerArmorPaint)
 
-        // Crisp tactical corner accents (top-right & bottom-left)
-        val bLen = 10f * density
+        // Symmetric top shoulder accent ticks
+        val bLen = 12f * density
         val pad = 1.5f * density
-        val minor = 6f * density
-        canvas.drawLine(w - pad - minor - bLen, pad, w - pad - minor, pad, bracketPaint)
-        canvas.drawLine(pad + minor, h - pad, pad + minor + bLen, h - pad, bracketPaint)
+        val topCut = 15f * density
+        canvas.drawLine(pad + topCut, pad, pad + topCut + bLen, pad, bracketPaint)
+        canvas.drawLine(w - pad - topCut - bLen, pad, w - pad - topCut, pad, bracketPaint)
 
         super.onDraw(canvas)
     }
