@@ -62,7 +62,7 @@ import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.GamesScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.LunBoosterTheme
-import com.example.ui.viewmodel.LunBoosterViewModel
+import com.example.ui.viewmodel.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 
