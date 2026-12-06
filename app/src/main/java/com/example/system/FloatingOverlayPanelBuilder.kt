@@ -284,9 +284,30 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         }
         cockpitRootView = rogCockpit
 
+        val stickyHeaderColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(10))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        val headerDivider = View(this).apply {
+            setBackgroundColor(Color.argb(36, 255, 255, 255))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(1)
+            ).apply {
+                marginStart = dp(14)
+                marginEnd = dp(14)
+            }
+        }
+
+        val maxScrollBodyHeightPx = (maxPanelHeightPx - dp(168)).coerceAtLeast(dp(120))
         val scrollView = MaxHeightScrollView(
             context = this,
-            maxHeightPx = maxPanelHeightPx
+            maxHeightPx = maxScrollBodyHeightPx
         ).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -296,7 +317,7 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
 
         val contentColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(12), dp(14), dp(14))
+            setPadding(dp(14), dp(8), dp(14), dp(14))
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT
@@ -497,7 +518,7 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         headerRow.addView(batteryBox)
         headerRow.addView(adbPill)
         headerRow.addView(closeBtn)
-        contentColumn.addView(headerRow)
+        stickyHeaderColumn.addView(headerRow)
 
         // ============================================================
         // ZONE 2 — Live Telemetry Ribbon (4 equal columns, gap 6dp)
@@ -557,7 +578,7 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         telemetryRow.addView(cpuCell.container)
         telemetryRow.addView(ramCell.container)
         telemetryRow.addView(tempCell.container)
-        contentColumn.addView(telemetryRow)
+        stickyHeaderColumn.addView(telemetryRow)
 
         // ============================================================
         // ZONE 3 — Performance Mode Selector (SAVER / BALANCED / X-BOOST)
@@ -608,7 +629,7 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         modeRow.addView(saverBtn)
         modeRow.addView(balancedBtn)
         modeRow.addView(xBoostBtn)
-        contentColumn.addView(modeRow)
+        stickyHeaderColumn.addView(modeRow)
 
         // ============================================================
         // ZONE 4 — Quick Controls Grid (4 columns x 2 rows = 8 circular ROG tactical nodes)
@@ -722,12 +743,12 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         }
         brightTileRefs = brightRefs
 
-        // Row 1 Tile 4: Real-time info / HUD
+        // Row 1 Tile 4: FPS HUD
         var hudActive = prefs.miniHudEnabled
         lateinit var hudRefs: RogQuickTileRefs
         hudRefs = OverlayThemeHelper.createRogQuickTile(
             context = this,
-            label = "Real-time",
+            label = "FPS HUD",
             iconRes = R.drawable.ic_lun_mini_hud,
             active = hudActive,
             accentColor = accentColor,
@@ -1026,6 +1047,8 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         contentColumn.addView(footerBar)
 
         scrollView.addView(contentColumn)
+        rogCockpit.addView(stickyHeaderColumn)
+        rogCockpit.addView(headerDivider)
         rogCockpit.addView(scrollView)
         scrimWrapper.addView(rogCockpit)
 
