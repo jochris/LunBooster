@@ -16,11 +16,7 @@ import android.widget.ScrollView
 import com.example.data.model.CrosshairStyle
 
 /**
- * Custom ROG Game Genie Winged Cockpit Container that draws:
- * 1. The raised top-center trapezoidal X-MODE crown tab with an upward chevron (^).
- * 2. Angled 45-degree armor shoulders with a glowing double-layer crimson/accent outer rim.
- * 3. A central trapezoidal cockpit frame enclosing the GAME GENIE core.
- * 4. Subtle bottom-left "CPU" and bottom-right "GPU" tactical corner callouts.
+ * Clean tactical chamfered HUD container for the LunBooster floating panel.
  */
 internal class RogGameGenieCockpitLayout(
     context: Context,
@@ -30,39 +26,26 @@ internal class RogGameGenieCockpitLayout(
     private val density = context.resources.displayMetrics.density
     private val hullPath = Path()
     private val innerRimPath = Path()
-    private val crownFillPath = Path()
-    private val chevronPath = Path()
-    private val centerTrapezoidPath = Path()
 
     private val hullFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
     }
-    private val crownFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val topGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
     }
     private val outerArmorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 2.6f * density
+        strokeWidth = 1.5f * density
         strokeJoin = Paint.Join.MITER
     }
     private val innerRimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 1.0f * density
+        strokeWidth = 0.8f * density
     }
-    private val centerTrapPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 1.15f * density
-    }
-    private val chevronPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val bracketPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 2.0f * density
-        strokeCap = Paint.Cap.ROUND
-        strokeJoin = Paint.Join.ROUND
-        color = Color.WHITE
-    }
-    private val cornerTagPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-        textSize = 9.5f * density
+        strokeCap = Paint.Cap.SQUARE
     }
 
     init {
@@ -78,10 +61,9 @@ internal class RogGameGenieCockpitLayout(
     }
 
     private fun updatePaintColors(color: Int) {
-        outerArmorPaint.color = color
-        innerRimPaint.color = Color.argb(110, Color.red(color), Color.green(color), Color.blue(color))
-        centerTrapPaint.color = Color.argb(125, Color.red(color), Color.green(color), Color.blue(color))
-        cornerTagPaint.color = Color.argb(145, Color.red(color), Color.green(color), Color.blue(color))
+        outerArmorPaint.color = Color.argb(185, Color.red(color), Color.green(color), Color.blue(color))
+        innerRimPaint.color = Color.argb(38, 255, 255, 255)
+        bracketPaint.color = color
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -89,20 +71,26 @@ internal class RogGameGenieCockpitLayout(
         requestRebuildPaths(w, h)
     }
 
+    private fun buildChamferPath(target: Path, left: Float, top: Float, right: Float, bottom: Float, major: Float, minor: Float) {
+        target.reset()
+        target.moveTo(left + major, top)
+        target.lineTo(right - minor, top)
+        target.lineTo(right, top + minor)
+        target.lineTo(right, bottom - major)
+        target.lineTo(right - major, bottom)
+        target.lineTo(left + minor, bottom)
+        target.lineTo(left, bottom - minor)
+        target.lineTo(left, top + major)
+        target.close()
+    }
+
     private fun requestRebuildPaths(w: Int, h: Int) {
         if (w <= 0 || h <= 0) return
         val wf = w.toFloat()
         val hf = h.toFloat()
-        val pad = 2.5f * density
-
-        val crownTopY = pad
-        val shoulderY = 22f * density
-        val crownHalfTopW = (wf * 0.16f).coerceIn(48f * density, 92f * density)
-        val crownHalfBaseW = crownHalfTopW + 18f * density
-        val cx = wf * 0.5f
-
-        val sideCut = (26f * density).coerceAtMost(wf * 0.08f)
-        val bottomCut = (18f * density).coerceAtMost(hf * 0.10f)
+        val pad = 1.5f * density
+        val majorCut = 14f * density
+        val minorCut = 6f * density
 
         hullFillPaint.shader = LinearGradient(
             0f,
@@ -110,87 +98,30 @@ internal class RogGameGenieCockpitLayout(
             0f,
             hf,
             intArrayOf(
-                Color.argb(246, 14, 15, 22),
-                Color.argb(248, 8, 9, 14),
-                Color.argb(250, 12, 13, 19)
+                Color.argb(244, 13, 15, 22),
+                Color.argb(248, 8, 9, 14)
             ),
-            floatArrayOf(0f, 0.55f, 1f),
+            floatArrayOf(0f, 1f),
             Shader.TileMode.CLAMP
         )
 
-        crownFillPaint.shader = LinearGradient(
-            cx,
-            crownTopY,
-            cx,
-            shoulderY + 26f * density,
+        topGlowPaint.shader = LinearGradient(
+            wf * 0.2f,
+            0f,
+            wf * 0.8f,
+            0f,
             intArrayOf(
-                Color.argb(225, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)),
-                Color.argb(45, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)),
+                Color.TRANSPARENT,
+                Color.argb(180, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)),
                 Color.TRANSPARENT
             ),
-            floatArrayOf(0f, 0.65f, 1f),
+            floatArrayOf(0f, 0.5f, 1f),
             Shader.TileMode.CLAMP
         )
 
-        // Outer Winged Cockpit Hull Path
-        hullPath.reset()
-        hullPath.moveTo(pad + sideCut, shoulderY)
-        hullPath.lineTo(cx - crownHalfBaseW, shoulderY)
-        hullPath.lineTo(cx - crownHalfTopW, crownTopY)
-        hullPath.lineTo(cx + crownHalfTopW, crownTopY)
-        hullPath.lineTo(cx + crownHalfBaseW, shoulderY)
-        hullPath.lineTo(wf - pad - sideCut, shoulderY)
-        hullPath.lineTo(wf - pad, shoulderY + sideCut)
-        hullPath.lineTo(wf - pad, hf - pad - bottomCut)
-        hullPath.lineTo(wf - pad - bottomCut, hf - pad)
-        hullPath.lineTo(pad + bottomCut, hf - pad)
-        hullPath.lineTo(pad, hf - pad - bottomCut)
-        hullPath.lineTo(pad, shoulderY + sideCut)
-        hullPath.close()
-
-        // Crown glowing header trapezoid
-        crownFillPath.reset()
-        crownFillPath.moveTo(cx - crownHalfBaseW - 14f * density, shoulderY + 22f * density)
-        crownFillPath.lineTo(cx - crownHalfBaseW, shoulderY)
-        crownFillPath.lineTo(cx - crownHalfTopW, crownTopY)
-        crownFillPath.lineTo(cx + crownHalfTopW, crownTopY)
-        crownFillPath.lineTo(cx + crownHalfBaseW, shoulderY)
-        crownFillPath.lineTo(cx + crownHalfBaseW + 14f * density, shoulderY + 22f * density)
-        crownFillPath.close()
-
-        // Upward chevron (^) inside top crown tab
-        chevronPath.reset()
-        val chevY = crownTopY + 11f * density
-        val chevW = 6.5f * density
-        val chevH = 4.0f * density
-        chevronPath.moveTo(cx - chevW, chevY)
-        chevronPath.lineTo(cx, chevY - chevH)
-        chevronPath.lineTo(cx + chevW, chevY)
-
-        // Inner cockpit trapezoid lines (framing the center Game Genie section)
-        centerTrapezoidPath.reset()
-        val trapTopW = (wf * 0.24f).coerceIn(72f * density, 145f * density)
-        val trapBotW = (wf * 0.30f).coerceIn(92f * density, 185f * density)
-        val trapTopY = shoulderY + 24f * density
-        val trapBotY = (hf - 14f * density).coerceAtLeast(trapTopY + 40f * density)
-        centerTrapezoidPath.moveTo(cx - trapTopW, trapTopY)
-        centerTrapezoidPath.lineTo(cx + trapTopW, trapTopY)
-        centerTrapezoidPath.lineTo(cx + trapBotW, trapBotY)
-        centerTrapezoidPath.lineTo(cx - trapBotW, trapBotY)
-        centerTrapezoidPath.close()
-
-        // Inner parallel rim path
-        val inPad = 6.5f * density
-        innerRimPath.reset()
-        innerRimPath.moveTo(inPad + sideCut, shoulderY + 4f * density)
-        innerRimPath.lineTo(wf - inPad - sideCut, shoulderY + 4f * density)
-        innerRimPath.lineTo(wf - inPad, shoulderY + sideCut + 4f * density)
-        innerRimPath.lineTo(wf - inPad, hf - inPad - bottomCut)
-        innerRimPath.lineTo(wf - inPad - bottomCut, hf - inPad)
-        innerRimPath.lineTo(inPad + bottomCut, hf - inPad)
-        innerRimPath.lineTo(inPad, hf - inPad - bottomCut)
-        innerRimPath.lineTo(inPad, shoulderY + sideCut + 4f * density)
-        innerRimPath.close()
+        buildChamferPath(hullPath, pad, pad, wf - pad, hf - pad, majorCut, minorCut)
+        val inPad = 4.5f * density
+        buildChamferPath(innerRimPath, inPad, inPad, wf - inPad, hf - inPad, majorCut - 2f * density, minorCut - 1.5f * density)
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -201,19 +132,19 @@ internal class RogGameGenieCockpitLayout(
         canvas.drawPath(hullPath, hullFillPaint)
         canvas.save()
         canvas.clipPath(hullPath)
-        canvas.drawPath(crownFillPath, crownFillPaint)
+        canvas.drawRect(w * 0.18f, 0f, w * 0.82f, 2.5f * density, topGlowPaint)
         canvas.drawPath(innerRimPath, innerRimPaint)
-        canvas.drawPath(centerTrapezoidPath, centerTrapPaint)
-
-        // Subtle "CPU" and "GPU" tactical corner callouts like the ROG Game Genie HUD
-        val cornerY = h - 10f * density
-        canvas.drawText("CPU", 16f * density, cornerY, cornerTagPaint)
-        val gpuWidth = cornerTagPaint.measureText("GPU")
-        canvas.drawText("GPU", w - 16f * density - gpuWidth, cornerY, cornerTagPaint)
         canvas.restore()
 
         canvas.drawPath(hullPath, outerArmorPaint)
-        canvas.drawPath(chevronPath, chevronPaint)
+
+        // Crisp tactical corner accents (top-right & bottom-left)
+        val bLen = 10f * density
+        val pad = 1.5f * density
+        val minor = 6f * density
+        canvas.drawLine(w - pad - minor - bLen, pad, w - pad - minor, pad, bracketPaint)
+        canvas.drawLine(pad + minor, h - pad, pad + minor + bLen, h - pad, bracketPaint)
+
         super.onDraw(canvas)
     }
 }
