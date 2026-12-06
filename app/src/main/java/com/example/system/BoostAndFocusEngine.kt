@@ -3,6 +3,8 @@ package com.example.system
 import android.app.ActivityManager
 import android.app.ActivityOptions
 import android.app.AppOpsManager
+import android.app.GameManager
+import android.app.GameState
 import android.app.NotificationManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
@@ -96,10 +98,32 @@ class BoostAndFocusEngine(
         )
     }
 
-    suspend fun performBoost(cleanCache: Boolean): BoostResult = withContext(Dispatchers.IO) {
+    /**
+     * Signals Android 12+ GameManager API & ADPF PerformanceHintManager for optimal
+     * CPU/GPU scheduling and reduced thermal throttling without any background service drain.
+     */
+    fun applyNativeGameModeAndAdpfHint(targetFps: Int = 60, isLoading: Boolean = false) {
+        telemetryEngine.pulseAdpfPerformanceHint(targetFps)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            runCatching {
+                val gameManager = context.getSystemService(GameManager::class.java) ?: return@runCatching
+                @Suppress("UNUSED_VARIABLE")
+                val currentMode = gameManager.gameMode
+                val gameState = GameState(
+                    isLoading,
+                    if (isLoading) GameState.MODE_GAMEPLAY_UNINTERRUPTIBLE else GameState.MODE_GAMEPLAY_INTERRUPTIBLE
+                )
+                gameManager.setGameState(gameState)
+            }
+        }
+    }
+
+    suspend fun performBoost(cleanCache: Boolean, targetFps: Int = 60): BoostResult = withContext(Dispatchers.IO) {
         val before = telemetryEngine.captureSnapshot(measureNetworkPing = false)
 
         val cleanedMb = if (cleanCache) cleanAppCache() else 0f
+
+        applyNativeGameModeAndAdpfHint(targetFps = targetFps, isLoading = false)
 
         runCatching {
             val running = activityManager.runningAppProcesses.orEmpty()

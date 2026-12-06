@@ -10,7 +10,9 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Debug
 import android.os.Environment
+import android.os.PerformanceHintManager
 import android.os.PowerManager
+import android.os.Process
 import android.os.StatFs
 import android.os.SystemClock
 import android.view.WindowManager
@@ -20,6 +22,7 @@ import com.example.data.model.ThermalLevel
 import java.io.File
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -34,6 +37,20 @@ class SystemTelemetryEngine(private val context: Context) {
     private val connectivityManager =
         context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
     private val cpuCoresCount = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
+
+    @Volatile
+    private var latestAdpfThermalStatus: Int = 0
+
+    private val adpfThermalListener: Any? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        PowerManager.OnThermalStatusChangedListener { status ->
+            latestAdpfThermalStatus = status
+        }
+    } else {
+        null
+    }
+
+    @Volatile
+    private var thermalListenerRegistered: Boolean = false
 
     @Volatile
     private var lastPingTimestampMs: Long = 0L
@@ -64,6 +81,54 @@ class SystemTelemetryEngine(private val context: Context) {
 
     @Volatile
     private var cachedMaxCpuKhz: Long = 0L
+
+    init {
+        registerAdpfThermalListener()
+    }
+
+    fun registerAdpfThermalListener() {
+        if (thermalListenerRegistered) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val pm = powerManager ?: return
+            val listener = adpfThermalListener as? PowerManager.OnThermalStatusChangedListener ?: return
+            runCatching {
+                pm.addThermalStatusListener(context.mainExecutor, listener)
+                latestAdpfThermalStatus = pm.currentThermalStatus
+                thermalListenerRegistered = true
+            }
+        }
+    }
+
+    fun getAdpfThermalHeadroom(forecastSeconds: Int = 10): Float {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val pm = powerManager ?: return 0f
+            val headroom = runCatching { pm.getThermalHeadroom(forecastSeconds.coerceIn(0, 60)) }
+                .getOrDefault(Float.NaN)
+            if (!headroom.isNaN() && headroom >= 0f) {
+                return headroom
+            }
+        }
+        return 0f
+    }
+
+    /**
+     * Triggers an ephemeral Android Dynamic Performance Framework (ADPF) PerformanceHintManager
+     * session for the target frame budget and immediately closes it so 0 background resources remain.
+     */
+    fun pulseAdpfPerformanceHint(targetFps: Int = 60): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
+        return runCatching {
+            val hintManager = context.getSystemService(PerformanceHintManager::class.java) ?: return false
+            val targetDurationNanos = TimeUnit.SECONDS.toNanos(1L) / targetFps.coerceIn(30, 144)
+            val tids = intArrayOf(Process.myTid())
+            val session = hintManager.createHintSession(tids, targetDurationNanos) ?: return false
+            session.use { activeSession ->
+                activeSession.updateTargetWorkDuration(targetDurationNanos)
+                activeSession.reportActualWorkDuration(targetDurationNanos)
+            }
+            true
+        }.getOrDefault(false)
+    }
 
     fun invalidateSlowMetricsCache() {
         lastSlowMetricsMs = 0L
@@ -347,11 +412,20 @@ class SystemTelemetryEngine(private val context: Context) {
         val pm = powerManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && pm != null) {
             val status = runCatching { pm.currentThermalStatus }.getOrDefault(
-                PowerManager.THERMAL_STATUS_NONE
+                latestAdpfThermalStatus
             )
+            latestAdpfThermalStatus = status
             when {
                 status >= PowerManager.THERMAL_STATUS_SEVERE -> return ThermalLevel.HOT
                 status == PowerManager.THERMAL_STATUS_MODERATE -> return ThermalLevel.WARM
+                status == PowerManager.THERMAL_STATUS_LIGHT -> return ThermalLevel.NORMAL
+            }
+        }
+        val headroom = getAdpfThermalHeadroom(10)
+        if (headroom > 0f) {
+            when {
+                headroom >= 1.0f -> return ThermalLevel.HOT
+                headroom >= 0.85f -> return ThermalLevel.WARM
             }
         }
         return when {
