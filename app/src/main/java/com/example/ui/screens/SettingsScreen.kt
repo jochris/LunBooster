@@ -708,8 +708,11 @@ fun SettingsScreen(
 
     if (showChatPicker) {
         val existing = remember(quickChatApps) { quickChatApps.map { it.packageName }.toSet() }
+        val availableApps = remember(installedApps, existing) {
+            installedApps.filterNot { it.packageName in existing }
+        }
         QuickChatPickerSheet(
-            installedApps = installedApps.filterNot { it.packageName in existing },
+            installedApps = availableApps,
             onSelect = { app ->
                 onAddQuickChatApp(app)
                 showChatPicker = false

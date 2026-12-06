@@ -98,11 +98,18 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
     private val thermalNotifier = ThermalAlertNotifier(appContext)
     private val appUpdateManager = AppUpdateManager(appContext, thermalNotifier)
 
-    val preferences: StateFlow<UserPreferences> = repository.userPreferences.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = UserPreferences()
-    )
+    private val _preferences = MutableStateFlow(UserPreferences())
+    val preferences: StateFlow<UserPreferences> = _preferences.asStateFlow()
+
+    private fun updatePrefsInstant(
+        transform: (UserPreferences) -> UserPreferences,
+        persist: suspend () -> Unit
+    ) {
+        _preferences.value = transform(_preferences.value)
+        viewModelScope.launch(Dispatchers.IO) {
+            persist()
+        }
+    }
 
     val adbRuntimeState: StateFlow<AdbEngineRuntimeState> = InternalAdbEngine.runtimeState
 
@@ -202,9 +209,16 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
     val currentAppVersion: String = appUpdateManager.getCurrentVersionName()
 
     private var telemetryJob: Job? = null
+    private var isAppInForeground: Boolean = true
+    private var currentActiveRoute: String = "dashboard"
     private var hasLeftAppSinceLaunch: Boolean = false
 
     init {
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.userPreferences.collect { loadedPrefs ->
+                _preferences.value = loadedPrefs
+            }
+        }
         viewModelScope.launch {
             isScreenRecording.collect {
                 delay(400)
@@ -340,14 +354,30 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    fun setCurrentRoute(route: String) {
+        if (currentActiveRoute == route) return
+        currentActiveRoute = route
+        updateTelemetryPollingState()
+    }
+
     fun setTelemetryPollingActive(active: Boolean) {
+        isAppInForeground = active
         if (active) {
             refreshSystemStatus()
-            startTelemetryPolling()
         } else {
             if (_activeGamingSession.value != null) {
                 hasLeftAppSinceLaunch = true
             }
+        }
+        updateTelemetryPollingState()
+    }
+
+    private fun updateTelemetryPollingState() {
+        val shouldPoll = isAppInForeground &&
+            (currentActiveRoute == "dashboard" || currentActiveRoute == "battery")
+        if (shouldPoll) {
+            startTelemetryPolling()
+        } else {
             telemetryJob?.cancel()
             telemetryJob = null
         }
@@ -529,19 +559,21 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
 
     fun setAutoDetectGameEnabled(enabled: Boolean) {
         if (enabled && !boostEngine.hasUsageStatsPermission()) {
-            viewModelScope.launch {
-                repository.setAutoDetectGameEnabled(true)
-            }
+            updatePrefsInstant(
+                transform = { it.copy(autoDetectGameEnabled = true) },
+                persist = { repository.setAutoDetectGameEnabled(true) }
+            )
             boostEngine.openUsageStatsPermissionSettings()
             return
         }
-        viewModelScope.launch {
-            repository.setAutoDetectGameEnabled(enabled)
-            if (enabled) {
-                SmartGameWatcherService.start(appContext)
-            } else {
-                SmartGameWatcherService.stop(appContext)
-            }
+        updatePrefsInstant(
+            transform = { it.copy(autoDetectGameEnabled = enabled) },
+            persist = { repository.setAutoDetectGameEnabled(enabled) }
+        )
+        if (enabled) {
+            SmartGameWatcherService.start(appContext)
+        } else {
+            SmartGameWatcherService.stop(appContext)
         }
     }
 
@@ -717,14 +749,22 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun setThemePalette(palette: ThemePalette) {
-        viewModelScope.launch {
-            repository.setThemePalette(palette)
-            FloatingBoosterService.refreshStyle(appContext)
-        }
+        if (_preferences.value.themePalette == palette) return
+        updatePrefsInstant(
+            transform = { it.copy(themePalette = palette) },
+            persist = {
+                repository.setThemePalette(palette)
+                FloatingBoosterService.refreshStyle(appContext)
+            }
+        )
     }
 
     fun setDarkModeOption(option: DarkModeOption) {
-        viewModelScope.launch { repository.setDarkModeOption(option) }
+        if (_preferences.value.darkModeOption == option) return
+        updatePrefsInstant(
+            transform = { it.copy(darkModeOption = option) },
+            persist = { repository.setDarkModeOption(option) }
+        )
     }
 
     fun uploadCustomAppIcon(uri: Uri) {
@@ -754,17 +794,23 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun setOverlayStyle(style: OverlayStyle) {
-        viewModelScope.launch {
-            repository.setOverlayStyle(style)
-            FloatingBoosterService.refreshStyle(appContext)
-        }
+        updatePrefsInstant(
+            transform = { it.copy(overlayStyle = style) },
+            persist = {
+                repository.setOverlayStyle(style)
+                FloatingBoosterService.refreshStyle(appContext)
+            }
+        )
     }
 
     fun setOverlaySide(side: OverlaySide) {
-        viewModelScope.launch {
-            repository.setOverlaySide(side)
-            FloatingBoosterService.refreshStyle(appContext)
-        }
+        updatePrefsInstant(
+            transform = { it.copy(overlaySide = side) },
+            persist = {
+                repository.setOverlaySide(side)
+                FloatingBoosterService.refreshStyle(appContext)
+            }
+        )
     }
 
     fun setMiniHudEnabled(enabled: Boolean) {
@@ -772,14 +818,19 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
             boostEngine.openOverlayPermissionSettings()
             return
         }
-        viewModelScope.launch {
-            repository.setMiniHudEnabled(enabled)
-            if (enabled && boostEngine.hasOverlayPermission() && !FloatingBoosterService.isRunning.value) {
-                FloatingBoosterService.start(appContext)
-            } else {
-                FloatingBoosterService.refreshStyle(appContext)
+        updatePrefsInstant(
+            transform = { it.copy(miniHudEnabled = enabled) },
+            persist = {
+                repository.setMiniHudEnabled(enabled)
+                if (enabled && boostEngine.hasOverlayPermission() && !FloatingBoosterService.isRunning.value) {
+                    withContext(Dispatchers.Main) {
+                        FloatingBoosterService.start(appContext)
+                    }
+                } else {
+                    FloatingBoosterService.refreshStyle(appContext)
+                }
             }
-        }
+        )
     }
 
     fun setCrosshairEnabled(enabled: Boolean) {
@@ -787,60 +838,95 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
             boostEngine.openOverlayPermissionSettings()
             return
         }
-        viewModelScope.launch {
-            repository.setCrosshairEnabled(enabled)
-            if (enabled && boostEngine.hasOverlayPermission() && !FloatingBoosterService.isRunning.value) {
-                FloatingBoosterService.start(appContext)
-            } else {
-                FloatingBoosterService.refreshStyle(appContext)
+        updatePrefsInstant(
+            transform = { it.copy(crosshairEnabled = enabled) },
+            persist = {
+                repository.setCrosshairEnabled(enabled)
+                if (enabled && boostEngine.hasOverlayPermission() && !FloatingBoosterService.isRunning.value) {
+                    withContext(Dispatchers.Main) {
+                        FloatingBoosterService.start(appContext)
+                    }
+                } else {
+                    FloatingBoosterService.refreshStyle(appContext)
+                }
             }
-        }
+        )
     }
 
     fun setCrosshairStyle(style: CrosshairStyle) {
-        viewModelScope.launch {
-            repository.setCrosshairStyle(style)
-            FloatingBoosterService.refreshStyle(appContext)
-        }
+        updatePrefsInstant(
+            transform = { it.copy(crosshairStyle = style) },
+            persist = {
+                repository.setCrosshairStyle(style)
+                FloatingBoosterService.refreshStyle(appContext)
+            }
+        )
     }
 
     fun setCrosshairColor(color: CrosshairColor) {
-        viewModelScope.launch {
-            repository.setCrosshairColor(color)
-            FloatingBoosterService.refreshStyle(appContext)
-        }
+        updatePrefsInstant(
+            transform = { it.copy(crosshairColor = color) },
+            persist = {
+                repository.setCrosshairColor(color)
+                FloatingBoosterService.refreshStyle(appContext)
+            }
+        )
     }
 
     fun setThermalAlertEnabled(enabled: Boolean) {
-        viewModelScope.launch { repository.setThermalAlertEnabled(enabled) }
+        updatePrefsInstant(
+            transform = { it.copy(thermalAlertEnabled = enabled) },
+            persist = { repository.setThermalAlertEnabled(enabled) }
+        )
     }
 
     fun setThermalThreshold(celsius: Float) {
-        viewModelScope.launch { repository.setThermalThresholdCelsius(celsius) }
+        updatePrefsInstant(
+            transform = { it.copy(thermalThresholdCelsius = celsius) },
+            persist = { repository.setThermalThresholdCelsius(celsius) }
+        )
     }
 
     fun setAutoCacheCleanOnStart(enabled: Boolean) {
-        viewModelScope.launch { repository.setAutoCacheCleanOnStart(enabled) }
+        updatePrefsInstant(
+            transform = { it.copy(autoCacheCleanOnStart = enabled) },
+            persist = { repository.setAutoCacheCleanOnStart(enabled) }
+        )
     }
 
     fun setRecorderAudioSource(source: RecorderAudioSource) {
-        viewModelScope.launch { repository.setRecorderAudioSource(source) }
+        updatePrefsInstant(
+            transform = { it.copy(recorderAudioSource = source) },
+            persist = { repository.setRecorderAudioSource(source) }
+        )
     }
 
     fun setRecorderResolution(resolution: RecorderResolution) {
-        viewModelScope.launch { repository.setRecorderResolution(resolution) }
+        updatePrefsInstant(
+            transform = { it.copy(recorderResolution = resolution) },
+            persist = { repository.setRecorderResolution(resolution) }
+        )
     }
 
     fun setRecorderFps(fps: RecorderFps) {
-        viewModelScope.launch { repository.setRecorderFps(fps) }
+        updatePrefsInstant(
+            transform = { it.copy(recorderFps = fps) },
+            persist = { repository.setRecorderFps(fps) }
+        )
     }
 
     fun setRecorderBitrate(bitrate: RecorderBitrate) {
-        viewModelScope.launch { repository.setRecorderBitrate(bitrate) }
+        updatePrefsInstant(
+            transform = { it.copy(recorderBitrate = bitrate) },
+            persist = { repository.setRecorderBitrate(bitrate) }
+        )
     }
 
     fun setRecorderMicGainPercent(gainPercent: Int) {
-        viewModelScope.launch { repository.setRecorderMicGainPercent(gainPercent) }
+        updatePrefsInstant(
+            transform = { it.copy(recorderMicGainPercent = gainPercent) },
+            persist = { repository.setRecorderMicGainPercent(gainPercent) }
+        )
     }
 
     val devicePeakRefreshRateHz: Int = boostEngine.getDevicePeakRefreshRateHz()
@@ -850,23 +936,30 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
             boostEngine.openWriteSettingsPermissionSettings()
             return
         }
-        viewModelScope.launch {
-            repository.setNativePeakRefreshRateLock(enabled)
-            boostEngine.setPeakRefreshRateLock(enabled)
-        }
+        updatePrefsInstant(
+            transform = { it.copy(nativePeakRefreshRateLock = enabled) },
+            persist = {
+                repository.setNativePeakRefreshRateLock(enabled)
+                boostEngine.setPeakRefreshRateLock(enabled)
+            }
+        )
     }
 
     fun setNativeWifiLowLatencyLock(enabled: Boolean) {
-        viewModelScope.launch {
-            repository.setNativeWifiLowLatencyLock(enabled)
-            boostEngine.setWifiLowLatencyLock(enabled)
-        }
+        updatePrefsInstant(
+            transform = { it.copy(nativeWifiLowLatencyLock = enabled) },
+            persist = {
+                repository.setNativeWifiLowLatencyLock(enabled)
+                boostEngine.setWifiLowLatencyLock(enabled)
+            }
+        )
     }
 
     fun setNativeZeroPollingAutoSleep(enabled: Boolean) {
-        viewModelScope.launch {
-            repository.setNativeZeroPollingAutoSleep(enabled)
-        }
+        updatePrefsInstant(
+            transform = { it.copy(nativeZeroPollingAutoSleep = enabled) },
+            persist = { repository.setNativeZeroPollingAutoSleep(enabled) }
+        )
     }
 
     private fun isAdbConnected(): Boolean {
@@ -879,7 +972,10 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
             _snackbarMessage.value = appContext.getString(R.string.adb_modules_locked_notice)
             return
         }
-        viewModelScope.launch { repository.setAdbEngineEnabled(enabled) }
+        updatePrefsInstant(
+            transform = { it.copy(adbEngineEnabled = enabled) },
+            persist = { repository.setAdbEngineEnabled(enabled) }
+        )
     }
 
     fun setAdbForceStopBackground(enabled: Boolean) {
@@ -887,7 +983,10 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
             _snackbarMessage.value = appContext.getString(R.string.adb_modules_locked_notice)
             return
         }
-        viewModelScope.launch { repository.setAdbForceStopBackground(enabled) }
+        updatePrefsInstant(
+            transform = { it.copy(adbForceStopBackground = enabled) },
+            persist = { repository.setAdbForceStopBackground(enabled) }
+        )
     }
 
     fun setAdbGameModePerformance(enabled: Boolean) {
@@ -895,7 +994,10 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
             _snackbarMessage.value = appContext.getString(R.string.adb_modules_locked_notice)
             return
         }
-        viewModelScope.launch { repository.setAdbGameModePerformance(enabled) }
+        updatePrefsInstant(
+            transform = { it.copy(adbGameModePerformance = enabled) },
+            persist = { repository.setAdbGameModePerformance(enabled) }
+        )
     }
 
     fun setAdbTrimSystemCache(enabled: Boolean) {
@@ -903,7 +1005,10 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
             _snackbarMessage.value = appContext.getString(R.string.adb_modules_locked_notice)
             return
         }
-        viewModelScope.launch { repository.setAdbTrimSystemCache(enabled) }
+        updatePrefsInstant(
+            transform = { it.copy(adbTrimSystemCache = enabled) },
+            persist = { repository.setAdbTrimSystemCache(enabled) }
+        )
     }
 
     fun setAdbCompileSpeedProfile(enabled: Boolean) {
@@ -911,7 +1016,10 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
             _snackbarMessage.value = appContext.getString(R.string.adb_modules_locked_notice)
             return
         }
-        viewModelScope.launch { repository.setAdbCompileSpeedProfile(enabled) }
+        updatePrefsInstant(
+            transform = { it.copy(adbCompileSpeedProfile = enabled) },
+            persist = { repository.setAdbCompileSpeedProfile(enabled) }
+        )
     }
 
     fun startAdbPortDiscovery() {

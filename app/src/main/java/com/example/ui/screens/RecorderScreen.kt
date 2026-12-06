@@ -23,7 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Check
@@ -83,8 +83,8 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private val TacticalBoxShape = CutCornerShape(topStart = 10.dp, bottomEnd = 10.dp)
-private val TacticalTileShape = CutCornerShape(topStart = 8.dp, bottomEnd = 8.dp)
+private val TacticalBoxShape = RoundedCornerShape(10.dp)
+private val TacticalTileShape = RoundedCornerShape(8.dp)
 
 @Composable
 fun RecorderSettingsSectionCard(
