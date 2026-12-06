@@ -46,7 +46,8 @@ import com.example.ui.components.PastelSparklineChart
 import com.example.ui.theme.TelemetryNumberMedium
 import com.example.ui.theme.TelemetryNumberSmall
 import com.example.ui.viewmodel.PermissionsStatus
-import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import kotlin.math.abs
 
 @Composable
@@ -83,297 +84,286 @@ fun BatteryScreen(
         ThermalLevel.HOT -> stringResource(R.string.battery_tip_hot)
     }
 
+    val scrollState = rememberScrollState()
+
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 640.dp),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+                .widthIn(max = 640.dp)
+                .verticalScroll(scrollState)
+                .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item(key = "battery_header") {
-                Column {
-                    Text(
-                        text = "[ POWER CORE // THERMAL TELEMETRY ]",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = stringResource(R.string.battery_title).uppercase(),
-                        style = MaterialTheme.typography.headlineMedium
-                    )
-                    Text(
-                        text = stringResource(R.string.battery_subtitle),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+            Column {
+                Text(
+                    text = "[ POWER CORE // THERMAL TELEMETRY ]",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = stringResource(R.string.battery_title).uppercase(),
+                    style = MaterialTheme.typography.headlineMedium
+                )
+                Text(
+                    text = stringResource(R.string.battery_subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
-            item(key = "battery_hero_gauge") {
-                LunTacticalCard(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    accentColor = MaterialTheme.colorScheme.secondary,
-                    active = true,
-                    chamferDp = 18.dp,
-                    modifier = Modifier.fillMaxWidth()
+            LunTacticalCard(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                accentColor = MaterialTheme.colorScheme.secondary,
+                active = true,
+                chamferDp = 18.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(18.dp)
-                    ) {
-                        PastelArcGauge(
-                            progress = telemetry.batteryPercent / 100f,
-                            valueText = "${telemetry.batteryPercent}%",
-                            label = statusLabel,
-                            size = 132.dp,
-                            accentColor = MaterialTheme.colorScheme.secondary
-                        )
+                    PastelArcGauge(
+                        progress = telemetry.batteryPercent / 100f,
+                        valueText = "${telemetry.batteryPercent}%",
+                        label = statusLabel,
+                        size = 132.dp,
+                        accentColor = MaterialTheme.colorScheme.secondary
+                    )
 
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_lun_nav_battery),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Text(
+                                text = statusLabel,
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        }
+
+                        Surface(
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            shape = RoundedCornerShape(14.dp)
                         ) {
                             Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Icon(
-                                    painter = painterResource(id = R.drawable.ic_lun_nav_battery),
+                                    painter = painterResource(id = R.drawable.ic_lun_timer_play),
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.secondary,
-                                    modifier = Modifier.size(22.dp)
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.size(18.dp)
                                 )
-                                Text(
-                                    text = statusLabel,
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                            }
-
-                            Surface(
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                shape = RoundedCornerShape(14.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.ic_lun_timer_play),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Column {
-                                        Text(
-                                            text = stringResource(R.string.battery_est_gaming),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSecondaryContainer
-                                        )
-                                        Text(
-                                            text = estText,
-                                            style = TelemetryNumberMedium,
-                                            color = MaterialTheme.colorScheme.onSecondaryContainer
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            item(key = "battery_stat_grid") {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        BatteryStatCard(
-                            iconRes = R.drawable.ic_lun_power_bolt,
-                            label = stringResource(R.string.battery_power_label),
-                            value = String.format("%.1f W", telemetry.batteryPowerWatts),
-                            modifier = Modifier.weight(1f)
-                        )
-                        BatteryStatCard(
-                            iconRes = R.drawable.ic_lun_thermometer,
-                            label = stringResource(R.string.temp_label),
-                            value = String.format("%.1f°C", telemetry.temperatureCelsius),
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        BatteryStatCard(
-                            iconRes = R.drawable.ic_lun_power_bolt,
-                            label = stringResource(R.string.battery_current_label),
-                            value = "${if (telemetry.isCharging) "+" else "-"}${abs(telemetry.batteryCurrentMa)} mA",
-                            modifier = Modifier.weight(1f)
-                        )
-                        BatteryStatCard(
-                            iconRes = R.drawable.ic_lun_battery_health,
-                            label = "${stringResource(R.string.battery_health_label)} • ${telemetry.batteryVoltageMv}mV",
-                            value = healthLabel,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-            }
-
-            item(key = "battery_sparkline_card") {
-                LunTacticalCard(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    accentColor = MaterialTheme.colorScheme.primary,
-                    chamferDp = 14.dp,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = stringResource(R.string.battery_trend_title).uppercase(),
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                LegendDot(MaterialTheme.colorScheme.primary, "RAM")
-                                LegendDot(MaterialTheme.colorScheme.tertiary, "°C")
-                            }
-                        }
-
-                        PastelSparklineChart(samples = history)
-                    }
-                }
-            }
-
-            item(key = "battery_thermal_alert_card") {
-                LunTacticalCard(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    accentColor = MaterialTheme.colorScheme.tertiary,
-                    active = preferences.thermalAlertEnabled,
-                    chamferDp = 14.dp,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(RoundedCornerShape(13.dp))
-                                        .background(MaterialTheme.colorScheme.tertiaryContainer),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.ic_lun_thermal_alert),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
                                 Column {
                                     Text(
-                                        text = stringResource(R.string.thermal_alert_card_title),
-                                        style = MaterialTheme.typography.titleMedium
+                                        text = stringResource(R.string.battery_est_gaming),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
                                     )
                                     Text(
-                                        text = stringResource(R.string.thermal_alert_card_desc),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        text = estText,
+                                        style = TelemetryNumberMedium,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
                                     )
                                 }
                             }
-                            Switch(
-                                checked = preferences.thermalAlertEnabled,
-                                onCheckedChange = { enabled ->
-                                    if (enabled && !permissions.hasNotificationPermission) {
-                                        onRequestNotificationPermission()
-                                    }
-                                    onToggleThermalAlert(enabled)
-                                },
-                                modifier = Modifier.testTag("thermal_alert_switch")
-                            )
                         }
-
-                        if (!permissions.hasNotificationPermission) {
-                            TextButton(onClick = onRequestNotificationPermission) {
-                                Text(text = stringResource(R.string.perm_grant_action))
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    R.string.thermal_threshold_format,
-                                    preferences.thermalThresholdCelsius
-                                ),
-                                style = TelemetryNumberSmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-
-                        Slider(
-                            value = preferences.thermalThresholdCelsius,
-                            onValueChange = onChangeThermalThreshold,
-                            valueRange = 37f..46f,
-                            steps = 8,
-                            enabled = preferences.thermalAlertEnabled,
-                            modifier = Modifier.testTag("thermal_threshold_slider")
-                        )
                     }
                 }
             }
 
-            item(key = "battery_tips_header") {
-                PastelSectionHeader(title = stringResource(R.string.battery_tips_title))
-            }
-
-            item(key = "battery_tips_card") {
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                    modifier = Modifier.fillMaxWidth()
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = tipText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(16.dp)
+                    BatteryStatCard(
+                        iconRes = R.drawable.ic_lun_power_bolt,
+                        label = stringResource(R.string.battery_power_label),
+                        value = String.format("%.1f W", telemetry.batteryPowerWatts),
+                        modifier = Modifier.weight(1f)
+                    )
+                    BatteryStatCard(
+                        iconRes = R.drawable.ic_lun_thermometer,
+                        label = stringResource(R.string.temp_label),
+                        value = String.format("%.1f°C", telemetry.temperatureCelsius),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    BatteryStatCard(
+                        iconRes = R.drawable.ic_lun_power_bolt,
+                        label = stringResource(R.string.battery_current_label),
+                        value = "${if (telemetry.isCharging) "+" else "-"}${abs(telemetry.batteryCurrentMa)} mA",
+                        modifier = Modifier.weight(1f)
+                    )
+                    BatteryStatCard(
+                        iconRes = R.drawable.ic_lun_battery_health,
+                        label = "${stringResource(R.string.battery_health_label)} • ${telemetry.batteryVoltageMv}mV",
+                        value = healthLabel,
+                        modifier = Modifier.weight(1f)
                     )
                 }
             }
 
-            item(key = "battery_bottom_spacer") { Spacer(modifier = Modifier.height(12.dp)) }
+            LunTacticalCard(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                accentColor = MaterialTheme.colorScheme.primary,
+                chamferDp = 14.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.battery_trend_title).uppercase(),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            LegendDot(MaterialTheme.colorScheme.primary, "RAM")
+                            LegendDot(MaterialTheme.colorScheme.tertiary, "°C")
+                        }
+                    }
+
+                    PastelSparklineChart(samples = history)
+                }
+            }
+
+            LunTacticalCard(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                accentColor = MaterialTheme.colorScheme.tertiary,
+                active = preferences.thermalAlertEnabled,
+                chamferDp = 14.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(13.dp))
+                                    .background(MaterialTheme.colorScheme.tertiaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_lun_thermal_alert),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.thermal_alert_card_title),
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Text(
+                                    text = stringResource(R.string.thermal_alert_card_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Switch(
+                            checked = preferences.thermalAlertEnabled,
+                            onCheckedChange = { enabled ->
+                                if (enabled && !permissions.hasNotificationPermission) {
+                                    onRequestNotificationPermission()
+                                }
+                                onToggleThermalAlert(enabled)
+                            },
+                            modifier = Modifier.testTag("thermal_alert_switch")
+                        )
+                    }
+
+                    if (!permissions.hasNotificationPermission) {
+                        TextButton(onClick = onRequestNotificationPermission) {
+                            Text(text = stringResource(R.string.perm_grant_action))
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(
+                                R.string.thermal_threshold_format,
+                                preferences.thermalThresholdCelsius
+                            ),
+                            style = TelemetryNumberSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+
+                    Slider(
+                        value = preferences.thermalThresholdCelsius,
+                        onValueChange = onChangeThermalThreshold,
+                        valueRange = 37f..46f,
+                        steps = 8,
+                        enabled = preferences.thermalAlertEnabled,
+                        modifier = Modifier.testTag("thermal_threshold_slider")
+                    )
+                }
+            }
+
+            PastelSectionHeader(title = stringResource(R.string.battery_tips_title))
+
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = tipText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(16.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
         }
     }
 }

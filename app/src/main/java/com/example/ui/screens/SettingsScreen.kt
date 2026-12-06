@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -154,430 +155,333 @@ fun SettingsScreen(
         }
     )
 
+    val scrollState = androidx.compose.foundation.rememberScrollState()
+
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 640.dp),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+                .widthIn(max = 640.dp)
+                .verticalScroll(scrollState)
+                .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item(key = "settings_header") {
-                Column {
-                    Text(
-                        text = "[ SYSTEM CONFIG // TACTICAL CONSOLE ]",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = stringResource(R.string.settings_title).uppercase(),
-                        style = MaterialTheme.typography.headlineMedium
-                    )
-                    Text(
-                        text = stringResource(R.string.settings_subtitle),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            item(key = "settings_recorder_header") {
-                PastelSectionHeader(title = stringResource(R.string.recorder_screen_title))
-            }
-
-            item(key = "settings_recorder_card") {
-                RecorderSettingsSectionCard(
-                    preferences = preferences,
-                    permissions = permissions,
-                    isRecording = isScreenRecording,
-                    recordingElapsedSeconds = recordingElapsedSeconds,
-                    recordedVideos = recordedVideos,
-                    onToggleRecording = onToggleRecording,
-                    onTakeScreenshot = onTakeScreenshot,
-                    onSelectAudioSource = onSelectRecorderAudioSource,
-                    onChangeMicGain = onChangeRecorderMicGain,
-                    onSelectResolution = onSelectRecorderResolution,
-                    onSelectFps = onSelectRecorderFps,
-                    onSelectBitrate = onSelectRecorderBitrate,
-                    onRequestAudioPermission = onRequestAudioPermission,
-                    onPlayVideo = onPlayRecordedVideo,
-                    onShareVideo = onShareRecordedVideo,
-                    onDeleteVideo = onDeleteRecordedVideo
+            Column {
+                Text(
+                    text = "[ SYSTEM CONFIG // TACTICAL CONSOLE ]",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = stringResource(R.string.settings_title).uppercase(),
+                    style = MaterialTheme.typography.headlineMedium
+                )
+                Text(
+                    text = stringResource(R.string.settings_subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
-            item(key = "settings_appearance_header") {
-                PastelSectionHeader(title = stringResource(R.string.section_appearance))
-            }
+            PastelSectionHeader(title = stringResource(R.string.recorder_screen_title))
 
-            item(key = "settings_appearance_card") {
-                AppearanceSettingsCard(
-                    preferences = preferences,
-                    onSelectPalette = onSelectPalette,
-                    onSelectDarkMode = onSelectDarkMode
-                )
-            }
+            RecorderSettingsSectionCard(
+                preferences = preferences,
+                permissions = permissions,
+                isRecording = isScreenRecording,
+                recordingElapsedSeconds = recordingElapsedSeconds,
+                recordedVideos = recordedVideos,
+                onToggleRecording = onToggleRecording,
+                onTakeScreenshot = onTakeScreenshot,
+                onSelectAudioSource = onSelectRecorderAudioSource,
+                onChangeMicGain = onChangeRecorderMicGain,
+                onSelectResolution = onSelectRecorderResolution,
+                onSelectFps = onSelectRecorderFps,
+                onSelectBitrate = onSelectRecorderBitrate,
+                onRequestAudioPermission = onRequestAudioPermission,
+                onPlayVideo = onPlayRecordedVideo,
+                onShareVideo = onShareRecordedVideo,
+                onDeleteVideo = onDeleteRecordedVideo
+            )
 
-            item(key = "settings_app_icon_header") {
-                PastelSectionHeader(title = stringResource(R.string.section_app_icon))
-            }
+            PastelSectionHeader(title = stringResource(R.string.section_appearance))
 
-            item(key = "settings_app_icon_card") {
-                AppIconSettingsCard(
-                    customAppIcon = customAppIcon,
-                    onLaunchIconPicker = {
-                        iconPickerLauncher.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                        )
-                    },
-                    onPinCustomIconShortcut = onPinCustomIconShortcut,
-                    onResetCustomIcon = onResetCustomIcon
-                )
-            }
+            AppearanceSettingsCard(
+                preferences = preferences,
+                onSelectPalette = onSelectPalette,
+                onSelectDarkMode = onSelectDarkMode
+            )
 
-            item(key = "settings_floating_overlay_header") {
-                PastelSectionHeader(title = stringResource(R.string.section_floating_overlay))
-            }
+            PastelSectionHeader(title = stringResource(R.string.section_app_icon))
 
-            item(key = "settings_floating_overlay_card") {
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth()
+            AppIconSettingsCard(
+                customAppIcon = customAppIcon,
+                onLaunchIconPicker = {
+                    iconPickerLauncher.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                },
+                onPinCustomIconShortcut = onPinCustomIconShortcut,
+                onResetCustomIcon = onResetCustomIcon
+            )
+
+            PastelSectionHeader(title = stringResource(R.string.section_floating_overlay))
+
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.overlay_style_label),
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(
-                                selected = preferences.overlayStyle == OverlayStyle.EDGE_SIDEBAR,
-                                onClick = { onSelectOverlayStyle(OverlayStyle.EDGE_SIDEBAR) },
-                                leadingIcon = {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.ic_lun_edge_sidebar),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                },
-                                label = { Text(stringResource(R.string.overlay_style_edge)) },
-                                modifier = Modifier.testTag("overlay_style_edge")
-                            )
-                            FilterChip(
-                                selected = preferences.overlayStyle == OverlayStyle.FLOATING_BUBBLE,
-                                onClick = { onSelectOverlayStyle(OverlayStyle.FLOATING_BUBBLE) },
-                                leadingIcon = {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.ic_lun_floating_bubble),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                },
-                                label = { Text(stringResource(R.string.overlay_style_bubble)) },
-                                modifier = Modifier.testTag("overlay_style_bubble")
-                            )
-                        }
-
-                        Text(
-                            text = stringResource(R.string.overlay_side_label),
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(
-                                selected = preferences.overlaySide == OverlaySide.LEFT,
-                                onClick = { onSelectOverlaySide(OverlaySide.LEFT) },
-                                label = { Text(stringResource(R.string.overlay_side_left)) }
-                            )
-                            FilterChip(
-                                selected = preferences.overlaySide == OverlaySide.RIGHT,
-                                onClick = { onSelectOverlaySide(OverlaySide.RIGHT) },
-                                label = { Text(stringResource(R.string.overlay_side_right)) }
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                modifier = Modifier.weight(1f).padding(end = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
+                    Text(
+                        text = stringResource(R.string.overlay_style_label),
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = preferences.overlayStyle == OverlayStyle.EDGE_SIDEBAR,
+                            onClick = { onSelectOverlayStyle(OverlayStyle.EDGE_SIDEBAR) },
+                            leadingIcon = {
                                 Icon(
-                                    painter = painterResource(id = R.drawable.ic_lun_auto_detect),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Column {
-                                    Text(
-                                        text = stringResource(R.string.auto_detect_title),
-                                        style = MaterialTheme.typography.titleSmall
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.auto_detect_desc),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            Switch(
-                                checked = preferences.autoDetectGameEnabled && permissions.hasUsageStatsPermission,
-                                onCheckedChange = onToggleAutoDetectGame,
-                                modifier = Modifier.testTag("toggle_auto_detect_switch")
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                modifier = Modifier.weight(1f).padding(end = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_lun_mini_hud),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Column {
-                                    Text(
-                                        text = stringResource(R.string.mini_hud_title),
-                                        style = MaterialTheme.typography.titleSmall
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.mini_hud_desc),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            Switch(
-                                checked = preferences.miniHudEnabled,
-                                onCheckedChange = onToggleMiniHud,
-                                modifier = Modifier.testTag("toggle_mini_hud_switch")
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                modifier = Modifier.weight(1f).padding(end = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_lun_crosshair),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Column {
-                                    Text(
-                                        text = stringResource(R.string.crosshair_title),
-                                        style = MaterialTheme.typography.titleSmall
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.crosshair_desc),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            Switch(
-                                checked = preferences.crosshairEnabled,
-                                onCheckedChange = onToggleCrosshair,
-                                modifier = Modifier.testTag("toggle_crosshair_switch")
-                            )
-                        }
-
-                        Text(
-                            text = stringResource(R.string.crosshair_style_label),
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(
-                                CrosshairStyle.CROSS_DOT to R.string.crosshair_style_cross,
-                                CrosshairStyle.CIRCLE_DOT to R.string.crosshair_style_circle,
-                                CrosshairStyle.CHEVRON to R.string.crosshair_style_chevron,
-                                CrosshairStyle.DOT_ONLY to R.string.crosshair_style_dot
-                            ).forEach { (style, labelRes) ->
-                                FilterChip(
-                                    selected = preferences.crosshairStyle == style,
-                                    onClick = { onSelectCrosshairStyle(style) },
-                                    label = { Text(stringResource(labelRes)) },
-                                    modifier = Modifier.testTag("crosshair_style_${style.name.lowercase()}")
-                                )
-                            }
-                        }
-
-                        Text(
-                            text = stringResource(R.string.crosshair_color_label),
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            listOf(
-                                CrosshairColor.NEON_GREEN to Color(0xFF00F59B),
-                                CrosshairColor.CYAN to Color(0xFF00E5FF),
-                                CrosshairColor.RED_CORAL to Color(0xFFFF4D6D),
-                                CrosshairColor.GOLD to Color(0xFFFFD166)
-                            ).forEach { (colorEnum, swatchColor) ->
-                                val selected = preferences.crosshairColor == colorEnum
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(CircleShape)
-                                        .background(swatchColor)
-                                        .border(
-                                            width = if (selected) 3.dp else 1.dp,
-                                            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant,
-                                            shape = CircleShape
-                                        )
-                                        .clickable { onSelectCrosshairColor(colorEnum) }
-                                        .testTag("crosshair_color_${colorEnum.name.lowercase()}"),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (selected) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Check,
-                                            contentDescription = null,
-                                            tint = Color(0xFF141824),
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        Surface(
-                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = if (permissions.supportsFreeformWindow) {
-                                        stringResource(R.string.freeform_support_yes)
-                                    } else {
-                                        stringResource(R.string.freeform_support_fallback)
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                                if (!permissions.supportsFreeformWindow) {
-                                    FilledTonalButton(
-                                        onClick = onOpenFreeformSettings,
-                                        shape = RoundedCornerShape(12.dp),
-                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                                        modifier = Modifier.testTag("open_freeform_settings_button")
-                                    ) {
-                                        Text(stringResource(R.string.freeform_open_settings_btn))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            item(key = "settings_quick_chat_header") {
-                PastelSectionHeader(
-                    title = stringResource(R.string.section_quick_chat),
-                    trailing = {
-                        TextButton(
-                            onClick = { showChatPicker = true },
-                            modifier = Modifier.testTag("customize_chat_apps_button")
-                        ) {
-                            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(stringResource(R.string.manage_chat_apps))
-                        }
-                    }
-                )
-            }
-
-            item(key = "settings_quick_chat_card") {
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.quick_chat_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        if (quickChatApps.isEmpty()) {
-                            FilledTonalButton(
-                                onClick = { showChatPicker = true },
-                                shape = RoundedCornerShape(14.dp)
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_lun_chat_bubbles),
+                                    painter = painterResource(id = R.drawable.ic_lun_edge_sidebar),
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp)
                                 )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(stringResource(R.string.manage_chat_apps))
+                            },
+                            label = { Text(stringResource(R.string.overlay_style_edge)) },
+                            modifier = Modifier.testTag("overlay_style_edge")
+                        )
+                        FilterChip(
+                            selected = preferences.overlayStyle == OverlayStyle.FLOATING_BUBBLE,
+                            onClick = { onSelectOverlayStyle(OverlayStyle.FLOATING_BUBBLE) },
+                            leadingIcon = {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_lun_floating_bubble),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            label = { Text(stringResource(R.string.overlay_style_bubble)) },
+                            modifier = Modifier.testTag("overlay_style_bubble")
+                        )
+                    }
+
+                    Text(
+                        text = stringResource(R.string.overlay_side_label),
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = preferences.overlaySide == OverlaySide.LEFT,
+                            onClick = { onSelectOverlaySide(OverlaySide.LEFT) },
+                            label = { Text(stringResource(R.string.overlay_side_left)) }
+                        )
+                        FilterChip(
+                            selected = preferences.overlaySide == OverlaySide.RIGHT,
+                            onClick = { onSelectOverlaySide(OverlaySide.RIGHT) },
+                            label = { Text(stringResource(R.string.overlay_side_right)) }
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f).padding(end = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_lun_auto_detect),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.auto_detect_title),
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                Text(
+                                    text = stringResource(R.string.auto_detect_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
-                        } else {
-                            quickChatApps.forEach { app ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .clickable { onTestLaunchQuickChat(app) }
-                                        .padding(vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        }
+                        Switch(
+                            checked = preferences.autoDetectGameEnabled && permissions.hasUsageStatsPermission,
+                            onCheckedChange = onToggleAutoDetectGame,
+                            modifier = Modifier.testTag("toggle_auto_detect_switch")
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f).padding(end = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_lun_mini_hud),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.mini_hud_title),
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                Text(
+                                    text = stringResource(R.string.mini_hud_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Switch(
+                            checked = preferences.miniHudEnabled,
+                            onCheckedChange = onToggleMiniHud,
+                            modifier = Modifier.testTag("toggle_mini_hud_switch")
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f).padding(end = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_lun_crosshair),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.crosshair_title),
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                Text(
+                                    text = stringResource(R.string.crosshair_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Switch(
+                            checked = preferences.crosshairEnabled,
+                            onCheckedChange = onToggleCrosshair,
+                            modifier = Modifier.testTag("toggle_crosshair_switch")
+                        )
+                    }
+
+                    Text(
+                        text = stringResource(R.string.crosshair_style_label),
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            CrosshairStyle.CROSS_DOT to R.string.crosshair_style_cross,
+                            CrosshairStyle.CIRCLE_DOT to R.string.crosshair_style_circle,
+                            CrosshairStyle.CHEVRON to R.string.crosshair_style_chevron,
+                            CrosshairStyle.DOT_ONLY to R.string.crosshair_style_dot
+                        ).forEach { (style, labelRes) ->
+                            FilterChip(
+                                selected = preferences.crosshairStyle == style,
+                                onClick = { onSelectCrosshairStyle(style) },
+                                label = { Text(stringResource(labelRes)) },
+                                modifier = Modifier.testTag("crosshair_style_${style.name.lowercase()}")
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = stringResource(R.string.crosshair_color_label),
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        listOf(
+                            CrosshairColor.NEON_GREEN to Color(0xFF00F59B),
+                            CrosshairColor.CYAN to Color(0xFF00E5FF),
+                            CrosshairColor.RED_CORAL to Color(0xFFFF4D6D),
+                            CrosshairColor.GOLD to Color(0xFFFFD166)
+                        ).forEach { (colorEnum, swatchColor) ->
+                            val selected = preferences.crosshairColor == colorEnum
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(swatchColor)
+                                    .border(
+                                        width = if (selected) 3.dp else 1.dp,
+                                        color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant,
+                                        shape = CircleShape
+                                    )
+                                    .clickable { onSelectCrosshairColor(colorEnum) }
+                                    .testTag("crosshair_color_${colorEnum.name.lowercase()}"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (selected) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Check,
+                                        contentDescription = null,
+                                        tint = Color(0xFF141824),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = if (permissions.supportsFreeformWindow) {
+                                    stringResource(R.string.freeform_support_yes)
+                                } else {
+                                    stringResource(R.string.freeform_support_fallback)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                            if (!permissions.supportsFreeformWindow) {
+                                FilledTonalButton(
+                                    onClick = onOpenFreeformSettings,
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                    modifier = Modifier.testTag("open_freeform_settings_button")
                                 ) {
-                                    AppIconThumbnail(app.packageName, app.label, size = 38.dp)
-                                    Text(
-                                        text = app.label,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        modifier = Modifier.weight(1f),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Switch(
-                                        checked = app.isEnabled,
-                                        onCheckedChange = { onToggleQuickChatApp(app, it) }
-                                    )
-                                    IconButton(onClick = { onRemoveQuickChatApp(app.packageName) }) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Close,
-                                            contentDescription = stringResource(R.string.profile_remove),
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
+                                    Text(stringResource(R.string.freeform_open_settings_btn))
                                 }
                             }
                         }
@@ -585,124 +489,188 @@ fun SettingsScreen(
                 }
             }
 
-            item(key = "settings_permissions_header") {
-                PastelSectionHeader(title = stringResource(R.string.section_permissions))
-            }
-
-            item(key = "settings_permissions_card") {
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+            PastelSectionHeader(
+                title = stringResource(R.string.section_quick_chat),
+                trailing = {
+                    TextButton(
+                        onClick = { showChatPicker = true },
+                        modifier = Modifier.testTag("customize_chat_apps_button")
                     ) {
-                        PermissionRow(
-                            label = stringResource(R.string.perm_dnd_label),
-                            granted = permissions.hasDndAccess,
-                            onGrant = onGrantDnd
-                        )
-                        PermissionRow(
-                            label = stringResource(R.string.perm_overlay_label),
-                            granted = permissions.hasOverlayPermission,
-                            onGrant = onGrantOverlay
-                        )
-                        PermissionRow(
-                            label = stringResource(R.string.perm_write_settings_label),
-                            granted = permissions.hasWriteSettingsPermission,
-                            onGrant = onGrantWriteSettings
-                        )
-                        PermissionRow(
-                            label = stringResource(R.string.perm_usage_stats_label),
-                            granted = permissions.hasUsageStatsPermission,
-                            onGrant = onGrantUsageStats
-                        )
-                        PermissionRow(
-                            label = stringResource(R.string.perm_notifications_label),
-                            granted = permissions.hasNotificationPermission,
-                            onGrant = onGrantNotifications
-                        )
+                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(stringResource(R.string.manage_chat_apps))
                     }
                 }
-            }
+            )
 
-            item(key = "settings_pin_widget_card") {
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                    modifier = Modifier.fillMaxWidth()
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(MaterialTheme.colorScheme.primary),
-                            contentAlignment = Alignment.Center
+                    Text(
+                        text = stringResource(R.string.quick_chat_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    if (quickChatApps.isEmpty()) {
+                        FilledTonalButton(
+                            onClick = { showChatPicker = true },
+                            shape = RoundedCornerShape(14.dp)
                         ) {
                             Icon(
-                                painter = painterResource(id = R.drawable.ic_lun_widget_grid),
+                                painter = painterResource(id = R.drawable.ic_lun_chat_bubbles),
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(18.dp)
                             )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(stringResource(R.string.manage_chat_apps))
                         }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.pin_widget_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                            Text(
-                                text = stringResource(R.string.pin_widget_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
-                            )
-                        }
-                        Button(
-                            onClick = onPinWidget,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.testTag("pin_widget_button")
-                        ) {
-                            Text(stringResource(R.string.pin_widget_button))
+                    } else {
+                        quickChatApps.forEach { app ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { onTestLaunchQuickChat(app) }
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                AppIconThumbnail(app.packageName, app.label, size = 38.dp)
+                                Text(
+                                    text = app.label,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Switch(
+                                    checked = app.isEnabled,
+                                    onCheckedChange = { onToggleQuickChatApp(app, it) }
+                                )
+                                IconButton(onClick = { onRemoveQuickChatApp(app.packageName) }) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Close,
+                                        contentDescription = stringResource(R.string.profile_remove),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            item(key = "settings_additional_header") {
-                PastelSectionHeader(title = stringResource(R.string.additional_settings_title))
+            PastelSectionHeader(title = stringResource(R.string.section_permissions))
+
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    PermissionRow(
+                        label = stringResource(R.string.perm_dnd_label),
+                        granted = permissions.hasDndAccess,
+                        onGrant = onGrantDnd
+                    )
+                    PermissionRow(
+                        label = stringResource(R.string.perm_overlay_label),
+                        granted = permissions.hasOverlayPermission,
+                        onGrant = onGrantOverlay
+                    )
+                    PermissionRow(
+                        label = stringResource(R.string.perm_write_settings_label),
+                        granted = permissions.hasWriteSettingsPermission,
+                        onGrant = onGrantWriteSettings
+                    )
+                    PermissionRow(
+                        label = stringResource(R.string.perm_usage_stats_label),
+                        granted = permissions.hasUsageStatsPermission,
+                        onGrant = onGrantUsageStats
+                    )
+                    PermissionRow(
+                        label = stringResource(R.string.perm_notifications_label),
+                        granted = permissions.hasNotificationPermission,
+                        onGrant = onGrantNotifications
+                    )
+                }
             }
 
-            item(key = "settings_additional_card") {
-                AdditionalSettingsGatewayCard(
-                    preferences = preferences,
-                    adbState = adbRuntimeState,
-                    onClick = onOpenAdditionalSettings
-                )
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(MaterialTheme.colorScheme.primary),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_lun_widget_grid),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.pin_widget_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        Text(
+                            text = stringResource(R.string.pin_widget_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                        )
+                    }
+                    Button(
+                        onClick = onPinWidget,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.testTag("pin_widget_button")
+                    ) {
+                        Text(stringResource(R.string.pin_widget_button))
+                    }
+                }
             }
 
-            item(key = "settings_updates_header") {
-                PastelSectionHeader(title = stringResource(R.string.section_app_updates))
-            }
+            PastelSectionHeader(title = stringResource(R.string.additional_settings_title))
 
-            item(key = "settings_updates_card") {
-                AppUpdateSettingsCard(
-                    currentAppVersion = currentAppVersion,
-                    availableUpdate = availableUpdate,
-                    isCheckingUpdate = isCheckingUpdate,
-                    onCheckForUpdates = onCheckForUpdates,
-                    onDownloadUpdate = onDownloadUpdate
-                )
-            }
+            AdditionalSettingsGatewayCard(
+                preferences = preferences,
+                adbState = adbRuntimeState,
+                onClick = onOpenAdditionalSettings
+            )
 
-            item(key = "settings_bottom_spacer") { Spacer(modifier = Modifier.height(12.dp)) }
+            PastelSectionHeader(title = stringResource(R.string.section_app_updates))
+
+            AppUpdateSettingsCard(
+                currentAppVersion = currentAppVersion,
+                availableUpdate = availableUpdate,
+                isCheckingUpdate = isCheckingUpdate,
+                onCheckForUpdates = onCheckForUpdates,
+                onDownloadUpdate = onDownloadUpdate
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
         }
     }
 

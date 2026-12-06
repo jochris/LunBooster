@@ -192,12 +192,7 @@ fun PastelArcGauge(
     accentColor: Color = MaterialTheme.colorScheme.primary,
     trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh
 ) {
-    val quantizedTarget = ((progress.coerceIn(0f, 1f) * 100f).roundToInt()) / 100f
-    val animatedProgress by animateFloatAsState(
-        targetValue = quantizedTarget,
-        animationSpec = tween(durationMillis = 140),
-        label = "arc_gauge_progress"
-    )
+    val animatedProgress = ((progress.coerceIn(0f, 1f) * 100f).roundToInt()) / 100f
 
     val secondaryColor = MaterialTheme.colorScheme.secondary
     val outlineColor = MaterialTheme.colorScheme.outline
@@ -434,29 +429,27 @@ fun ThermalStatusChip(
         )
     }
 
-    Surface(
-        modifier = modifier.border(1.2.dp, fg.copy(alpha = 0.65f), TacticalChipShape),
-        color = bg.copy(alpha = 0.85f),
-        shape = TacticalChipShape
+    Row(
+        modifier = modifier
+            .clip(TacticalChipShape)
+            .background(bg.copy(alpha = 0.85f))
+            .border(1.2.dp, fg.copy(alpha = 0.65f), TacticalChipShape)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(7.dp)
-                    .clip(TacticalDotShape)
-                    .background(fg)
-            )
-            Text(
-                text = "${stringResource(labelRes).uppercase()} // ${String.format("%.1f°C", tempCelsius)}",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .clip(TacticalDotShape)
+                .background(fg)
+        )
+        Text(
+            text = "${stringResource(labelRes).uppercase()} // ${String.format("%.1f°C", tempCelsius)}",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
     }
 }
 
@@ -472,8 +465,9 @@ fun AppIconThumbnail(
         mutableStateOf(AppIconBitmapCache.get(packageName))
     }
 
-    LaunchedEffect(packageName) {
-        if (bitmap == null) {
+    val activeBitmap = bitmap
+    if (activeBitmap == null) {
+        LaunchedEffect(packageName) {
             val loaded = withContext(Dispatchers.IO) {
                 runCatching {
                     val drawable = context.packageManager.getApplicationIcon(packageName)
@@ -487,7 +481,6 @@ fun AppIconThumbnail(
         }
     }
 
-    val activeBitmap = bitmap
     if (activeBitmap != null) {
         Image(
             bitmap = activeBitmap,
@@ -558,35 +551,11 @@ fun PastelSectionHeader(
             ),
             color = MaterialTheme.colorScheme.onBackground
         )
-        Spacer(
+        Box(
             modifier = Modifier
                 .weight(1f)
-                .height(10.dp)
-                .drawWithCache {
-                    val midY = size.height / 2f
-                    val lineStart = Offset(4f, midY)
-                    val lineEnd = Offset((size.width - 8f).coerceAtLeast(4f), midY)
-                    val dotCenter = Offset((size.width - 6f).coerceAtLeast(4f), midY)
-                    val dotRadius = 2.5.dp.toPx()
-                    val strokeW = 1.dp.toPx()
-                    val dotColor = primary.copy(alpha = 0.7f)
-
-                    onDrawBehind {
-                        if (size.width > 16f) {
-                            drawLine(
-                                color = outline,
-                                start = lineStart,
-                                end = lineEnd,
-                                strokeWidth = strokeW
-                            )
-                            drawCircle(
-                                color = dotColor,
-                                radius = dotRadius,
-                                center = dotCenter
-                            )
-                        }
-                    }
-                }
+                .height(1.dp)
+                .background(outline)
         )
         if (trailing != null) {
             trailing()
