@@ -183,11 +183,12 @@ class FloatingBoosterService : Service() {
     private var batteryReceiverRegistered = false
     private val batteryThermalReceiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context?, intent: Intent?) {
+            val tempDeciC = intent?.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, 320) ?: return
+            val tempC = (tempDeciC / 10f).coerceIn(15f, 70f)
             serviceScope.launch(Dispatchers.IO) {
                 val prefs = prefsRepository.getSnapshot()
-                val snapshot = telemetryEngine.captureSnapshot()
                 thermalNotifier.evaluateAndNotify(
-                    currentTempC = snapshot.temperatureCelsius,
+                    currentTempC = tempC,
                     thresholdC = prefs.thermalThresholdCelsius,
                     enabled = prefs.thermalAlertEnabled
                 )

@@ -146,6 +146,11 @@ fun AdditionalSettingsGatewayCard(
 fun AdditionalSettingsScreen(
     preferences: UserPreferences,
     adbState: AdbEngineRuntimeState,
+    peakRefreshRateHz: Int = 120,
+    hasWriteSettingsPermission: Boolean = true,
+    onTogglePeakRefreshRateLock: (Boolean) -> Unit = {},
+    onToggleWifiLowLatencyLock: (Boolean) -> Unit = {},
+    onToggleZeroPollingAutoSleep: (Boolean) -> Unit = {},
     onNavigateBack: () -> Unit,
     onOpenAdbAdvanced: () -> Unit,
     modifier: Modifier = Modifier
@@ -172,7 +177,7 @@ fun AdditionalSettingsScreen(
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item {
+            item(key = "additional_settings_header") {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -205,11 +210,64 @@ fun AdditionalSettingsScreen(
                 }
             }
 
-            item {
+            item(key = "additional_native_opt_header") {
+                PastelSectionHeader(title = stringResource(R.string.section_native_builtin_opt))
+            }
+
+            item(key = "additional_native_opt_card") {
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        AdbModuleSwitchRow(
+                            icon = Icons.Filled.Speed,
+                            title = stringResource(R.string.native_opt_refresh_title, peakRefreshRateHz),
+                            description = stringResource(R.string.native_opt_refresh_desc),
+                            checked = preferences.nativePeakRefreshRateLock && hasWriteSettingsPermission,
+                            enabled = true,
+                            onCheckedChange = onTogglePeakRefreshRateLock,
+                            testTag = "native_toggle_peak_refresh"
+                        )
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                        AdbModuleSwitchRow(
+                            icon = Icons.Filled.WifiTethering,
+                            title = stringResource(R.string.native_opt_wifi_title),
+                            description = stringResource(R.string.native_opt_wifi_desc),
+                            checked = preferences.nativeWifiLowLatencyLock,
+                            enabled = true,
+                            onCheckedChange = onToggleWifiLowLatencyLock,
+                            testTag = "native_toggle_wifi_low_latency"
+                        )
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+                        AdbModuleSwitchRow(
+                            icon = Icons.Filled.Bolt,
+                            title = stringResource(R.string.native_opt_autosleep_title),
+                            description = stringResource(R.string.native_opt_autosleep_desc),
+                            checked = preferences.nativeZeroPollingAutoSleep,
+                            enabled = true,
+                            onCheckedChange = onToggleZeroPollingAutoSleep,
+                            testTag = "native_toggle_zero_polling_sleep"
+                        )
+                    }
+                }
+            }
+
+            item(key = "additional_adb_header") {
                 PastelSectionHeader(title = stringResource(R.string.section_adb_advanced))
             }
 
-            item {
+            item(key = "additional_adb_gateway_card") {
                 Surface(
                     shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -357,7 +415,7 @@ fun AdbAdvancedSettingsScreen(
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item {
+            item(key = "adb_advanced_header") {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -391,7 +449,7 @@ fun AdbAdvancedSettingsScreen(
             }
 
             // 1. Connection & Pairing Card (Clean Surface style)
-            item {
+            item(key = "adb_connection_pairing_card") {
                 Surface(
                     shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -582,11 +640,11 @@ fun AdbAdvancedSettingsScreen(
             }
 
             // 2. On-Demand Optimization Modules Section
-            item {
+            item(key = "adb_modules_header") {
                 PastelSectionHeader(title = stringResource(R.string.adb_modules_section_title))
             }
 
-            item {
+            item(key = "adb_modules_card") {
                 Surface(
                     shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -654,7 +712,7 @@ fun AdbAdvancedSettingsScreen(
             }
 
             // 3. One-Shot Test Card (Same clean style as AppUpdateSettingsCard)
-            item {
+            item(key = "adb_test_now_card") {
                 Surface(
                     shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -714,7 +772,7 @@ fun AdbAdvancedSettingsScreen(
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(12.dp)) }
+            item(key = "adb_bottom_spacer") { Spacer(modifier = Modifier.height(12.dp)) }
         }
     }
 }

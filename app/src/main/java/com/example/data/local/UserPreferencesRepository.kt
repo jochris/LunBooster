@@ -59,6 +59,9 @@ class UserPreferencesRepository(private val context: Context) {
         val ADB_PAIRED = booleanPreferencesKey("adb_paired")
         val ADB_LAST_CONNECT_PORT = intPreferencesKey("adb_last_connect_port")
         val ADB_LAST_PAIRING_PORT = intPreferencesKey("adb_last_pairing_port")
+        val NATIVE_PEAK_REFRESH_LOCK = booleanPreferencesKey("native_peak_refresh_lock")
+        val NATIVE_WIFI_LOW_LATENCY = booleanPreferencesKey("native_wifi_low_latency")
+        val NATIVE_ZERO_POLLING_SLEEP = booleanPreferencesKey("native_zero_polling_sleep")
         val DISMISSED_NOTICE_IDS = stringSetPreferencesKey("dismissed_notice_ids")
         val NOTIFIED_NOTICE_IDS = stringSetPreferencesKey("notified_notice_ids")
     }
@@ -102,6 +105,9 @@ class UserPreferencesRepository(private val context: Context) {
             adbPaired = prefs[Keys.ADB_PAIRED] ?: false,
             adbLastConnectPort = (prefs[Keys.ADB_LAST_CONNECT_PORT] ?: 5555).coerceIn(1024, 65535),
             adbLastPairingPort = (prefs[Keys.ADB_LAST_PAIRING_PORT] ?: 0).coerceIn(0, 65535),
+            nativePeakRefreshRateLock = prefs[Keys.NATIVE_PEAK_REFRESH_LOCK] ?: true,
+            nativeWifiLowLatencyLock = prefs[Keys.NATIVE_WIFI_LOW_LATENCY] ?: true,
+            nativeZeroPollingAutoSleep = prefs[Keys.NATIVE_ZERO_POLLING_SLEEP] ?: true,
             dismissedNoticeIds = prefs[Keys.DISMISSED_NOTICE_IDS] ?: emptySet(),
             notifiedNoticeIds = prefs[Keys.NOTIFIED_NOTICE_IDS] ?: emptySet()
         )
@@ -219,6 +225,18 @@ class UserPreferencesRepository(private val context: Context) {
         context.lunBoosterDataStore.edit {
             it[Keys.ADB_LAST_PAIRING_PORT] = port.coerceIn(0, 65535)
         }
+    }
+
+    suspend fun setNativePeakRefreshRateLock(enabled: Boolean) {
+        context.lunBoosterDataStore.edit { it[Keys.NATIVE_PEAK_REFRESH_LOCK] = enabled }
+    }
+
+    suspend fun setNativeWifiLowLatencyLock(enabled: Boolean) {
+        context.lunBoosterDataStore.edit { it[Keys.NATIVE_WIFI_LOW_LATENCY] = enabled }
+    }
+
+    suspend fun setNativeZeroPollingAutoSleep(enabled: Boolean) {
+        context.lunBoosterDataStore.edit { it[Keys.NATIVE_ZERO_POLLING_SLEEP] = enabled }
     }
 
     suspend fun addDismissedNoticeId(noticeId: String) {

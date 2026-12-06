@@ -21,9 +21,11 @@ import android.graphics.BitmapFactory
 import android.graphics.Rect
 import android.graphics.drawable.Icon
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Process
 import android.provider.Settings
+import android.view.WindowManager
 import com.example.MainActivity
 import com.example.R
 import com.example.data.local.GameProfileEntity
@@ -44,6 +46,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 class BoostAndFocusEngine(
     private val context: Context,
@@ -53,8 +56,13 @@ class BoostAndFocusEngine(
         context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
     private val notificationManager =
         context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    private val wifiManager =
+        context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
     private val sessionPrefs =
         context.getSharedPreferences("lunbooster_session_restore", Context.MODE_PRIVATE)
+
+    @Volatile
+    private var activeLowLatencyWifiLock: WifiManager.WifiLock? = null
 
     companion object {
         private const val KEY_ACTIVE = "session_active"
@@ -71,6 +79,10 @@ class BoostAndFocusEngine(
         private const val KEY_BRIGHTNESS_LOCKED = "brightness_locked"
         private const val KEY_PREV_BRIGHTNESS_MODE = "prev_brightness_mode"
         private const val KEY_PREV_BRIGHTNESS_VALUE = "prev_brightness_value"
+        private const val KEY_REFRESH_RATE_LOCKED = "refresh_rate_locked"
+        private const val KEY_PREV_PEAK_REFRESH = "prev_peak_refresh_rate"
+        private const val KEY_PREV_MIN_REFRESH = "prev_min_refresh_rate"
+        private const val KEY_WIFI_LOW_LATENCY_ACTIVE = "wifi_low_latency_active"
         private const val KEY_START_TEMP = "start_temp_c"
         private const val KEY_START_BATTERY = "start_battery_pct"
         private const val KEY_SESSION_RAM_FREED = "session_ram_freed_mb"
@@ -420,11 +432,108 @@ class BoostAndFocusEngine(
         sessionPrefs.edit().putBoolean(KEY_MANUAL_OVERLAY_ENABLED, enabled).apply()
     }
 
+    fun getDevicePeakRefreshRateHz(): Int {
+        return runCatching {
+            val wm = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+            @Suppress("DEPRECATION")
+            val display = wm?.defaultDisplay ?: return@runCatching 60
+            val maxSupported = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                display.supportedModes.maxOfOrNull { it.refreshRate.roundToInt() }
+            } else {
+                null
+            }
+            @Suppress("DEPRECATION")
+            (maxSupported ?: display.refreshRate.roundToInt()).coerceIn(60, 240)
+        }.getOrDefault(60)
+    }
+
+    fun setPeakRefreshRateLock(enabled: Boolean): Boolean {
+        if (!hasWriteSettingsPermission()) return false
+        return runCatching {
+            val cr = context.contentResolver
+            if (enabled) {
+                val peakHz = getDevicePeakRefreshRateHz().toFloat()
+                if (!sessionPrefs.contains(KEY_PREV_PEAK_REFRESH)) {
+                    val prevPeak = runCatching {
+                        Settings.System.getFloat(cr, "peak_refresh_rate")
+                    }.getOrDefault(-1f)
+                    val prevMin = runCatching {
+                        Settings.System.getFloat(cr, "min_refresh_rate")
+                    }.getOrDefault(-1f)
+                    sessionPrefs.edit()
+                        .putFloat(KEY_PREV_PEAK_REFRESH, prevPeak)
+                        .putFloat(KEY_PREV_MIN_REFRESH, prevMin)
+                        .apply()
+                }
+                runCatching { Settings.System.putFloat(cr, "peak_refresh_rate", peakHz) }
+                runCatching { Settings.System.putFloat(cr, "min_refresh_rate", peakHz) }
+                runCatching { Settings.System.putInt(cr, "user_refresh_rate", peakHz.roundToInt()) }
+                sessionPrefs.edit().putBoolean(KEY_REFRESH_RATE_LOCKED, true).apply()
+            } else {
+                if (sessionPrefs.contains(KEY_PREV_PEAK_REFRESH)) {
+                    val prevPeak = sessionPrefs.getFloat(KEY_PREV_PEAK_REFRESH, -1f)
+                    val prevMin = sessionPrefs.getFloat(KEY_PREV_MIN_REFRESH, -1f)
+                    if (prevPeak > 0f) {
+                        runCatching { Settings.System.putFloat(cr, "peak_refresh_rate", prevPeak) }
+                    }
+                    if (prevMin >= 0f) {
+                        runCatching { Settings.System.putFloat(cr, "min_refresh_rate", prevMin) }
+                    } else {
+                        runCatching { Settings.System.putFloat(cr, "min_refresh_rate", 60f) }
+                    }
+                }
+                sessionPrefs.edit()
+                    .remove(KEY_PREV_PEAK_REFRESH)
+                    .remove(KEY_PREV_MIN_REFRESH)
+                    .remove(KEY_REFRESH_RATE_LOCKED)
+                    .apply()
+            }
+            true
+        }.getOrDefault(false)
+    }
+
+    fun setWifiLowLatencyLock(enabled: Boolean): Boolean {
+        return runCatching {
+            val wm = wifiManager ?: return false
+            if (enabled) {
+                val existing = activeLowLatencyWifiLock
+                if (existing != null && existing.isHeld) {
+                    return true
+                }
+                @Suppress("DEPRECATION")
+                val lockMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                } else {
+                    WifiManager.WIFI_MODE_FULL_HIGH_PERF
+                }
+                val wifiLock = wm.createWifiLock(lockMode, "LunBooster:LowLatencyGamingLock").apply {
+                    setReferenceCounted(false)
+                    acquire()
+                }
+                activeLowLatencyWifiLock = wifiLock
+                sessionPrefs.edit().putBoolean(KEY_WIFI_LOW_LATENCY_ACTIVE, true).apply()
+                true
+            } else {
+                activeLowLatencyWifiLock?.let { lock ->
+                    if (lock.isHeld) {
+                        runCatching { lock.release() }
+                    }
+                }
+                activeLowLatencyWifiLock = null
+                sessionPrefs.edit().remove(KEY_WIFI_LOW_LATENCY_ACTIVE).apply()
+                true
+            }
+        }.getOrDefault(false)
+    }
+
     fun restoreNormalMode(stopOverlay: Boolean = true): Boolean {
         val active = getActiveGamingSession()
         val hadDnd = isFocusModeActive()
         val hadSyncSaved = sessionPrefs.contains(KEY_PREV_SYNC_AUTO)
         val hadBrightnessLocked = isBrightnessLocked() || sessionPrefs.contains(KEY_PREV_BRIGHTNESS_MODE)
+        val hadRefreshRateLocked = sessionPrefs.getBoolean(KEY_REFRESH_RATE_LOCKED, false)
+        val hadWifiLowLatency = sessionPrefs.getBoolean(KEY_WIFI_LOW_LATENCY_ACTIVE, false) ||
+            activeLowLatencyWifiLock?.isHeld == true
 
         if (active?.dndChanged == true || hadDnd) {
             setFocusMode(false)
@@ -436,6 +545,14 @@ class BoostAndFocusEngine(
 
         if (active?.brightnessLocked == true || hadBrightnessLocked) {
             setBrightnessLock(false)
+        }
+
+        if (hadRefreshRateLocked) {
+            setPeakRefreshRateLock(false)
+        }
+
+        if (hadWifiLowLatency) {
+            setWifiLowLatencyLock(false)
         }
 
         val shouldStopOverlay = stopOverlay && !isManualOverlayEnabled()
@@ -459,7 +576,7 @@ class BoostAndFocusEngine(
             .remove(KEY_SESSION_RAM_FREED)
             .apply()
 
-        return active != null || hadDnd || hadSyncSaved || hadBrightnessLocked
+        return active != null || hadDnd || hadSyncSaved || hadBrightnessLocked || hadRefreshRateLocked || hadWifiLowLatency
     }
 
     fun openDndSettings() {

@@ -94,7 +94,7 @@ fun BatteryScreen(
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item {
+            item(key = "battery_header") {
                 Column {
                     Text(
                         text = "[ POWER CORE // THERMAL TELEMETRY ]",
@@ -114,7 +114,7 @@ fun BatteryScreen(
                 }
             }
 
-            item {
+            item(key = "battery_hero_gauge") {
                 LunTacticalCard(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     accentColor = MaterialTheme.colorScheme.secondary,
@@ -191,7 +191,7 @@ fun BatteryScreen(
                 }
             }
 
-            item {
+            item(key = "battery_stat_grid") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -230,7 +230,7 @@ fun BatteryScreen(
                 }
             }
 
-            item {
+            item(key = "battery_sparkline_card") {
                 LunTacticalCard(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     accentColor = MaterialTheme.colorScheme.primary,
@@ -261,7 +261,7 @@ fun BatteryScreen(
                 }
             }
 
-            item {
+            item(key = "battery_thermal_alert_card") {
                 LunTacticalCard(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     accentColor = MaterialTheme.colorScheme.tertiary,
@@ -354,11 +354,11 @@ fun BatteryScreen(
                 }
             }
 
-            item {
+            item(key = "battery_tips_header") {
                 PastelSectionHeader(title = stringResource(R.string.battery_tips_title))
             }
 
-            item {
+            item(key = "battery_tips_card") {
                 Surface(
                     shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
@@ -373,7 +373,7 @@ fun BatteryScreen(
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(12.dp)) }
+            item(key = "battery_bottom_spacer") { Spacer(modifier = Modifier.height(12.dp)) }
         }
     }
 }

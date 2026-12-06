@@ -147,7 +147,7 @@ fun DashboardScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
 
-            item {
+            item(key = "dashboard_header") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -227,7 +227,7 @@ fun DashboardScreen(
                 )
             }
 
-            item {
+            item(key = "dashboard_update_banner") {
                 DashboardUpdateBanner(
                     availableUpdate = availableUpdate,
                     onDismissUpdate = onDismissUpdate,
@@ -235,7 +235,7 @@ fun DashboardScreen(
                 )
             }
 
-            item {
+            item(key = "dashboard_restore_banner") {
                 DashboardRestoreBanner(
                     visible = showRestoreBanner,
                     activeGamingSession = activeGamingSession,
@@ -243,14 +243,14 @@ fun DashboardScreen(
                 )
             }
 
-            item {
+            item(key = "dashboard_session_summary_banner") {
                 DashboardSessionSummaryBanner(
                     lastSessionSummary = lastSessionSummary,
                     onDismissSessionSummary = onDismissSessionSummary
                 )
             }
 
-            item {
+            item(key = "dashboard_quick_play") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     PastelSectionHeader(
                         title = stringResource(R.string.quick_play_title),
@@ -301,7 +301,7 @@ fun DashboardScreen(
                             }
                         }
 
-                        item {
+                        item(key = "quick_play_add_tile") {
                             LunTacticalCard(
                                 containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
                                 accentColor = MaterialTheme.colorScheme.primary,
@@ -344,7 +344,7 @@ fun DashboardScreen(
                 }
             }
 
-            item {
+            item(key = "dashboard_hero_gauge") {
                 LunTacticalCard(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     accentColor = MaterialTheme.colorScheme.primary,
@@ -494,11 +494,11 @@ fun DashboardScreen(
                 }
             }
 
-            item {
+            item(key = "dashboard_quick_controls_header") {
                 PastelSectionHeader(title = stringResource(R.string.quick_controls_title))
             }
 
-            item {
+            item(key = "dashboard_quick_controls_row") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -543,7 +543,7 @@ fun DashboardScreen(
                 }
             }
 
-            item {
+            item(key = "dashboard_auto_detect_card") {
                 val watcherActive = isSmartWatcherActive && permissions.hasUsageStatsPermission
                 Surface(
                     shape = MaterialTheme.shapes.medium,
@@ -622,7 +622,7 @@ fun DashboardScreen(
                 }
             }
 
-            item {
+            item(key = "dashboard_auto_cache_card") {
                 Surface(
                     shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -726,12 +726,12 @@ fun DashboardScreen(
                 }
             }
 
-            item {
+            item(key = "dashboard_recent_boosts_header") {
                 PastelSectionHeader(title = stringResource(R.string.recent_boosts_title))
             }
 
             if (recentLogs.isEmpty()) {
-                item {
+                item(key = "dashboard_recent_boosts_empty") {
                     Surface(
                         shape = MaterialTheme.shapes.medium,
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -770,7 +770,7 @@ fun DashboardScreen(
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(12.dp)) }
+            item(key = "dashboard_bottom_spacer") { Spacer(modifier = Modifier.height(12.dp)) }
         }
     }
 

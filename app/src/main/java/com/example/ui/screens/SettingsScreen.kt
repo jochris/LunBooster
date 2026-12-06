@@ -165,7 +165,7 @@ fun SettingsScreen(
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item {
+            item(key = "settings_header") {
                 Column {
                     Text(
                         text = "[ SYSTEM CONFIG // TACTICAL CONSOLE ]",
@@ -185,11 +185,11 @@ fun SettingsScreen(
                 }
             }
 
-            item {
+            item(key = "settings_recorder_header") {
                 PastelSectionHeader(title = stringResource(R.string.recorder_screen_title))
             }
 
-            item {
+            item(key = "settings_recorder_card") {
                 RecorderSettingsSectionCard(
                     preferences = preferences,
                     permissions = permissions,
@@ -210,11 +210,11 @@ fun SettingsScreen(
                 )
             }
 
-            item {
+            item(key = "settings_appearance_header") {
                 PastelSectionHeader(title = stringResource(R.string.section_appearance))
             }
 
-            item {
+            item(key = "settings_appearance_card") {
                 AppearanceSettingsCard(
                     preferences = preferences,
                     onSelectPalette = onSelectPalette,
@@ -222,11 +222,11 @@ fun SettingsScreen(
                 )
             }
 
-            item {
+            item(key = "settings_app_icon_header") {
                 PastelSectionHeader(title = stringResource(R.string.section_app_icon))
             }
 
-            item {
+            item(key = "settings_app_icon_card") {
                 AppIconSettingsCard(
                     customAppIcon = customAppIcon,
                     onLaunchIconPicker = {
@@ -239,11 +239,11 @@ fun SettingsScreen(
                 )
             }
 
-            item {
+            item(key = "settings_floating_overlay_header") {
                 PastelSectionHeader(title = stringResource(R.string.section_floating_overlay))
             }
 
-            item {
+            item(key = "settings_floating_overlay_card") {
                 Surface(
                     shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -503,7 +503,7 @@ fun SettingsScreen(
                 }
             }
 
-            item {
+            item(key = "settings_quick_chat_header") {
                 PastelSectionHeader(
                     title = stringResource(R.string.section_quick_chat),
                     trailing = {
@@ -519,7 +519,7 @@ fun SettingsScreen(
                 )
             }
 
-            item {
+            item(key = "settings_quick_chat_card") {
                 Surface(
                     shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -585,11 +585,11 @@ fun SettingsScreen(
                 }
             }
 
-            item {
+            item(key = "settings_permissions_header") {
                 PastelSectionHeader(title = stringResource(R.string.section_permissions))
             }
 
-            item {
+            item(key = "settings_permissions_card") {
                 Surface(
                     shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -628,7 +628,7 @@ fun SettingsScreen(
                 }
             }
 
-            item {
+            item(key = "settings_pin_widget_card") {
                 Surface(
                     shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
@@ -676,11 +676,11 @@ fun SettingsScreen(
                 }
             }
 
-            item {
+            item(key = "settings_additional_header") {
                 PastelSectionHeader(title = stringResource(R.string.additional_settings_title))
             }
 
-            item {
+            item(key = "settings_additional_card") {
                 AdditionalSettingsGatewayCard(
                     preferences = preferences,
                     adbState = adbRuntimeState,
@@ -688,11 +688,11 @@ fun SettingsScreen(
                 )
             }
 
-            item {
+            item(key = "settings_updates_header") {
                 PastelSectionHeader(title = stringResource(R.string.section_app_updates))
             }
 
-            item {
+            item(key = "settings_updates_card") {
                 AppUpdateSettingsCard(
                     currentAppVersion = currentAppVersion,
                     availableUpdate = availableUpdate,
@@ -702,7 +702,7 @@ fun SettingsScreen(
                 )
             }
 
-            item { Spacer(modifier = Modifier.height(12.dp)) }
+            item(key = "settings_bottom_spacer") { Spacer(modifier = Modifier.height(12.dp)) }
         }
     }
 

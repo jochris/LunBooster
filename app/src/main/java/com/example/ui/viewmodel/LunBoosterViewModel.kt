@@ -205,10 +205,6 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
     private var hasLeftAppSinceLaunch: Boolean = false
 
     init {
-        thermalNotifier.ensureChannels()
-        runCatching {
-            FirebaseMessaging.getInstance().subscribeToTopic("lunbooster_all")
-        }
         viewModelScope.launch {
             isScreenRecording.collect {
                 delay(400)
@@ -216,6 +212,10 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
             }
         }
         viewModelScope.launch(Dispatchers.IO) {
+            thermalNotifier.ensureChannels()
+            runCatching {
+                FirebaseMessaging.getInstance().subscribeToTopic("lunbooster_all")
+            }
             _permissions.value = readPermissions()
             _isFocusModeActive.value = boostEngine.isFocusModeActive()
             _activeGamingSession.value = boostEngine.getActiveGamingSession()
@@ -241,6 +241,22 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
                 withContext(Dispatchers.Main) {
                     SmartGameWatcherService.start(appContext)
                 }
+            }
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            gameProfiles.collect { profiles ->
+                com.example.ui.components.AppIconBitmapCache.preloadPackages(
+                    appContext,
+                    profiles.map { it.packageName }
+                )
+            }
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            quickChatApps.collect { chats ->
+                com.example.ui.components.AppIconBitmapCache.preloadPackages(
+                    appContext,
+                    chats.map { it.packageName }
+                )
             }
         }
         refreshInstalledAppsAndSeed()
@@ -373,7 +389,7 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     private fun refreshInstalledAppsAndSeed() {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             val scanned = boostEngine.scanInstalledApps()
             _installedApps.value = scanned
 
@@ -390,6 +406,11 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
 
             val messengers = boostEngine.detectInstalledMessengers(scanned)
             repository.seedQuickChatApps(messengers)
+
+            com.example.ui.components.AppIconBitmapCache.preloadPackages(
+                appContext,
+                scanned.take(24).map { it.packageName }
+            )
         }
     }
 
@@ -400,7 +421,15 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
             try {
                 val currentPrefs = preferences.value
                 val cleanCache = currentPrefs.autoCacheCleanOnStart
-                val result = boostEngine.performBoost(cleanCache = cleanCache)
+                val peakHz = boostEngine.getDevicePeakRefreshRateHz()
+                val result = boostEngine.performBoost(cleanCache = cleanCache, targetFps = peakHz)
+
+                if (currentPrefs.nativePeakRefreshRateLock && boostEngine.hasWriteSettingsPermission()) {
+                    boostEngine.setPeakRefreshRateLock(true)
+                }
+                if (currentPrefs.nativeWifiLowLatencyLock) {
+                    boostEngine.setWifiLowLatencyLock(true)
+                }
 
                 val adbResult = if (currentPrefs.adbEngineEnabled && currentPrefs.adbPaired) {
                     val whitelist = quickChatApps.value
@@ -578,7 +607,16 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
             )
 
             val currentPrefs = preferences.value
-            val result = boostEngine.performBoost(cleanCache = profile.autoCleanCache)
+            val result = boostEngine.performBoost(
+                cleanCache = profile.autoCleanCache,
+                targetFps = profile.targetFps
+            )
+            if (currentPrefs.nativePeakRefreshRateLock && boostEngine.hasWriteSettingsPermission()) {
+                boostEngine.setPeakRefreshRateLock(true)
+            }
+            if (currentPrefs.nativeWifiLowLatencyLock || profile.networkPriorityMonitor) {
+                boostEngine.setWifiLowLatencyLock(true)
+            }
             if (currentPrefs.adbEngineEnabled && currentPrefs.adbPaired) {
                 val whitelist = quickChatApps.value
                     .filter { it.isEnabled }
@@ -803,6 +841,32 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
 
     fun setRecorderMicGainPercent(gainPercent: Int) {
         viewModelScope.launch { repository.setRecorderMicGainPercent(gainPercent) }
+    }
+
+    val devicePeakRefreshRateHz: Int = boostEngine.getDevicePeakRefreshRateHz()
+
+    fun setNativePeakRefreshRateLock(enabled: Boolean) {
+        if (enabled && !boostEngine.hasWriteSettingsPermission()) {
+            boostEngine.openWriteSettingsPermissionSettings()
+            return
+        }
+        viewModelScope.launch {
+            repository.setNativePeakRefreshRateLock(enabled)
+            boostEngine.setPeakRefreshRateLock(enabled)
+        }
+    }
+
+    fun setNativeWifiLowLatencyLock(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setNativeWifiLowLatencyLock(enabled)
+            boostEngine.setWifiLowLatencyLock(enabled)
+        }
+    }
+
+    fun setNativeZeroPollingAutoSleep(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setNativeZeroPollingAutoSleep(enabled)
+        }
     }
 
     fun setAdbEngineEnabled(enabled: Boolean) {

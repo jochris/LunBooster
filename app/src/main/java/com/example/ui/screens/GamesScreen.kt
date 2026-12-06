@@ -95,7 +95,7 @@ fun GamesScreen(
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            item {
+            item(key = "games_header") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -135,7 +135,7 @@ fun GamesScreen(
             }
 
             if (gameProfiles.isEmpty()) {
-                item {
+                item(key = "games_empty_state") {
                     Surface(
                         shape = MaterialTheme.shapes.large,
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -192,7 +192,7 @@ fun GamesScreen(
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(12.dp)) }
+            item(key = "games_bottom_spacer") { Spacer(modifier = Modifier.height(12.dp)) }
         }
     }
 

@@ -401,4 +401,11 @@
     <string name="adb_pairing_success_live">Terhubung ke Wireless ADB Lokal (Port %1$d) • 0%% beban latar</string>
     <string name="adb_pairing_success_on_demand">Profil On-Demand ADB aktif (Port %1$d) • Mode Tidur Otomatis Siap</string>
     <string name="adb_execution_summary_format">ADB On-Demand: %1$d App Force-Stop • %2$d GameMode • Cache %3$s • %4$d Speed-Profile (%5$d ms)</string>
+    <string name="section_native_builtin_opt">OPTIMASI BAWAAN LANGSUNG (TANPA PAIRING ADB)</string>
+    <string name="native_opt_refresh_title">Kunci Refresh Rate Layar Maksimal (%1$dHz)</string>
+    <string name="native_opt_refresh_desc">Mengunci layar di Hz tertinggi selama bermain lewat izin Pengaturan Sistem dan otomatis kembali normal saat selesai.</string>
+    <string name="native_opt_wifi_title">Mode Wi-Fi Low-Latency Anti-Jitter</string>
+    <string name="native_opt_wifi_desc">Mengaktifkan kunci resmi WIFI_MODE_FULL_LOW_LATENCY bawaan Android 10+ untuk mencegah ping loncat saat war.</string>
+    <string name="native_opt_autosleep_title">Auto-Sleep 0%% CPU Saat Bermain</string>
+    <string name="native_opt_autosleep_desc">Otomatis menghentikan seluruh pembacaan telemetri latar saat game berjalan dan panel mengambang tertutup.</string>
 </resources>
