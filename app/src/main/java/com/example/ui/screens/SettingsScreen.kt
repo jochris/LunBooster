@@ -89,7 +89,6 @@ import com.example.ui.components.AppIconThumbnail
 import com.example.ui.components.LunTacticalCard
 import com.example.ui.components.PastelSectionHeader
 import com.example.ui.viewmodel.PermissionsStatus
-import androidx.compose.foundation.shape.CutCornerShape
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
