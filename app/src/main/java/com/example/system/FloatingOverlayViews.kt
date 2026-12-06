@@ -24,9 +24,8 @@ import com.example.data.model.ThemePalette
 
 /**
  * Custom Drawable that renders the signature ROG Game Genie Tactical Chamfered HUD Box
- * with 45-degree chamfered corners (configurable primary cut at top-left & bottom-right,
- * and secondary cut at top-right & bottom-left), glowing L-brackets, optional left
- * vertical accent rail, optional top accent highlight bar, and optional tech stripes.
+ * with 45-degree chamfered corners, glowing L-brackets, optional left vertical accent rail,
+ * optional top accent highlight bar, and optional tech stripes.
  */
 internal class TacticalChamferBoxDrawable(
     context: Context,
@@ -131,13 +130,11 @@ internal class TacticalChamferBoxDrawable(
 
         val arm = bracketArmPx.coerceAtMost(minOf(w, h) * 0.30f)
         bracketPath.reset()
-        // Top-Left 45° chamfer L-bracket
         bracketPath.moveTo(inset, (inset + cut + arm).coerceAtMost(h - inset))
         bracketPath.lineTo(inset, inset + cut)
         bracketPath.lineTo(inset + cut, inset)
         bracketPath.lineTo((inset + cut + arm).coerceAtMost(w - inset), inset)
 
-        // Bottom-Right 45° chamfer L-bracket
         bracketPath.moveTo(w - inset, (h - inset - cut - arm).coerceAtLeast(inset))
         bracketPath.lineTo(w - inset, h - inset - cut)
         bracketPath.lineTo(w - inset - cut, h - inset)
@@ -215,7 +212,7 @@ internal data class RogTelemetryCellRefs(
 
 internal data class RogQuickTileRefs(
     val container: LinearLayout,
-    val iconView: ImageView,
+    val badgeView: RogCircularNodeBadgeView,
     val labelView: TextView
 )
 
@@ -255,13 +252,6 @@ internal object OverlayThemeHelper {
             value.toFloat(),
             context.resources.displayMetrics
         ).toInt()
-
-    fun dpFloat(context: Context, value: Float): Float =
-        TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_DIP,
-            value,
-            context.resources.displayMetrics
-        )
 
     fun createGlowingDot(context: Context, color: Int, sizeDp: Int = 6): View =
         View(context).apply {
@@ -305,7 +295,7 @@ internal object OverlayThemeHelper {
     }
 
     /**
-     * Zone 2: Live Telemetry Ribbon Box (4 equal columns, 56dp height, gap 6dp)
+     * Zone 2: Live Telemetry Ribbon Box (4 equal columns, 58dp height, gap 6dp)
      */
     fun createRogTelemetryCell(
         context: Context,
@@ -319,7 +309,7 @@ internal object OverlayThemeHelper {
         val valueTv = TextView(context).apply {
             text = "--"
             setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             typeface = numberTypeface
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -328,7 +318,7 @@ internal object OverlayThemeHelper {
 
         val labelTv = TextView(context).apply {
             text = label.uppercase()
-            setTextColor(Color.argb(185, 198, 208, 228))
+            setTextColor(Color.argb(195, 198, 208, 228))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f)
             typeface = monoTypeface
             letterSpacing = 0.06f
@@ -360,7 +350,7 @@ internal object OverlayThemeHelper {
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     dp(context, 3)
                 ).apply {
-                    topMargin = dp(context, 4)
+                    topMargin = dp(context, 5)
                 }
             }
         } else {
@@ -370,7 +360,7 @@ internal object OverlayThemeHelper {
         val container = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(context, 8), dp(context, 6), dp(context, 8), dp(context, 6))
+            setPadding(dp(context, 9), dp(context, 7), dp(context, 9), dp(context, 7))
             background = TacticalChamferBoxDrawable(
                 context = context,
                 fillColor = COLOR_TILE_INACTIVE_BG,
@@ -383,7 +373,7 @@ internal object OverlayThemeHelper {
                 bracketStrokeDp = 1.5f,
                 bracketArmDp = 7f
             )
-            layoutParams = LinearLayout.LayoutParams(0, dp(context, 56), 1f).apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(context, 58), 1f).apply {
                 marginEnd = if (includeMarginEnd) dp(context, 6) else 0
             }
             addView(topRow)
@@ -451,7 +441,6 @@ internal object OverlayThemeHelper {
 
         when {
             isSelected && mode == PerformanceMode.PERFORMANCE -> {
-                // X-BOOST active: gradient #FF1E42 -> #990F28 (or theme accent gradient), glowing border, top accent bar
                 val startGrad = if (accentColor == Color.rgb(255, 30, 66)) COLOR_CRIMSON_PRIMARY else accentColor
                 val endGrad = if (accentColor == Color.rgb(255, 30, 66)) {
                     COLOR_CRIMSON_DARK
@@ -479,7 +468,6 @@ internal object OverlayThemeHelper {
                 labelView?.setTextColor(Color.WHITE)
             }
             isSelected -> {
-                // SAVER or BALANCED active
                 val modeAccent = if (mode == PerformanceMode.SAVER) COLOR_TEMP_GREEN else accentColor
                 button.background = TacticalChamferBoxDrawable(
                     context = context,
@@ -497,7 +485,6 @@ internal object OverlayThemeHelper {
                 labelView?.setTextColor(Color.WHITE)
             }
             else -> {
-                // Inactive mode
                 button.background = TacticalChamferBoxDrawable(
                     context = context,
                     fillColor = COLOR_TILE_INACTIVE_BG,
@@ -515,7 +502,8 @@ internal object OverlayThemeHelper {
     }
 
     /**
-     * Zone 4: Quick Controls Grid Tile (4 columns x 2 rows = 8 symmetrical tiles, height 62dp, gap 8dp)
+     * Zone 4: ROG Game Genie Circular Tactical Tool Node (matching the screenshot:
+     * circular glowing icon badge on top + clean 1-2 word label underneath).
      */
     fun createRogQuickTile(
         context: Context,
@@ -527,17 +515,21 @@ internal object OverlayThemeHelper {
         labelTypeface: Typeface,
         onClick: (View) -> Unit
     ): RogQuickTileRefs {
-        val iconView = ImageView(context).apply {
-            setImageResource(iconRes)
-            layoutParams = LinearLayout.LayoutParams(dp(context, 20), dp(context, 20)).apply {
+        val badgeView = RogCircularNodeBadgeView(
+            context = context,
+            iconRes = iconRes,
+            active = active,
+            accentColor = accentColor,
+            sizePx = dp(context, 42)
+        ).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(context, 42), dp(context, 42)).apply {
                 bottomMargin = dp(context, 5)
             }
         }
         val labelView = TextView(context).apply {
-            text = label.uppercase()
+            text = label
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
             typeface = labelTypeface
-            letterSpacing = 0.04f
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             gravity = Gravity.CENTER
@@ -545,15 +537,15 @@ internal object OverlayThemeHelper {
         val container = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(context, 4), dp(context, 6), dp(context, 4), dp(context, 6))
-            layoutParams = LinearLayout.LayoutParams(0, dp(context, 62), 1f).apply {
-                marginEnd = if (includeMarginEnd) dp(context, 8) else 0
+            setPadding(dp(context, 2), dp(context, 4), dp(context, 2), dp(context, 4))
+            layoutParams = LinearLayout.LayoutParams(0, dp(context, 70), 1f).apply {
+                marginEnd = if (includeMarginEnd) dp(context, 6) else 0
             }
-            addView(iconView)
+            addView(badgeView)
             addView(labelView)
             setOnClickListener { v -> onClick(v) }
         }
-        val refs = RogQuickTileRefs(container, iconView, labelView)
+        val refs = RogQuickTileRefs(container, badgeView, labelView)
         applyRogQuickTileStyle(
             context = context,
             refs = refs,
@@ -564,31 +556,15 @@ internal object OverlayThemeHelper {
     }
 
     fun applyRogQuickTileStyle(
-        context: Context,
+        @Suppress("UNUSED_PARAMETER") context: Context,
         refs: RogQuickTileRefs,
         active: Boolean,
         accentColor: Int
     ) {
-        // Inactive: #CC131722 fill, 1dp #26FFFFFF border
-        // Active: #2EFF1E42 (0x2E alpha of accentColor) fill, 1.2dp accentColor glowing border + L-brackets
-        val fill = if (active) withAlpha(accentColor, 0x2E) else COLOR_TILE_INACTIVE_BG
-        val border = if (active) accentColor else COLOR_TILE_INACTIVE_BORDER
-        val strokeW = if (active) 1.2f else 1.0f
-
-        refs.container.background = TacticalChamferBoxDrawable(
-            context = context,
-            fillColor = fill,
-            strokeColor = border,
-            bracketColor = if (active) accentColor else withAlpha(accentColor, 110),
-            cutDp = 8.5f,
-            otherCutDp = 3f,
-            showBrackets = active,
-            strokeWidthDp = strokeW,
-            bracketStrokeDp = 1.7f,
-            bracketArmDp = 7.5f
+        refs.badgeView.applyState(isActive = active, newAccentColor = accentColor)
+        refs.labelView.setTextColor(
+            if (active) Color.WHITE else Color.argb(205, 188, 198, 220)
         )
-        refs.iconView.setColorFilter(if (active) accentColor else Color.argb(215, 224, 232, 248))
-        refs.labelView.setTextColor(if (active) Color.WHITE else Color.argb(200, 198, 208, 228))
     }
 
     /**

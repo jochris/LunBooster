@@ -37,27 +37,13 @@ internal fun FloatingBoosterService.updateRecordingUiState(
 
     recTileRefs?.let { refs ->
         if (isRec) {
-            // Pulsing red effect on odd/even seconds + timer 00:12 label
-            val pulseAlpha = if (elapsedSeconds % 2 == 0) 0x42 else 0x24
-            refs.container.background = TacticalChamferBoxDrawable(
-                context = this,
-                fillColor = OverlayThemeHelper.withAlpha(crimsonRecord, pulseAlpha),
-                strokeColor = crimsonRecord,
-                bracketColor = crimsonRecord,
-                cutDp = 8.5f,
-                otherCutDp = 3f,
-                showBrackets = true,
-                strokeWidthDp = 1.3f,
-                bracketStrokeDp = 1.8f,
-                bracketArmDp = 7.5f
-            )
-            refs.iconView.setColorFilter(crimsonRecord)
-            refs.iconView.alpha = if (elapsedSeconds % 2 == 0) 1.0f else 0.65f
+            refs.badgeView.applyState(isActive = true, newAccentColor = crimsonRecord)
+            refs.badgeView.alpha = if (elapsedSeconds % 2 == 0) 1.0f else 0.65f
             refs.labelView.text = timeStr
             refs.labelView.setTextColor(Color.WHITE)
         } else {
-            refs.iconView.alpha = 1.0f
-            refs.labelView.text = "REC"
+            refs.badgeView.alpha = 1.0f
+            refs.labelView.text = "Record"
             OverlayThemeHelper.applyRogQuickTileStyle(
                 context = this,
                 refs = refs,
@@ -80,6 +66,21 @@ internal fun FloatingBoosterService.updateRecordingUiState(
 }
 
 internal fun FloatingBoosterService.refreshPerformanceModeButtons(accentColor: Int = currentPanelAccentColor) {
+    val crownAccent = when (selectedPerformanceMode) {
+        PerformanceMode.PERFORMANCE -> accentColor
+        PerformanceMode.BALANCED -> accentColor
+        PerformanceMode.SAVER -> OverlayThemeHelper.COLOR_TEMP_GREEN
+    }
+    cockpitRootView?.setAccentColor(crownAccent)
+    headerCrownModeView?.apply {
+        text = when (selectedPerformanceMode) {
+            PerformanceMode.PERFORMANCE -> "X-MODE"
+            PerformanceMode.BALANCED -> "BALANCED"
+            PerformanceMode.SAVER -> "SAVER MODE"
+        }
+        setShadowLayer(dp(6).toFloat(), 0f, 0f, crownAccent)
+    }
+
     saverModeBtn?.let {
         OverlayThemeHelper.applyRogModeButtonStyle(
             context = this,
@@ -152,7 +153,7 @@ internal fun FloatingBoosterService.applyRogPerformanceMode(
                             cacheCleanedMb = res.cacheCleanedMb,
                             temperatureBeforeC = res.tempBeforeC,
                             temperatureAfterC = res.tempAfterC,
-                            triggerSource = "ROG X-BOOST"
+                            triggerSource = "ROG X-MODE"
                         )
                     )
                 }
@@ -167,7 +168,7 @@ internal fun FloatingBoosterService.applyRogPerformanceMode(
                 LunBoosterWidgetProvider.requestRefreshAll(applicationContext)
                 Toast.makeText(
                     applicationContext,
-                    "X-BOOST ACTIVE • +${res.ramFreedMb} MB RAM",
+                    "X-MODE ACTIVE • +${res.ramFreedMb} MB RAM",
                     Toast.LENGTH_SHORT
                 ).show()
             }
@@ -180,8 +181,7 @@ internal fun FloatingBoosterService.applyTelemetrySnapshotToRogPanel(
     snap: TelemetrySnapshot,
     prefs: UserPreferences
 ) {
-    // Zone 1: Clock, ADB Pill, Battery %
-    headerClockView?.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+    headerClockView?.text = SimpleDateFormat("a hh:mm", Locale.US).format(Date()).uppercase()
     headerBatteryTextView?.text = "${snap.batteryPercent}%"
 
     val adbReady = (prefs.adbPaired || InternalAdbEngine.runtimeState.value.status == AdbConnectionStatus.CONNECTED_READY) &&
@@ -213,7 +213,6 @@ internal fun FloatingBoosterService.applyTelemetrySnapshotToRogPanel(
         bracketArmDp = 5f
     )
 
-    // Zone 2: Live Telemetry Ribbon (FPS, CPU, RAM, TEMP)
     val peakHz = boostEngine.getDevicePeakRefreshRateHz().coerceAtLeast(60)
     fpsCellRefs?.let { cell ->
         cell.valueText.text = "$currentMeasuredFps"
@@ -245,7 +244,6 @@ internal fun FloatingBoosterService.applyTelemetrySnapshotToRogPanel(
         cell.progressBar?.setProgress(tempFraction, tempColor)
     }
 
-    // Zone 4: Sync toggle tiles with live system states
     focusTileRefs?.let {
         OverlayThemeHelper.applyRogQuickTileStyle(
             context = this,
@@ -454,6 +452,8 @@ internal fun FloatingBoosterService.removeViews() {
     snapshotViews.forEach { detachViewSafely(it) }
     handleView = null
     panelView = null
+    cockpitRootView = null
+    headerCrownModeView = null
     headerStatusDotView = null
     headerClockView = null
     headerAdbPillContainer = null
