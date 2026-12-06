@@ -232,11 +232,15 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
             metrics.widthPixels > metrics.heightPixels
 
         val panelWidthPx = if (isLandscape) {
-            (metrics.widthPixels * 0.72f).toInt().coerceIn(dp(420), dp(540))
+            (metrics.widthPixels * 0.86f).toInt().coerceIn(dp(440), dp(640))
         } else {
-            (metrics.widthPixels * 0.90f).toInt().coerceAtMost(dp(380))
+            (metrics.widthPixels * 0.94f).toInt().coerceAtMost(dp(420))
         }
-        val maxPanelHeightPx = (metrics.heightPixels * 0.88f).toInt()
+        val maxPanelHeightPx = if (isLandscape) {
+            (metrics.heightPixels * 0.82f).toInt()
+        } else {
+            (metrics.heightPixels * 0.78f).toInt()
+        }
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -247,15 +251,22 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.CENTER
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
         }
 
         val scrimWrapper = FrameLayout(this).apply {
-            setBackgroundColor(OverlayThemeHelper.COLOR_SCRIM_BG)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(
+                    Color.TRANSPARENT,
+                    Color.argb(45, 0, 0, 0),
+                    Color.argb(165, 0, 0, 0)
+                )
+            )
+            setPadding(dp(8), dp(8), dp(8), 0)
         }
 
-        // Main ROG Game Genie Winged Cockpit Hull
+        // Bottom-docked floating tactical console (sits just above the bottom screen edge)
         val rogCockpit = RogGameGenieCockpitLayout(
             context = this,
             accentColor = accentColor
@@ -264,8 +275,10 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
             layoutParams = FrameLayout.LayoutParams(
                 panelWidthPx,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER
-            )
+                Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            ).apply {
+                bottomMargin = if (isLandscape) dp(8) else dp(12)
+            }
             elevation = dp(22).toFloat()
             isClickable = true
         }
@@ -303,9 +316,8 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
                         .start()
                     rogCockpit.animate()
                         .alpha(0f)
-                        .scaleX(0.94f)
-                        .scaleY(0.94f)
-                        .setDuration(140L)
+                        .translationY(dp(96).toFloat())
+                        .setDuration(150L)
                         .setInterpolator(DecelerateInterpolator())
                         .withEndAction {
                             detachViewSafely(scrimWrapper)
@@ -1028,19 +1040,17 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         if (animateDrop) {
             scrimWrapper.alpha = 0f
             rogCockpit.alpha = 0f
-            rogCockpit.scaleX = 0.94f
-            rogCockpit.scaleY = 0.94f
+            rogCockpit.translationY = dp(96).toFloat()
             scrimWrapper.animate()
                 .alpha(1f)
-                .setDuration(160L)
+                .setDuration(180L)
                 .setInterpolator(DecelerateInterpolator())
                 .start()
             rogCockpit.animate()
                 .alpha(1f)
-                .scaleX(1f)
-                .scaleY(1f)
-                .setDuration(160L)
-                .setInterpolator(DecelerateInterpolator())
+                .translationY(0f)
+                .setDuration(200L)
+                .setInterpolator(DecelerateInterpolator(1.6f))
                 .start()
         }
 
