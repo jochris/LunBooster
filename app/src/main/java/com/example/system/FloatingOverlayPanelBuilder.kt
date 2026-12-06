@@ -1,12 +1,14 @@
 package com.example.system
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.os.Build
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
@@ -22,7 +24,11 @@ import com.example.R
 import com.example.data.local.BoostSessionLogEntity
 import com.example.data.model.OverlaySide
 import com.example.data.model.OverlayStyle
+import com.example.data.model.PerformanceMode
 import com.example.widget.LunBoosterWidgetProvider
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -55,7 +61,7 @@ internal suspend fun FloatingBoosterService.showCollapsedHandle() {
         }
 
         val defaultX = if (prefs.overlayStyle == OverlayStyle.EDGE_SIDEBAR) 0 else dp(10)
-        val defaultY = -dp(60)
+        val defaultY = -dp(56)
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -71,21 +77,23 @@ internal suspend fun FloatingBoosterService.showCollapsedHandle() {
         }
 
         val view: View = if (prefs.overlayStyle == OverlayStyle.EDGE_SIDEBAR) {
+            // Slim ROG Game Genie Edge Handle: 5dp x 58dp glowing blade inside a 16dp edge hit target
             TacticalEdgeBladeView(
                 context = this,
                 accentColor = accentColor,
                 isLeft = isLeft,
-                widthPx = dp(13),
-                heightPx = dp(84)
+                touchWidthPx = dp(16),
+                bladeWidthPx = dp(5),
+                heightPx = dp(58)
             )
         } else {
             LinearLayout(this).apply {
                 gravity = Gravity.CENTER
-                val size = dp(50)
+                val size = dp(48)
                 layoutParams = LinearLayout.LayoutParams(size, size)
                 background = android.graphics.drawable.GradientDrawable().apply {
                     shape = android.graphics.drawable.GradientDrawable.OVAL
-                    setColor(Color.argb(238, 12, 15, 23))
+                    setColor(Color.argb(235, 10, 12, 18))
                     setStroke(dp(2), accentColor)
                 }
                 elevation = dp(8).toFloat()
@@ -98,10 +106,10 @@ internal suspend fun FloatingBoosterService.showCollapsedHandle() {
                     scaleType = ImageView.ScaleType.CENTER_CROP
                     background = android.graphics.drawable.GradientDrawable().apply {
                         shape = android.graphics.drawable.GradientDrawable.OVAL
-                        setColor(Color.argb(255, 18, 22, 32))
+                        setColor(Color.argb(255, 16, 20, 30))
                     }
                     clipToOutline = true
-                    layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
+                    layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
                     contentDescription = getString(R.string.app_name)
                 }
                 addView(icon)
@@ -139,10 +147,10 @@ internal suspend fun FloatingBoosterService.showCollapsedHandle() {
                         savedHandleX = params.x
                         savedHandleY = params.y
                     } else {
-                        val inwardSwipe = if (isLeft) dx > dp(22) else dx < -dp(22)
-                        val downwardPull = dy > dp(34) && abs(dx) > dp(10)
-                        if (inwardSwipe || downwardPull) {
+                        val inwardSwipe = if (isLeft) dx > dp(18) else dx < -dp(18)
+                        if (inwardSwipe) {
                             gestureConsumed = true
+                            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                             serviceScope.launch { showExpandedPanel(animateDrop = true) }
                             return@setOnTouchListener true
                         }
@@ -155,6 +163,7 @@ internal suspend fun FloatingBoosterService.showCollapsedHandle() {
                 MotionEvent.ACTION_UP -> {
                     if (!gestureConsumed && !moved) {
                         gestureConsumed = true
+                        v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                         serviceScope.launch { showExpandedPanel(animateDrop = true) }
                     }
                     true
@@ -173,10 +182,7 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
     overlayMutex.withLock {
         val prefs = prefsRepository.getSnapshot()
         val (accentColor, _) = paletteColors(prefs.themePalette)
-        val cyanNeon = Color.rgb(0, 229, 255)
-        val amberNeon = Color.rgb(255, 184, 48)
-        val emeraldNeon = Color.rgb(0, 245, 160)
-        val crimsonRecord = Color.rgb(255, 59, 92)
+        currentPanelAccentColor = accentColor
 
         val enabledChats = withContext(Dispatchers.IO) {
             database.quickChatAppDao().getEnabledNow()
@@ -192,9 +198,9 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
             telemetryEngine.captureSnapshot(measureNetworkPing = false)
         }
         val activeSession = boostEngine.getActiveGamingSession()
-        val resolvedGameInfo = withContext(Dispatchers.IO) {
-            if (activeSession != null && activeSession.packageName.isNotBlank()) {
-                activeSession.packageName to activeSession.gameName
+        val resolvedGameName = withContext(Dispatchers.IO) {
+            if (activeSession != null && activeSession.gameName.isNotBlank()) {
+                activeSession.gameName
             } else {
                 val fgPkg = if (boostEngine.hasUsageStatsPermission()) {
                     boostEngine.detectForegroundPackage(lookbackMs = 60_000L)
@@ -206,21 +212,9 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
                 } else {
                     null
                 }
-                if (fgProfile != null) {
-                    fgProfile.packageName to fgProfile.displayName
-                } else {
-                    val recent = database.gameProfileDao().getMostRecentProfile()
-                    if (recent != null) {
-                        recent.packageName to recent.displayName
-                    } else {
-                        null
-                    }
-                }
-            }
-        }
-        val activeGameDrawable = withContext(Dispatchers.IO) {
-            resolvedGameInfo?.first?.let { pkg ->
-                runCatching { packageManager.getApplicationIcon(pkg) }.getOrNull()
+                fgProfile?.displayName
+                    ?: database.gameProfileDao().getMostRecentProfile()?.displayName
+                    ?: getString(R.string.app_name)
             }
         }
 
@@ -235,62 +229,130 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         }
 
         val metrics = resources.displayMetrics
-        val maxConsoleWidth = metrics.widthPixels.coerceAtMost(dp(640))
+        val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
+            metrics.widthPixels > metrics.heightPixels
 
+        // Adaptive ROG Game Genie width & max height
+        val panelWidthPx = if (isLandscape) {
+            minOf((metrics.widthPixels * 0.72f).toInt(), dp(500))
+        } else {
+            minOf((metrics.widthPixels * 0.90f).toInt(), dp(360))
+        }
+        val maxPanelHeightPx = (metrics.heightPixels * 0.86f).toInt()
+
+        // Fullscreen Backdrop Scrim (#66000000) so tapping outside closes the panel with 140ms exit animation
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
             overlayType,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            x = 0
-            y = 0
+            gravity = Gravity.CENTER
         }
 
-        val outerWrapper = FrameLayout(this).apply {
-            setPadding(dp(10), dp(6), dp(10), dp(10))
+        val scrimWrapper = FrameLayout(this).apply {
+            setBackgroundColor(OverlayThemeHelper.COLOR_SCRIM_BG)
+            setPadding(dp(10), dp(10), dp(10), dp(10))
         }
 
-        val consoleRoot = TacticalTopConsoleLayout(
-            context = this,
-            accentColor = accentColor,
-            secondaryColor = cyanNeon,
-            cutPx = dp(18).toFloat()
-        ).apply {
+        // Main ROG Tactical HUD Container (chamfer 14dp top-left & bottom-right, 6dp others, 1.5dp accent border, 2dp x 14dp L-brackets)
+        val rogCardFrame = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(12), dp(14), dp(10))
-            layoutParams = FrameLayout.LayoutParams(
-                maxConsoleWidth,
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            background = TacticalChamferBoxDrawable(
+                context = this@showExpandedPanel,
+                fillColor = OverlayThemeHelper.COLOR_PANEL_BG,
+                strokeColor = accentColor,
+                bracketColor = accentColor,
+                cutDp = 14f,
+                otherCutDp = 6f,
+                showBrackets = true,
+                showTopAccentBar = true,
+                strokeWidthDp = 1.5f,
+                bracketStrokeDp = 2.0f,
+                bracketArmDp = 14f
             )
-            elevation = dp(18).toFloat()
+            layoutParams = FrameLayout.LayoutParams(
+                panelWidthPx,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            )
+            elevation = dp(20).toFloat()
+            isClickable = true
+        }
+
+        val scrollView = MaxHeightScrollView(
+            context = this,
+            maxHeightPx = maxPanelHeightPx
+        ).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        val contentColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+            )
         }
 
         var closingInProgress = false
-        val collapseImmediately: () -> Unit = {
+        val dismissPanelWithAnimation: (Boolean, (() -> Unit)?) -> Unit = { animateExit, onClosed ->
             if (!closingInProgress) {
                 closingInProgress = true
-                detachViewSafely(outerWrapper)
-                serviceScope.launch { showCollapsedHandle() }
+                panelRefreshJob?.cancel()
+                if (animateExit) {
+                    scrimWrapper.animate()
+                        .alpha(0f)
+                        .setDuration(140L)
+                        .setInterpolator(DecelerateInterpolator())
+                        .start()
+                    rogCardFrame.animate()
+                        .alpha(0f)
+                        .scaleX(0.94f)
+                        .scaleY(0.94f)
+                        .setDuration(140L)
+                        .setInterpolator(DecelerateInterpolator())
+                        .withEndAction {
+                            detachViewSafely(scrimWrapper)
+                            serviceScope.launch {
+                                showCollapsedHandle()
+                                onClosed?.invoke()
+                            }
+                        }
+                        .start()
+                } else {
+                    detachViewSafely(scrimWrapper)
+                    serviceScope.launch {
+                        showCollapsedHandle()
+                        onClosed?.invoke()
+                    }
+                }
             }
         }
 
-        outerWrapper.setOnTouchListener { _, event ->
+        scrimWrapper.setOnClickListener {
+            dismissPanelWithAnimation(true, null)
+        }
+        scrimWrapper.setOnTouchListener { _, event ->
             if (event.action == MotionEvent.ACTION_OUTSIDE) {
-                collapseImmediately()
+                dismissPanelWithAnimation(true, null)
                 true
             } else {
                 false
             }
         }
 
-        // 1. HEADER BAR
-        val header = LinearLayout(this).apply {
+        // ============================================================
+        // ZONE 1 — Header Status Strip (1 horizontal row)
+        // ============================================================
+        val headerRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
@@ -299,56 +361,35 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
             )
         }
 
-        val headerLogoView = TacticalGameIconView(
+        val statusDot = OverlayThemeHelper.createGlowingDot(
             context = this,
-            gameIconDrawable = activeGameDrawable,
-            fallbackIconRes = R.drawable.ic_lun_nav_games,
-            accentColor = accentColor,
-            sizePx = dp(36)
+            color = if (captureEngine.isRecording.value) OverlayThemeHelper.COLOR_CRIMSON_PRIMARY else accentColor,
+            sizeDp = 6
         ).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36)).apply {
-                marginEnd = dp(10)
+            layoutParams = LinearLayout.LayoutParams(dp(6), dp(6)).apply {
+                marginEnd = dp(7)
             }
-            contentDescription = resolvedGameInfo?.second ?: getString(R.string.app_name)
         }
+        headerStatusDotView = statusDot
 
-        val titleColumn = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-
-        val title = TextView(this).apply {
-            text = getString(R.string.app_name).uppercase()
+        val gameTitleView = TextView(this).apply {
+            text = resolvedGameName.uppercase()
             setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
-            typeface = axgcDisplayTypeface
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            typeface = oxaniumTypeface
             letterSpacing = 0.05f
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(6)
+            }
         }
-        titleColumn.addView(title)
 
-        val subtitleText = if (!resolvedGameInfo?.second.isNullOrBlank()) {
-            resolvedGameInfo!!.second.uppercase()
-        } else {
-            getString(R.string.floating_panel_title).uppercase()
-        }
-        val subtitle = TextView(this).apply {
-            text = subtitleText
-            setTextColor(Color.rgb(164, 176, 204))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
-            typeface = axgcTechTypeface
-            letterSpacing = 0.04f
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-        }
-        titleColumn.addView(subtitle)
-
-        val liveBadge = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(9), dp(5), dp(9), dp(5))
+        val clockView = TextView(this).apply {
+            text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+            setTextColor(Color.argb(200, 198, 208, 228))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+            typeface = monoTypeface
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -356,63 +397,360 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
                 marginEnd = dp(8)
             }
         }
-        val badgeDot = OverlayThemeHelper.createSquareDot(this, emeraldNeon, sizeDp = 6).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(6), dp(6)).apply {
-                marginEnd = dp(5)
+        headerClockView = clockView
+
+        // ADB Status Pill (ADB ON green #22C55E / ADB OFF dimmed)
+        val adbPill = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(7), dp(3), dp(7), dp(3))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                marginEnd = dp(8)
+            }
+            setOnClickListener { v ->
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                serviceScope.launch {
+                    val curPrefs = prefsRepository.getSnapshot()
+                    if (curPrefs.adbPaired && curPrefs.adbEngineEnabled) {
+                        val res = InternalAdbEngine.executeOnDemandOptimization(
+                            context = applicationContext,
+                            prefs = curPrefs,
+                            targetGamePackages = listOfNotNull(activeSession?.packageName),
+                            forceRunEvenIfDisabled = false
+                        )
+                        if (res.executed && res.summaryText.isNotBlank()) {
+                            Toast.makeText(applicationContext, res.summaryText, Toast.LENGTH_SHORT).show()
+                        }
+                        updatePanelTelemetry()
+                    } else {
+                        Toast.makeText(
+                            applicationContext,
+                            getString(R.string.adb_modules_locked_notice),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
             }
         }
-        val badgeLabel = TextView(this).apply {
-            text = "ACTIVE"
-            setTextColor(emeraldNeon)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f)
-            typeface = axgcTechTypeface
-            letterSpacing = 0.06f
+        val adbDot = OverlayThemeHelper.createGlowingDot(this, OverlayThemeHelper.COLOR_ADB_ON, sizeDp = 5).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(5), dp(5)).apply {
+                marginEnd = dp(4)
+            }
         }
-        liveBadge.addView(badgeDot)
-        liveBadge.addView(badgeLabel)
-        liveBadgeContainerView = liveBadge
-        liveBadgeDotView = badgeDot
-        liveBadgeLabelView = badgeLabel
+        val adbLabel = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f)
+            typeface = monoTypeface
+            letterSpacing = 0.04f
+            maxLines = 1
+        }
+        adbPill.addView(adbDot)
+        adbPill.addView(adbLabel)
+        headerAdbPillContainer = adbPill
+        headerAdbDotView = adbDot
+        headerAdbLabelView = adbLabel
 
-        val collapseBtn = makeTacticalIconButton("✕", accentColor, collapseImmediately)
+        // Battery Icon & Percentage
+        val batteryBox = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                marginEnd = dp(8)
+            }
+        }
+        val batteryIcon = ImageView(this).apply {
+            setImageResource(R.drawable.ic_lun_battery_health)
+            setColorFilter(Color.argb(215, 198, 212, 236))
+            layoutParams = LinearLayout.LayoutParams(dp(13), dp(13)).apply {
+                marginEnd = dp(3)
+            }
+        }
+        val batteryText = TextView(this).apply {
+            text = "${initialSnapshot.batteryPercent}%"
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+            typeface = monoTypeface
+            maxLines = 1
+        }
+        headerBatteryTextView = batteryText
+        batteryBox.addView(batteryIcon)
+        batteryBox.addView(batteryText)
 
-        header.addView(headerLogoView)
-        header.addView(titleColumn)
-        header.addView(liveBadge)
-        header.addView(collapseBtn)
-        consoleRoot.addView(header)
+        // Small chamfered close button (X)
+        val closeBtn = OverlayThemeHelper.createRogCloseButton(
+            context = this,
+            accentColor = accentColor,
+            displayTypeface = orbitronTypeface
+        ) {
+            dismissPanelWithAnimation(true, null)
+        }
 
-        // 2. 4-COLUMN TELEMETRY MATRIX (CHAMFERED MECHA BOXES)
-        val statsRow = LinearLayout(this).apply {
+        headerRow.addView(statusDot)
+        headerRow.addView(gameTitleView)
+        headerRow.addView(clockView)
+        headerRow.addView(adbPill)
+        headerRow.addView(batteryBox)
+        headerRow.addView(closeBtn)
+        contentColumn.addView(headerRow)
+
+        // ============================================================
+        // ZONE 2 — Live Telemetry Ribbon (4 equal columns, gap 6dp, height 56dp)
+        // ============================================================
+        val telemetryRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(10) }
         }
-        val fpsCard = createMetricBox("FPS", cyanNeon, includeMarginEnd = true)
-        val ramCard = createMetricBox(getString(R.string.widget_ram).uppercase(), accentColor, includeMarginEnd = true)
-        val tempCard = createMetricBox(getString(R.string.widget_temp).uppercase(), amberNeon, includeMarginEnd = true)
-        val pingCard = createMetricBox(getString(R.string.badge_ping).uppercase(), emeraldNeon, includeMarginEnd = false)
 
-        fpsCard.second.text = "$currentMeasuredFps"
-        ramCard.second.text = String.format("%.1f%%", initialSnapshot.ramPercentExact)
-        tempCard.second.text = String.format("%.1f°C", initialSnapshot.temperatureCelsius)
-        pingCard.second.text = initialSnapshot.pingMs?.let { "${it}ms" } ?: "--"
+        val fpsCell = OverlayThemeHelper.createRogTelemetryCell(
+            context = this,
+            label = "FPS",
+            accentColor = accentColor,
+            includeProgressBar = true,
+            includeMarginEnd = true,
+            numberTypeface = orbitronTypeface,
+            monoTypeface = monoTypeface
+        )
+        val cpuCell = OverlayThemeHelper.createRogTelemetryCell(
+            context = this,
+            label = "CPU",
+            accentColor = Color.rgb(0, 229, 255),
+            includeProgressBar = true,
+            includeMarginEnd = true,
+            numberTypeface = orbitronTypeface,
+            monoTypeface = monoTypeface
+        )
+        val ramCell = OverlayThemeHelper.createRogTelemetryCell(
+            context = this,
+            label = "RAM",
+            accentColor = accentColor,
+            includeProgressBar = true,
+            includeMarginEnd = true,
+            numberTypeface = orbitronTypeface,
+            monoTypeface = monoTypeface
+        )
+        val initialTempColor = OverlayThemeHelper.dynamicTempColor(initialSnapshot.temperatureCelsius)
+        val tempCell = OverlayThemeHelper.createRogTelemetryCell(
+            context = this,
+            label = "TEMP",
+            accentColor = initialTempColor,
+            includeProgressBar = true,
+            includeMarginEnd = false,
+            numberTypeface = orbitronTypeface,
+            monoTypeface = monoTypeface
+        )
 
-        fpsStatView = fpsCard.second
-        ramStatView = ramCard.second
-        tempStatView = tempCard.second
-        pingStatView = pingCard.second
+        fpsCellRefs = fpsCell
+        cpuCellRefs = cpuCell
+        ramCellRefs = ramCell
+        tempCellRefs = tempCell
 
-        statsRow.addView(fpsCard.first)
-        statsRow.addView(ramCard.first)
-        statsRow.addView(tempCard.first)
-        statsRow.addView(pingCard.first)
-        consoleRoot.addView(statsRow)
+        telemetryRow.addView(fpsCell.container)
+        telemetryRow.addView(cpuCell.container)
+        telemetryRow.addView(ramCell.container)
+        telemetryRow.addView(tempCell.container)
+        contentColumn.addView(telemetryRow)
 
-        // 3A. PRIMARY SYSTEM ACTIONS ROW (OPTIMALKAN & MODE FOKUS)
-        val actionsRow = LinearLayout(this).apply {
+        // ============================================================
+        // ZONE 3 — Performance Mode Selector (SAVER / BALANCED / X-BOOST)
+        // ============================================================
+        val modeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(10) }
+        }
+
+        val onSelectMode: (View, PerformanceMode) -> Unit = { clickedView, mode ->
+            clickedView.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            applyRogPerformanceMode(mode, accentColor)
+        }
+
+        val saverBtn = OverlayThemeHelper.createRogModeButton(
+            context = this,
+            title = "SAVER",
+            mode = PerformanceMode.SAVER,
+            includeMarginEnd = true,
+            displayTypeface = orbitronTypeface
+        ) { v -> onSelectMode(v, PerformanceMode.SAVER) }
+
+        val balancedBtn = OverlayThemeHelper.createRogModeButton(
+            context = this,
+            title = "BALANCED",
+            mode = PerformanceMode.BALANCED,
+            includeMarginEnd = true,
+            displayTypeface = orbitronTypeface
+        ) { v -> onSelectMode(v, PerformanceMode.BALANCED) }
+
+        val xBoostBtn = OverlayThemeHelper.createRogModeButton(
+            context = this,
+            title = "X-BOOST",
+            mode = PerformanceMode.PERFORMANCE,
+            includeMarginEnd = false,
+            displayTypeface = orbitronTypeface
+        ) { v -> onSelectMode(v, PerformanceMode.PERFORMANCE) }
+
+        saverModeBtn = saverBtn
+        balancedModeBtn = balancedBtn
+        xBoostModeBtn = xBoostBtn
+
+        refreshPerformanceModeButtons(accentColor)
+
+        modeRow.addView(saverBtn)
+        modeRow.addView(balancedBtn)
+        modeRow.addView(xBoostBtn)
+        contentColumn.addView(modeRow)
+
+        // ============================================================
+        // ZONE 4 — Quick Controls Grid (4 columns x 2 rows = 8 tiles, gap 8dp, height 62dp)
+        // ============================================================
+        val gridRow1 = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(10) }
+        }
+
+        // Row 1 Tile 1: BOOST (RAM clean + flash effect on press)
+        lateinit var boostRefs: RogQuickTileRefs
+        boostRefs = OverlayThemeHelper.createRogQuickTile(
+            context = this,
+            label = "BOOST",
+            iconRes = R.drawable.ic_lun_boost_rocket,
+            active = false,
+            accentColor = accentColor,
+            includeMarginEnd = true,
+            labelTypeface = sansTypeface
+        ) { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            // Flash active state on press
+            OverlayThemeHelper.applyRogQuickTileStyle(this, boostRefs, active = true, accentColor = accentColor)
+            serviceScope.launch {
+                val targetFps = if (selectedPerformanceMode == PerformanceMode.PERFORMANCE) {
+                    boostEngine.getDevicePeakRefreshRateHz()
+                } else {
+                    60
+                }
+                val result = boostEngine.performBoost(cleanCache = true, targetFps = targetFps)
+                withContext(Dispatchers.IO) {
+                    database.boostSessionLogDao().insertLog(
+                        BoostSessionLogEntity(
+                            ramFreedMb = result.ramFreedMb,
+                            cacheCleanedMb = result.cacheCleanedMb,
+                            temperatureBeforeC = result.tempBeforeC,
+                            temperatureAfterC = result.tempAfterC,
+                            triggerSource = "ROG Overlay"
+                        )
+                    )
+                }
+                LunBoosterWidgetProvider.requestRefreshAll(applicationContext)
+                Toast.makeText(
+                    applicationContext,
+                    getString(R.string.overlay_boost_done, result.ramFreedMb),
+                    Toast.LENGTH_SHORT
+                ).show()
+                updatePanelTelemetry()
+                delay(280)
+                boostTileRefs?.let {
+                    OverlayThemeHelper.applyRogQuickTileStyle(
+                        this@showExpandedPanel,
+                        it,
+                        active = false,
+                        accentColor = accentColor
+                    )
+                }
+            }
+        }
+        boostTileRefs = boostRefs
+
+        // Row 1 Tile 2: FOCUS (DND toggle)
+        lateinit var focusRefs: RogQuickTileRefs
+        focusRefs = OverlayThemeHelper.createRogQuickTile(
+            context = this,
+            label = "FOCUS",
+            iconRes = R.drawable.ic_lun_focus_shield,
+            active = boostEngine.isFocusModeActive(),
+            accentColor = accentColor,
+            includeMarginEnd = true,
+            labelTypeface = sansTypeface
+        ) { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            if (!boostEngine.hasDndPermission()) {
+                boostEngine.openDndSettings()
+            } else {
+                boostEngine.setFocusMode(!boostEngine.isFocusModeActive())
+                updateFocusButtonStyle(accentColor, accentColor)
+            }
+        }
+        focusTileRefs = focusRefs
+
+        // Row 1 Tile 3: BRIGHT (Brightness Lock toggle)
+        lateinit var brightRefs: RogQuickTileRefs
+        brightRefs = OverlayThemeHelper.createRogQuickTile(
+            context = this,
+            label = "BRIGHT",
+            iconRes = R.drawable.ic_lun_brightness_lock,
+            active = boostEngine.isBrightnessLocked(),
+            accentColor = accentColor,
+            includeMarginEnd = true,
+            labelTypeface = sansTypeface
+        ) { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            if (!boostEngine.hasWriteSettingsPermission()) {
+                boostEngine.openWriteSettingsPermissionSettings()
+            } else {
+                val targetState = !boostEngine.isBrightnessLocked()
+                boostEngine.setBrightnessLock(targetState, 82)
+                val nowLocked = boostEngine.isBrightnessLocked()
+                OverlayThemeHelper.applyRogQuickTileStyle(this, brightRefs, active = nowLocked, accentColor = accentColor)
+                Toast.makeText(
+                    applicationContext,
+                    if (nowLocked) getString(R.string.brightness_locked_toast, 82)
+                    else getString(R.string.brightness_unlocked_toast),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+        brightTileRefs = brightRefs
+
+        // Row 1 Tile 4: HUD (Mini HUD toggle)
+        var hudActive = prefs.miniHudEnabled
+        lateinit var hudRefs: RogQuickTileRefs
+        hudRefs = OverlayThemeHelper.createRogQuickTile(
+            context = this,
+            label = "HUD",
+            iconRes = R.drawable.ic_lun_mini_hud,
+            active = hudActive,
+            accentColor = accentColor,
+            includeMarginEnd = false,
+            labelTypeface = sansTypeface
+        ) { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            hudActive = !hudActive
+            OverlayThemeHelper.applyRogQuickTileStyle(this, hudRefs, active = hudActive, accentColor = accentColor)
+            serviceScope.launch {
+                prefsRepository.setMiniHudEnabled(hudActive)
+                syncAuxiliaryOverlays(prefsRepository.getSnapshot())
+            }
+        }
+        hudTileRefs = hudRefs
+
+        gridRow1.addView(boostRefs.container)
+        gridRow1.addView(focusRefs.container)
+        gridRow1.addView(brightRefs.container)
+        gridRow1.addView(hudRefs.container)
+        contentColumn.addView(gridRow1)
+
+        val gridRow2 = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -420,160 +758,63 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
             ).apply { topMargin = dp(8) }
         }
 
-        val boostBtn = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(dp(10), 0, dp(10), 0)
-            background = TacticalChamferBoxDrawable(
-                context = this@showExpandedPanel,
-                fillColor = accentColor,
-                endFillColor = Color.argb(
-                    255,
-                    (Color.red(accentColor) * 0.72f).toInt(),
-                    (Color.green(accentColor) * 0.72f).toInt(),
-                    (Color.blue(accentColor) * 0.85f).toInt()
-                ),
-                strokeColor = Color.argb(180, 255, 255, 255),
-                bracketColor = Color.WHITE,
-                cutDp = 9f,
-                showBrackets = true
-            )
-            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f)
-            val icon = ImageView(context).apply {
-                setImageResource(R.drawable.ic_lun_boost_rocket)
-                setColorFilter(Color.WHITE)
-                layoutParams = LinearLayout.LayoutParams(dp(15), dp(15)).apply {
-                    marginEnd = dp(6)
-                }
-            }
-            val label = TextView(context).apply {
-                text = getString(R.string.widget_boost_btn).uppercase()
-                setTextColor(Color.WHITE)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                typeface = axgcDisplayTypeface
-                letterSpacing = 0.05f
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-            }
-            addView(icon)
-            addView(label)
-            setOnClickListener {
-                serviceScope.launch {
-                    val result = boostEngine.performBoost(cleanCache = true)
-                    withContext(Dispatchers.IO) {
-                        database.boostSessionLogDao().insertLog(
-                            BoostSessionLogEntity(
-                                ramFreedMb = result.ramFreedMb,
-                                cacheCleanedMb = result.cacheCleanedMb,
-                                temperatureBeforeC = result.tempBeforeC,
-                                temperatureAfterC = result.tempAfterC,
-                                triggerSource = "Overlay"
-                            )
-                        )
-                    }
-                    LunBoosterWidgetProvider.requestRefreshAll(applicationContext)
-                    Toast.makeText(
-                        applicationContext,
-                        getString(R.string.overlay_boost_done, result.ramFreedMb),
-                        Toast.LENGTH_SHORT
-                    ).show()
-                    updatePanelTelemetry()
-                }
+        // Row 2 Tile 1: AIM (Crosshair toggle)
+        var aimActive = prefs.crosshairEnabled
+        lateinit var aimRefs: RogQuickTileRefs
+        aimRefs = OverlayThemeHelper.createRogQuickTile(
+            context = this,
+            label = "AIM",
+            iconRes = R.drawable.ic_lun_crosshair,
+            active = aimActive,
+            accentColor = accentColor,
+            includeMarginEnd = true,
+            labelTypeface = sansTypeface
+        ) { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            aimActive = !aimActive
+            OverlayThemeHelper.applyRogQuickTileStyle(this, aimRefs, active = aimActive, accentColor = accentColor)
+            serviceScope.launch {
+                prefsRepository.setCrosshairEnabled(aimActive)
+                syncAuxiliaryOverlays(prefsRepository.getSnapshot())
             }
         }
+        aimTileRefs = aimRefs
 
-        val focusContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), 0, dp(10), 0)
-            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply {
-                marginStart = dp(6)
-            }
-            setOnClickListener {
-                if (!boostEngine.hasDndPermission()) {
-                    boostEngine.openDndSettings()
-                } else {
-                    boostEngine.setFocusMode(!boostEngine.isFocusModeActive())
-                    updateFocusButtonStyle(cyanNeon, accentColor)
-                }
-            }
-        }
-        val focusIcon = ImageView(this).apply {
-            setImageResource(R.drawable.ic_lun_focus_shield)
-            layoutParams = LinearLayout.LayoutParams(dp(15), dp(15)).apply {
-                marginEnd = dp(6)
-            }
-        }
-        val focusText = TextView(this).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
-            typeface = axgcUiTypeface
-            letterSpacing = 0.03f
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        val focusDot = View(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(6), dp(6)).apply {
-                marginStart = dp(6)
-            }
-        }
-        focusContainer.addView(focusIcon)
-        focusContainer.addView(focusText)
-        focusContainer.addView(focusDot)
-
-        focusButtonContainer = focusContainer
-        focusButtonIcon = focusIcon
-        focusButtonText = focusText
-        focusStatusDot = focusDot
-        updateFocusButtonStyle(cyanNeon, accentColor)
-
-        actionsRow.addView(boostBtn)
-        actionsRow.addView(focusContainer)
-        consoleRoot.addView(actionsRow)
-
-        // 3B. IN-GAME MEDIA CAPTURE ROW (1-TAP SCREENSHOT & SCREEN RECORDER)
-        val captureRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(6) }
-        }
-
-        val screenshotBtn = createIconActionButton(
-            label = getString(R.string.overlay_screenshot_btn),
+        // Row 2 Tile 2: SHOT (Screenshot via OverlayMediaCaptureEngine)
+        val shotRefs = OverlayThemeHelper.createRogQuickTile(
+            context = this,
+            label = "SHOT",
             iconRes = R.drawable.ic_lun_screenshot,
-            textColor = Color.WHITE,
-            iconTint = cyanNeon,
-            bgColor = Color.argb(235, 18, 24, 38),
-            strokeColor = Color.argb(130, 0, 229, 255),
-            heightDp = 38,
-            weight = 1f,
-            marginStartDp = 0,
-            textSizeSp = 10.5f,
-            iconSizeDp = 15,
-            cutDp = 8.5f,
-            showLeftRail = true
-        ) {
-            collapseImmediately()
-            ScreenCapturePermissionActivity.launch(
-                applicationContext,
-                ScreenCapturePermissionActivity.MODE_SCREENSHOT
-            )
-        }
-
-        val recContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), 0, dp(10), 0)
-            layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply {
-                marginStart = dp(6)
+            active = false,
+            accentColor = accentColor,
+            includeMarginEnd = true,
+            labelTypeface = sansTypeface
+        ) { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            dismissPanelWithAnimation(false) {
+                ScreenCapturePermissionActivity.launch(
+                    applicationContext,
+                    ScreenCapturePermissionActivity.MODE_SCREENSHOT
+                )
             }
-            setOnClickListener {
-                if (captureEngine.isRecording.value) {
-                    handleStopRecordingAction()
-                } else {
-                    collapseImmediately()
+        }
+        shotTileRefs = shotRefs
+
+        // Row 2 Tile 3: REC (Screen Record toggle — pulsing red icon + timer 00:12 when recording)
+        val recRefs = OverlayThemeHelper.createRogQuickTile(
+            context = this,
+            label = "REC",
+            iconRes = R.drawable.ic_lun_screen_record,
+            active = captureEngine.isRecording.value,
+            accentColor = OverlayThemeHelper.COLOR_CRIMSON_PRIMARY,
+            includeMarginEnd = true,
+            labelTypeface = monoTypeface
+        ) { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            if (captureEngine.isRecording.value) {
+                handleStopRecordingAction()
+            } else {
+                dismissPanelWithAnimation(false) {
                     ScreenCapturePermissionActivity.launch(
                         applicationContext,
                         ScreenCapturePermissionActivity.MODE_RECORD
@@ -581,366 +822,239 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
                 }
             }
         }
-        val recIcon = ImageView(this).apply {
-            setImageResource(R.drawable.ic_lun_screen_record)
-            layoutParams = LinearLayout.LayoutParams(dp(15), dp(15)).apply {
-                marginEnd = dp(6)
-            }
-        }
-        val recText = TextView(this).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
-            typeface = axgcUiTypeface
-            letterSpacing = 0.03f
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        val recDot = View(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(6), dp(6)).apply {
-                marginStart = dp(6)
-            }
-        }
-        recContainer.addView(recIcon)
-        recContainer.addView(recText)
-        recContainer.addView(recDot)
+        recTileRefs = recRefs
 
-        recordButtonContainer = recContainer
-        recordButtonIcon = recIcon
-        recordButtonText = recText
-        recordStatusDot = recDot
-        updateRecordingUiState(captureEngine.recordingElapsedSeconds.value, crimsonRecord, accentColor, emeraldNeon)
-
-        captureRow.addView(screenshotBtn)
-        captureRow.addView(recContainer)
-        consoleRoot.addView(captureRow)
-
-        // 4. 3-COLUMN TACTICAL TOOL TOGGLES (HUD FPS, BIDIK, CERAH)
-        val toolsRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(6) }
-        }
-
-        var hudActive = prefs.miniHudEnabled
-        lateinit var hudTileRef: LinearLayout
-        hudTileRef = createToolToggleTile(
-            label = getString(R.string.mini_hud_short),
-            iconRes = R.drawable.ic_lun_mini_hud,
-            active = hudActive,
-            activeColor = cyanNeon,
+        // Row 2 Tile 4: CHAT (expand/scroll to Zone 5 Quick-Chat / Freeform bar)
+        lateinit var chatRefs: RogQuickTileRefs
+        chatRefs = OverlayThemeHelper.createRogQuickTile(
+            context = this,
+            label = "CHAT",
+            iconRes = R.drawable.ic_lun_chat_bubbles,
+            active = chatSectionVisible,
             accentColor = accentColor,
-            marginStartDp = 0
-        ) {
-            hudActive = !hudActive
-            OverlayThemeHelper.applyToolToggleTileStyle(
-                context = this@showExpandedPanel,
-                tile = hudTileRef,
-                active = hudActive,
-                activeColor = cyanNeon,
+            includeMarginEnd = false,
+            labelTypeface = sansTypeface
+        ) { v ->
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            chatSectionVisible = !chatSectionVisible
+            chatFooterContainer?.visibility = if (chatSectionVisible) View.VISIBLE else View.GONE
+            OverlayThemeHelper.applyRogQuickTileStyle(
+                this,
+                chatRefs,
+                active = chatSectionVisible,
                 accentColor = accentColor
             )
-            serviceScope.launch {
-                prefsRepository.setMiniHudEnabled(hudActive)
-                syncAuxiliaryOverlays(prefsRepository.getSnapshot())
+            if (chatSectionVisible) {
+                scrollView.post {
+                    scrollView.fullScroll(View.FOCUS_DOWN)
+                }
             }
         }
+        chatTileRefs = chatRefs
 
-        var crosshairActive = prefs.crosshairEnabled
-        lateinit var crosshairTileRef: LinearLayout
-        crosshairTileRef = createToolToggleTile(
-            label = getString(R.string.crosshair_short),
-            iconRes = R.drawable.ic_lun_crosshair,
-            active = crosshairActive,
-            activeColor = cyanNeon,
-            accentColor = accentColor,
-            marginStartDp = 6
-        ) {
-            crosshairActive = !crosshairActive
-            OverlayThemeHelper.applyToolToggleTileStyle(
-                context = this@showExpandedPanel,
-                tile = crosshairTileRef,
-                active = crosshairActive,
-                activeColor = cyanNeon,
-                accentColor = accentColor
-            )
-            serviceScope.launch {
-                prefsRepository.setCrosshairEnabled(crosshairActive)
-                syncAuxiliaryOverlays(prefsRepository.getSnapshot())
-            }
-        }
+        gridRow2.addView(aimRefs.container)
+        gridRow2.addView(shotRefs.container)
+        gridRow2.addView(recRefs.container)
+        gridRow2.addView(chatRefs.container)
+        contentColumn.addView(gridRow2)
 
-        var brightLocked = boostEngine.isBrightnessLocked()
-        lateinit var brightTileRef: LinearLayout
-        brightTileRef = createToolToggleTile(
-            label = getString(R.string.brightness_lock_short),
-            iconRes = R.drawable.ic_lun_brightness_lock,
-            active = brightLocked,
-            activeColor = amberNeon,
-            accentColor = accentColor,
-            marginStartDp = 6
-        ) {
-            if (!boostEngine.hasWriteSettingsPermission()) {
-                boostEngine.openWriteSettingsPermissionSettings()
-            } else {
-                val targetState = !boostEngine.isBrightnessLocked()
-                boostEngine.setBrightnessLock(targetState, 80)
-                brightLocked = boostEngine.isBrightnessLocked()
-                OverlayThemeHelper.applyToolToggleTileStyle(
-                    context = this@showExpandedPanel,
-                    tile = brightTileRef,
-                    active = brightLocked,
-                    activeColor = amberNeon,
-                    accentColor = accentColor
-                )
-                Toast.makeText(
-                    applicationContext,
-                    if (brightLocked) getString(R.string.brightness_locked_toast, 80)
-                    else getString(R.string.brightness_unlocked_toast),
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-        }
-
-        toolsRow.addView(hudTileRef)
-        toolsRow.addView(crosshairTileRef)
-        toolsRow.addView(brightTileRef)
-        consoleRoot.addView(toolsRow)
-
-        // 5. QUICK CHAT DOCK (CHAMFERED MECHA CHIPS)
-        val chatHeaderRow = LinearLayout(this).apply {
+        // ============================================================
+        // ZONE 5 — Quick-Chat / Freeform Footer Bar (1 horizontal scrollable row + compact APP button)
+        // ============================================================
+        val footerBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            visibility = if (chatSectionVisible) View.VISIBLE else View.GONE
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(10) }
         }
-        val chatAccentSquare = OverlayThemeHelper.createSquareDot(this, accentColor, sizeDp = 6).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(6), dp(6)).apply {
-                marginEnd = dp(6)
+        chatFooterContainer = footerBar
+
+        val chatScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(8)
             }
         }
-        val chatLabel = TextView(this).apply {
-            text = getString(R.string.overlay_quick_chat_label).uppercase()
-            setTextColor(Color.rgb(190, 200, 222))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
-            typeface = axgcTechTypeface
-            letterSpacing = 0.07f
-        }
-        chatHeaderRow.addView(chatAccentSquare)
-        chatHeaderRow.addView(chatLabel)
-        consoleRoot.addView(chatHeaderRow)
+        chatHorizontalScroll = chatScroll
 
-        if (enabledChats.isEmpty()) {
-            val hint = TextView(this).apply {
-                text = getString(R.string.overlay_no_chat_apps)
-                setTextColor(Color.rgb(148, 156, 178))
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
-                typeface = axgcUiTypeface
-                setPadding(0, dp(4), 0, dp(2))
-            }
-            consoleRoot.addView(hint)
-        } else {
-            val scrollView = HorizontalScrollView(this).apply {
-                isHorizontalScrollBarEnabled = false
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = dp(6) }
-            }
-            val chatRow = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-            }
-            enabledChats.forEachIndexed { index, chatApp ->
-                val isLast = index == enabledChats.lastIndex
-                val item = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(10), dp(6), dp(11), dp(6))
-                    background = TacticalChamferBoxDrawable(
-                        context = this@showExpandedPanel,
-                        fillColor = Color.argb(235, 18, 23, 36),
-                        strokeColor = Color.argb(78, 160, 176, 210),
-                        bracketColor = accentColor,
-                        cutDp = 7f,
-                        showBrackets = true
-                    )
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply {
-                        marginEnd = if (isLast) 0 else dp(6)
-                    }
-
-                    val iconView = ImageView(context).apply {
-                        layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply {
-                            marginEnd = dp(7)
-                        }
-                        val appIcon = chatIcons[chatApp.packageName]
-                        if (appIcon != null) {
-                            setImageDrawable(appIcon)
-                        } else {
-                            setImageResource(R.drawable.ic_lun_bolt)
-                            setColorFilter(accentColor)
-                        }
-                        contentDescription = chatApp.label
-                    }
-                    val nameView = TextView(context).apply {
-                        text = chatApp.label
-                        maxLines = 1
-                        ellipsize = TextUtils.TruncateAt.END
-                        setTextColor(Color.rgb(238, 241, 248))
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
-                        typeface = axgcUiTypeface
-                    }
-                    addView(iconView)
-                    addView(nameView)
-
-                    setOnClickListener {
-                        boostEngine.launchAppInFloatingOrQuickSwitch(
-                            packageName = chatApp.packageName,
-                            preferFreeform = chatApp.preferFreeformWindow
-                        )
-                        if (!boostEngine.supportsFreeformWindows() && !shownFreeformHint) {
-                            shownFreeformHint = true
-                            Toast.makeText(
-                                applicationContext,
-                                getString(R.string.overlay_freeform_hint_toast),
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
-                        collapseImmediately()
-                    }
-                }
-                chatRow.addView(item)
-            }
-            scrollView.addView(chatRow)
-            consoleRoot.addView(scrollView)
-        }
-
-        // 6. FOOTER SYSTEM ROW (BALIK NORMAL & BUKA APP)
-        val footerRow = LinearLayout(this).apply {
+        val chatIconsRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(8) }
         }
 
-        val restoreBtn = createIconActionButton(
-            label = getString(R.string.restore_normal_button),
-            iconRes = R.drawable.ic_lun_restore_normal,
-            textColor = emeraldNeon,
-            iconTint = emeraldNeon,
-            bgColor = Color.argb(32, 0, 245, 160),
-            strokeColor = Color.argb(125, 0, 245, 160),
-            heightDp = 34,
-            weight = 1f,
-            marginStartDp = 0,
-            textSizeSp = 10f,
-            iconSizeDp = 13,
-            cutDp = 7.5f
-        ) {
-            if (captureEngine.isRecording.value) {
-                captureEngine.stopRecording()
+        if (enabledChats.isEmpty()) {
+            val emptyHint = TextView(this).apply {
+                text = getString(R.string.overlay_no_chat_apps)
+                setTextColor(Color.argb(175, 180, 192, 216))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
+                typeface = sansTypeface
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(dp(4), dp(8), dp(4), dp(8))
             }
-            detachViewSafely(outerWrapper)
-            boostEngine.restoreNormalMode(stopOverlay = false)
-            Toast.makeText(
-                applicationContext,
-                getString(R.string.restore_normal_done),
-                Toast.LENGTH_SHORT
-            ).show()
-            stopOverlayAndSelf()
-        }
-
-        val openAppBtn = createIconActionButton(
-            label = getString(R.string.overlay_open_app),
-            iconRes = R.drawable.ic_lun_nav_dashboard,
-            textColor = Color.rgb(228, 234, 246),
-            iconTint = cyanNeon,
-            bgColor = Color.argb(235, 18, 23, 36),
-            strokeColor = Color.argb(95, 148, 165, 200),
-            heightDp = 34,
-            weight = 1f,
-            marginStartDp = 6,
-            textSizeSp = 10f,
-            iconSizeDp = 13,
-            cutDp = 7.5f
-        ) {
-            boostEngine.markOutsideActiveGame(true)
-            startActivity(
-                Intent(applicationContext, MainActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                }
-            )
-            collapseImmediately()
-        }
-
-        footerRow.addView(restoreBtn)
-        footerRow.addView(openAppBtn)
-        consoleRoot.addView(footerRow)
-
-        val bottomGripBar = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(0, dp(9), 0, dp(2))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-            val pill = View(context).apply {
-                layoutParams = LinearLayout.LayoutParams(dp(54), dp(4))
-                background = TacticalChamferBoxDrawable(
-                    context = this@showExpandedPanel,
-                    fillColor = Color.argb(215, 0, 229, 255),
-                    strokeColor = cyanNeon,
-                    cutDp = 2f,
-                    showBrackets = false,
-                    strokeWidthDp = 0.5f
-                )
-            }
-            addView(pill)
-        }
-
-        var swipeStartY = 0f
-        consoleRoot.setOnTouchListener { _, ev ->
-            when (ev.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    swipeStartY = ev.rawY
-                    false
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    if (ev.rawY - swipeStartY < -dp(32)) {
-                        collapseImmediately()
-                        true
-                    } else {
-                        false
+            chatIconsRow.addView(emptyHint)
+        } else {
+            enabledChats.forEachIndexed { index, chatApp ->
+                val isLast = index == enabledChats.lastIndex
+                val box = OverlayThemeHelper.createRogChatIconBox(
+                    context = this,
+                    appDrawable = chatIcons[chatApp.packageName],
+                    appLabel = chatApp.label,
+                    accentColor = accentColor,
+                    includeMarginEnd = !isLast
+                ) {
+                    boostEngine.launchAppInFloatingOrQuickSwitch(
+                        packageName = chatApp.packageName,
+                        preferFreeform = chatApp.preferFreeformWindow
+                    )
+                    if (!boostEngine.supportsFreeformWindows() && !shownFreeformHint) {
+                        shownFreeformHint = true
+                        Toast.makeText(
+                            applicationContext,
+                            getString(R.string.overlay_freeform_hint_toast),
+                            Toast.LENGTH_LONG
+                        ).show()
                     }
+                    dismissPanelWithAnimation(false, null)
                 }
-                else -> false
+                chatIconsRow.addView(box)
             }
         }
-        bottomGripBar.setOnClickListener { collapseImmediately() }
-        consoleRoot.addView(bottomGripBar)
+        chatScroll.addView(chatIconsRow)
 
-        outerWrapper.addView(consoleRoot)
+        // Compact NORMAL restore button (preserves 1-tap restore normal mode from overlay)
+        val restoreCompactBtn = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(8), 0, dp(8), 0)
+            background = TacticalChamferBoxDrawable(
+                context = this@showExpandedPanel,
+                fillColor = OverlayThemeHelper.COLOR_TILE_INACTIVE_BG,
+                strokeColor = OverlayThemeHelper.withAlpha(OverlayThemeHelper.COLOR_TEMP_GREEN, 165),
+                bracketColor = OverlayThemeHelper.COLOR_TEMP_GREEN,
+                cutDp = 7f,
+                otherCutDp = 2.5f,
+                showBrackets = true,
+                strokeWidthDp = 1.0f,
+                bracketStrokeDp = 1.5f,
+                bracketArmDp = 6f
+            )
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                dp(38)
+            ).apply {
+                marginEnd = dp(6)
+            }
+            contentDescription = getString(R.string.restore_normal_button)
+            val icon = ImageView(context).apply {
+                setImageResource(R.drawable.ic_lun_restore_normal)
+                setColorFilter(OverlayThemeHelper.COLOR_TEMP_GREEN)
+                layoutParams = LinearLayout.LayoutParams(dp(16), dp(16))
+            }
+            addView(icon)
+            setOnClickListener { v ->
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                if (captureEngine.isRecording.value) {
+                    captureEngine.stopRecording()
+                }
+                detachViewSafely(scrimWrapper)
+                boostEngine.restoreNormalMode(stopOverlay = false)
+                savePerformanceMode(PerformanceMode.BALANCED)
+                Toast.makeText(
+                    applicationContext,
+                    getString(R.string.restore_normal_done),
+                    Toast.LENGTH_SHORT
+                ).show()
+                stopOverlayAndSelf()
+            }
+        }
 
-        panelView = outerWrapper
-        attachedMainViews.add(outerWrapper)
+        // Far-right compact APP button (opens MainActivity)
+        val openAppCompactBtn = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(10), 0, dp(10), 0)
+            background = TacticalChamferBoxDrawable(
+                context = this@showExpandedPanel,
+                fillColor = OverlayThemeHelper.withAlpha(accentColor, 0x2E),
+                strokeColor = accentColor,
+                bracketColor = accentColor,
+                cutDp = 7f,
+                otherCutDp = 2.5f,
+                showBrackets = true,
+                strokeWidthDp = 1.2f,
+                bracketStrokeDp = 1.6f,
+                bracketArmDp = 6f
+            )
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                dp(38)
+            )
+            val icon = ImageView(context).apply {
+                setImageResource(R.drawable.ic_lun_nav_dashboard)
+                setColorFilter(Color.WHITE)
+                layoutParams = LinearLayout.LayoutParams(dp(14), dp(14)).apply {
+                    marginEnd = dp(5)
+                }
+            }
+            val label = TextView(context).apply {
+                text = "APP"
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                typeface = orbitronTypeface
+                letterSpacing = 0.05f
+            }
+            addView(icon)
+            addView(label)
+            setOnClickListener { v ->
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                boostEngine.markOutsideActiveGame(true)
+                startActivity(
+                    Intent(applicationContext, MainActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    }
+                )
+                dismissPanelWithAnimation(false, null)
+            }
+        }
+
+        footerBar.addView(chatScroll)
+        footerBar.addView(restoreCompactBtn)
+        footerBar.addView(openAppCompactBtn)
+        contentColumn.addView(footerBar)
+
+        scrollView.addView(contentColumn)
+        rogCardFrame.addView(scrollView)
+        scrimWrapper.addView(rogCardFrame)
+
+        // Populate initial telemetry & recording state immediately
+        applyTelemetrySnapshotToRogPanel(initialSnapshot, prefs)
+        updateRecordingUiState(captureEngine.recordingElapsedSeconds.value)
+
+        panelView = scrimWrapper
+        attachedMainViews.add(scrimWrapper)
         ensureFpsTracking(prefs)
-        runCatching { windowManager.addView(outerWrapper, params) }
+        runCatching { windowManager.addView(scrimWrapper, params) }
 
         if (animateDrop) {
-            consoleRoot.translationY = -dp(240).toFloat()
-            consoleRoot.alpha = 0f
-            consoleRoot.animate()
-                .translationY(0f)
+            scrimWrapper.alpha = 0f
+            rogCardFrame.alpha = 0f
+            rogCardFrame.scaleX = 0.94f
+            rogCardFrame.scaleY = 0.94f
+            scrimWrapper.animate()
                 .alpha(1f)
-                .setDuration(180L)
+                .setDuration(160L)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
+            rogCardFrame.animate()
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(160L)
                 .setInterpolator(DecelerateInterpolator())
                 .start()
         }
@@ -949,7 +1063,7 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         panelRefreshJob = serviceScope.launch {
             while (isActive && panelView != null) {
                 updatePanelTelemetry()
-                delay(1800)
+                delay(1500)
             }
         }
     }

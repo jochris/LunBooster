@@ -3,15 +3,172 @@ package com.example.system
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
-import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.view.View
-import android.widget.LinearLayout
+import android.widget.ScrollView
 import com.example.data.model.CrosshairStyle
+
+/**
+ * Thin 3dp tactical progress bar for CPU, RAM, and TEMP in Zone 2 (Live Telemetry Ribbon).
+ */
+internal class TacticalThinProgressBarView(
+    context: Context,
+    progressColor: Int,
+    trackColor: Int = Color.argb(48, 255, 255, 255)
+) : View(context) {
+
+    private var progressFraction: Float = 0f
+    private val rect = RectF()
+    private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = trackColor
+    }
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = progressColor
+    }
+
+    fun setProgress(fraction: Float, newColor: Int? = null) {
+        progressFraction = fraction.coerceIn(0f, 1f)
+        if (newColor != null) {
+            fillPaint.color = newColor
+        }
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
+        val r = h * 0.5f
+
+        rect.set(0f, 0f, w, h)
+        canvas.drawRoundRect(rect, r, r, trackPaint)
+
+        val fillW = (w * progressFraction).coerceIn(0f, w)
+        if (fillW > 0.5f) {
+            rect.set(0f, 0f, fillW, h)
+            canvas.drawRoundRect(rect, r, r, fillPaint)
+        }
+    }
+}
+
+/**
+ * Adaptive ScrollView that enforces a maximum height (`screenHeight * 0.86` in landscape/portrait)
+ * so the ROG Game Genie panel never overflows or gets clipped on compact landscape screens.
+ */
+internal class MaxHeightScrollView(
+    context: Context,
+    private var maxHeightPx: Int
+) : ScrollView(context) {
+
+    init {
+        isVerticalScrollBarEnabled = false
+        overScrollMode = OVER_SCROLL_NEVER
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val cappedHeightSpec = if (maxHeightPx > 0) {
+            MeasureSpec.makeMeasureSpec(maxHeightPx, MeasureSpec.AT_MOST)
+        } else {
+            heightMeasureSpec
+        }
+        super.onMeasure(widthMeasureSpec, cappedHeightSpec)
+    }
+}
+
+/**
+ * Super-slim ROG Game Genie Edge Handle (`5dp x 58dp` visible glowing capsule/trapezoid blade,
+ * with a `16dp` transparent hit area flush against the screen edge for effortless taps and swipes).
+ */
+internal class TacticalEdgeBladeView(
+    context: Context,
+    private val accentColor: Int,
+    private val isLeft: Boolean,
+    private val touchWidthPx: Int,
+    private val bladeWidthPx: Int,
+    private val heightPx: Int
+) : View(context) {
+
+    private val density = context.resources.displayMetrics.density
+    private val bodyPath = Path()
+    private val innerCorePath = Path()
+
+    // Glowing semi-transparent accent fill (alpha 0.75f ≈ 192)
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.argb(
+            192,
+            Color.red(accentColor),
+            Color.green(accentColor),
+            Color.blue(accentColor)
+        )
+    }
+    private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = density * 1.1f
+        color = Color.argb(
+            235,
+            minOf(255, Color.red(accentColor) + 45),
+            minOf(255, Color.green(accentColor) + 45),
+            minOf(255, Color.blue(accentColor) + 45)
+        )
+    }
+    private val corePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeWidth = density * 1.3f
+        color = Color.argb(215, 255, 255, 255)
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        setMeasuredDimension(touchWidthPx, heightPx)
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        val wf = w.toFloat()
+        val hf = h.toFloat()
+        val bw = bladeWidthPx.toFloat().coerceAtMost(wf)
+        val slant = bw * 0.85f
+
+        bodyPath.reset()
+        innerCorePath.reset()
+
+        if (isLeft) {
+            bodyPath.moveTo(0f, 0f)
+            bodyPath.lineTo(bw, slant)
+            bodyPath.lineTo(bw, hf - slant)
+            bodyPath.lineTo(0f, hf)
+            bodyPath.close()
+
+            val cx = bw * 0.45f
+            innerCorePath.moveTo(cx, hf * 0.28f)
+            innerCorePath.lineTo(cx, hf * 0.72f)
+        } else {
+            bodyPath.moveTo(wf, 0f)
+            bodyPath.lineTo(wf - bw, slant)
+            bodyPath.lineTo(wf - bw, hf - slant)
+            bodyPath.lineTo(wf, hf)
+            bodyPath.close()
+
+            val cx = wf - bw * 0.45f
+            innerCorePath.moveTo(cx, hf * 0.28f)
+            innerCorePath.lineTo(cx, hf * 0.72f)
+        }
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        canvas.drawPath(bodyPath, fillPaint)
+        canvas.drawPath(bodyPath, borderPaint)
+        canvas.drawPath(innerCorePath, corePaint)
+    }
+}
 
 internal class TacticalGameIconView(
     context: Context,
@@ -25,12 +182,12 @@ internal class TacticalGameIconView(
     private val clipPath = Path()
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = Color.rgb(22, 27, 42)
+        color = Color.rgb(19, 23, 34)
     }
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 1.2f * density
-        color = Color.argb(165, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+        strokeWidth = 1.1f * density
+        color = Color.argb(180, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
     }
     private val fallbackDrawable: Drawable? =
         androidx.core.content.ContextCompat.getDrawable(context, fallbackIconRes)?.mutate()?.apply {
@@ -45,8 +202,8 @@ internal class TacticalGameIconView(
         super.onSizeChanged(w, h, oldw, oldh)
         val wf = w.toFloat()
         val hf = h.toFloat()
-        val cut = 8.5f * density
-        val micro = 2.5f * density
+        val cut = 6.5f * density
+        val micro = 2.0f * density
         val inset = borderPaint.strokeWidth * 0.5f
 
         clipPath.reset()
@@ -76,205 +233,6 @@ internal class TacticalGameIconView(
         }
         canvas.restore()
         canvas.drawPath(clipPath, borderPaint)
-    }
-}
-
-internal class TacticalEdgeBladeView(
-    context: Context,
-    private val accentColor: Int,
-    private val isLeft: Boolean,
-    private val widthPx: Int,
-    private val heightPx: Int
-) : View(context) {
-
-    private val bodyPath = Path()
-    private val corePath = Path()
-    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-        color = Color.argb(235, 11, 14, 22)
-    }
-    private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = context.resources.displayMetrics.density * 1.5f
-        color = accentColor
-    }
-    private val glowBarPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.SQUARE
-        strokeWidth = context.resources.displayMetrics.density * 2.6f
-        color = Color.rgb(0, 229, 255)
-    }
-
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        setMeasuredDimension(widthPx, heightPx)
-    }
-
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        super.onSizeChanged(w, h, oldw, oldh)
-        val wf = w.toFloat()
-        val hf = h.toFloat()
-        val cut = wf * 0.72f
-        bodyPath.reset()
-        if (isLeft) {
-            bodyPath.moveTo(0f, 0f)
-            bodyPath.lineTo(wf, cut)
-            bodyPath.lineTo(wf, hf - cut)
-            bodyPath.lineTo(0f, hf)
-            bodyPath.close()
-        } else {
-            bodyPath.moveTo(wf, 0f)
-            bodyPath.lineTo(0f, cut)
-            bodyPath.lineTo(0f, hf - cut)
-            bodyPath.lineTo(wf, hf)
-            bodyPath.close()
-        }
-
-        corePath.reset()
-        val cx = wf * 0.5f
-        corePath.moveTo(cx, hf * 0.24f)
-        corePath.lineTo(cx, hf * 0.76f)
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        canvas.drawPath(bodyPath, fillPaint)
-        canvas.drawPath(bodyPath, borderPaint)
-        canvas.drawPath(corePath, glowBarPaint)
-    }
-}
-
-internal class TacticalTopConsoleLayout(
-    context: Context,
-    private val accentColor: Int,
-    private val secondaryColor: Int,
-    private val cutPx: Float
-) : LinearLayout(context) {
-
-    private val hullPath = Path()
-    private val bracketPath = Path()
-    private val gridPath = Path()
-    private val topGlowRect = RectF()
-    private val density = context.resources.displayMetrics.density
-
-    private val hullFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-    }
-    private val topGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-    }
-    private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 1f
-        color = Color.argb(18, 160, 180, 225)
-    }
-    private val hullStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 1.3f * density
-        color = Color.argb(155, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
-    }
-    private val topAccentBarPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 2.4f * density
-        strokeCap = Paint.Cap.SQUARE
-        color = accentColor
-    }
-    private val wingHighlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 2.4f * density
-        strokeCap = Paint.Cap.SQUARE
-        color = secondaryColor
-    }
-
-    init {
-        setWillNotDraw(false)
-    }
-
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        super.onSizeChanged(w, h, oldw, oldh)
-        val wf = w.toFloat()
-        val hf = h.toFloat()
-        val topCut = cutPx * 0.65f
-        val bottomCut = cutPx
-        val microCut = 3.5f * density
-
-        hullFillPaint.shader = LinearGradient(
-            0f,
-            0f,
-            0f,
-            hf,
-            intArrayOf(
-                Color.argb(250, 10, 13, 20),
-                Color.argb(248, 15, 19, 30)
-            ),
-            null,
-            Shader.TileMode.CLAMP
-        )
-
-        topGlowRect.set(0f, 0f, wf, hf * 0.36f)
-        topGlowPaint.shader = LinearGradient(
-            0f,
-            0f,
-            0f,
-            hf * 0.36f,
-            intArrayOf(
-                Color.argb(38, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)),
-                Color.TRANSPARENT
-            ),
-            null,
-            Shader.TileMode.CLAMP
-        )
-
-        hullPath.reset()
-        hullPath.moveTo(topCut, 0f)
-        hullPath.lineTo(wf - microCut, 0f)
-        hullPath.lineTo(wf, microCut)
-        hullPath.lineTo(wf, hf - bottomCut)
-        hullPath.lineTo(wf - bottomCut, hf)
-        hullPath.lineTo(microCut, hf)
-        hullPath.lineTo(0f, hf - microCut)
-        hullPath.lineTo(0f, topCut)
-        hullPath.close()
-
-        gridPath.reset()
-        val step = 28f * density
-        var gx = step
-        while (gx < wf) {
-            gridPath.moveTo(gx, 0f)
-            gridPath.lineTo(gx, hf)
-            gx += step
-        }
-        var gy = step
-        while (gy < hf) {
-            gridPath.moveTo(0f, gy)
-            gridPath.lineTo(wf, gy)
-            gy += step
-        }
-
-        val wingArm = 22f * density
-        bracketPath.reset()
-        bracketPath.moveTo(0f, topCut + wingArm)
-        bracketPath.lineTo(0f, topCut)
-        bracketPath.lineTo(topCut, 0f)
-        bracketPath.lineTo(topCut + wingArm, 0f)
-
-        bracketPath.moveTo(wf, hf - bottomCut - wingArm)
-        bracketPath.lineTo(wf, hf - bottomCut)
-        bracketPath.lineTo(wf - bottomCut, hf)
-        bracketPath.lineTo(wf - bottomCut - wingArm, hf)
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        canvas.drawPath(hullPath, hullFillPaint)
-        canvas.save()
-        canvas.clipPath(hullPath)
-        canvas.drawRect(topGlowRect, topGlowPaint)
-        canvas.drawPath(gridPath, gridPaint)
-        canvas.restore()
-        canvas.drawPath(hullPath, hullStrokePaint)
-        val topCut = cutPx * 0.65f
-        canvas.drawLine(topCut + 26f * density, 1.2f * density, width * 0.46f, 1.2f * density, topAccentBarPaint)
-        canvas.drawPath(bracketPath, wingHighlightPaint)
-        super.onDraw(canvas)
     }
 }
 
