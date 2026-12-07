@@ -237,9 +237,9 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
             (metrics.widthPixels * 0.94f).toInt().coerceAtMost(dp(420))
         }
         val maxPanelHeightPx = if (isLandscape) {
-            (metrics.heightPixels * 0.82f).toInt()
+            (metrics.heightPixels * 0.52f).toInt()
         } else {
-            (metrics.heightPixels * 0.78f).toInt()
+            (metrics.heightPixels * 0.46f).toInt()
         }
 
         val params = WindowManager.LayoutParams(
@@ -286,7 +286,7 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
 
         val stickyHeaderColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(12), dp(14), dp(10))
+            setPadding(dp(12), dp(8), dp(12), dp(6))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -304,7 +304,7 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
             }
         }
 
-        val maxScrollBodyHeightPx = (maxPanelHeightPx - dp(168)).coerceAtLeast(dp(120))
+        val maxScrollBodyHeightPx = (maxPanelHeightPx - dp(138)).coerceAtLeast(dp(76))
         val scrollView = MaxHeightScrollView(
             context = this,
             maxHeightPx = maxScrollBodyHeightPx
@@ -323,7 +323,7 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
             orientation = LinearLayout.VERTICAL
             clipToPadding = false
             clipChildren = true
-            setPadding(dp(14), dp(8), dp(14), dp(10))
+            setPadding(dp(12), dp(6), dp(12), dp(8))
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT
