@@ -65,3 +65,4 @@ interface BoostSessionLogDao {
     @Query("DELETE FROM boost_session_logs WHERE id NOT IN (SELECT id FROM boost_session_logs ORDER BY timestamp DESC LIMIT 30)")
     suspend fun pruneOldLogs()
 }
+

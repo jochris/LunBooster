@@ -410,3 +410,4 @@
     <string name="native_opt_autosleep_desc">Otomatis menghentikan seluruh pembacaan telemetri latar saat game berjalan dan panel mengambang tertutup.</string>
     <string name="adb_modules_locked_notice">Terkunci — Lakukan Pairing Wireless ADB terlebih dahulu untuk mengaktifkan fitur optimasi ini.</string>
 </resources>
+

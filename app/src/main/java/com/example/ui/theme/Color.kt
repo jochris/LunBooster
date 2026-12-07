@@ -323,3 +323,4 @@ fun colorSchemeFor(palette: ThemePalette, darkTheme: Boolean): ColorScheme = whe
     ThemePalette.SKY_CREAM -> if (darkTheme) SkyDarkColorScheme else SkyLightColorScheme
     ThemePalette.SAGE_SAND -> if (darkTheme) SageDarkColorScheme else SageLightColorScheme
 }
+
