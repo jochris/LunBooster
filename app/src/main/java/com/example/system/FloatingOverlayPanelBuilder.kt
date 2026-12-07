@@ -237,9 +237,9 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
             (metrics.widthPixels * 0.94f).toInt().coerceAtMost(dp(420))
         }
         val maxPanelHeightPx = if (isLandscape) {
-            (metrics.heightPixels * 0.52f).toInt()
+            (metrics.heightPixels * 0.56f).toInt()
         } else {
-            (metrics.heightPixels * 0.46f).toInt()
+            (metrics.heightPixels * 0.54f).toInt()
         }
 
         val params = WindowManager.LayoutParams(
@@ -304,7 +304,11 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
             }
         }
 
-        val maxScrollBodyHeightPx = (maxPanelHeightPx - dp(138)).coerceAtLeast(dp(76))
+        val maxScrollBodyHeightPx = if (isLandscape) {
+            (maxPanelHeightPx - dp(96)).coerceAtLeast(dp(116))
+        } else {
+            (maxPanelHeightPx - dp(148)).coerceAtLeast(dp(120))
+        }
         val scrollView = MaxHeightScrollView(
             context = this,
             maxHeightPx = maxScrollBodyHeightPx
@@ -584,17 +588,17 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         telemetryRow.addView(cpuCell.container)
         telemetryRow.addView(ramCell.container)
         telemetryRow.addView(tempCell.container)
-        stickyHeaderColumn.addView(telemetryRow)
 
         // ============================================================
-        // ZONE 3 — Performance Mode Selector (SAVER / BALANCED / X-BOOST)
+        // ZONE 3 — Performance Mode Selector (SAVER / BALANCED / BOOST)
         // ============================================================
         val modeRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(10) }
+            ).apply { topMargin = dp(8) }
         }
 
         val onSelectMode: (View, PerformanceMode) -> Unit = { clickedView, mode ->
@@ -635,7 +639,34 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         modeRow.addView(saverBtn)
         modeRow.addView(balancedBtn)
         modeRow.addView(xBoostBtn)
-        stickyHeaderColumn.addView(modeRow)
+
+        if (isLandscape) {
+            // Side-by-side telemetry + mode selector in one sleek horizontal ROG bar
+            val combinedBar = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(6) }
+            }
+            telemetryRow.layoutParams = LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1.35f
+            ).apply { marginEnd = dp(8) }
+            modeRow.layoutParams = LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1.0f
+            )
+            combinedBar.addView(telemetryRow)
+            combinedBar.addView(modeRow)
+            stickyHeaderColumn.addView(combinedBar)
+        } else {
+            stickyHeaderColumn.addView(telemetryRow)
+            stickyHeaderColumn.addView(modeRow)
+        }
 
         // ============================================================
         // ZONE 4 — Quick Controls Grid (4 columns x 2 rows = 8 circular ROG tactical nodes)
@@ -771,12 +802,6 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         }
         hudTileRefs = hudRefs
 
-        gridRow1.addView(boostRefs.container)
-        gridRow1.addView(focusRefs.container)
-        gridRow1.addView(brightRefs.container)
-        gridRow1.addView(hudRefs.container)
-        contentColumn.addView(gridRow1)
-
         val gridRow2 = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
@@ -879,11 +904,52 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         }
         chatTileRefs = chatRefs
 
-        gridRow2.addView(aimRefs.container)
-        gridRow2.addView(shotRefs.container)
-        gridRow2.addView(recRefs.container)
-        gridRow2.addView(chatRefs.container)
-        contentColumn.addView(gridRow2)
+        val allQuickTiles = listOf(
+            boostRefs.container,
+            focusRefs.container,
+            brightRefs.container,
+            hudRefs.container,
+            aimRefs.container,
+            shotRefs.container,
+            recRefs.container,
+            chatRefs.container
+        )
+
+        if (isLandscape) {
+            // Single horizontal swipeable ROG icon dock in landscape so panel stays low-profile (~half screen)
+            val horizontalToolsScroll = HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                overScrollMode = View.OVER_SCROLL_NEVER
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(4) }
+            }
+            val singleToolRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            allQuickTiles.forEachIndexed { idx, tile ->
+                tile.layoutParams = LinearLayout.LayoutParams(dp(72), dp(66)).apply {
+                    marginEnd = if (idx < allQuickTiles.lastIndex) dp(6) else 0
+                }
+                singleToolRow.addView(tile)
+            }
+            horizontalToolsScroll.addView(singleToolRow)
+            contentColumn.addView(horizontalToolsScroll)
+        } else {
+            gridRow1.addView(boostRefs.container)
+            gridRow1.addView(focusRefs.container)
+            gridRow1.addView(brightRefs.container)
+            gridRow1.addView(hudRefs.container)
+            contentColumn.addView(gridRow1)
+
+            gridRow2.addView(aimRefs.container)
+            gridRow2.addView(shotRefs.container)
+            gridRow2.addView(recRefs.container)
+            gridRow2.addView(chatRefs.container)
+            contentColumn.addView(gridRow2)
+        }
 
         // ============================================================
         // ZONE 5 — Quick-Chat / Freeform Footer Bar (1 horizontal scrollable row + compact APP button)
