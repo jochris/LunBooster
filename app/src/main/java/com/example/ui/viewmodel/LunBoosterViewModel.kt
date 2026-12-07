@@ -629,3 +629,4 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
         _snackbarMessage.value = null
     }
 }
+

@@ -116,12 +116,6 @@ private val PREWARM_ROUTE_ORDER = listOf(
     ROUTE_SETTINGS_ADB_ADVANCED
 )
 
-/**
- * Keeps a screen's composition, subcompositions, and layout measurements alive in memory.
- * When [isActive] returns false, the placeable is not placed — Compose skips drawing,
- * pointer hit-testing, and semantics for the hidden tree, while switching [isActive]
- * to true only invalidates the placement block (~0.1ms, zero recomposition/remeasure).
- */
 @Composable
 private fun RetainedScreenLayer(
     isActive: () -> Boolean,
@@ -143,10 +137,6 @@ private fun RetainedScreenLayer(
     }
 }
 
-/**
- * Freezes high-frequency state emissions when a retained screen is inactive so hidden screens
- * never recompose in the background.
- */
 @Composable
 private fun <T> StateFlow<T>.collectWhenActive(isActive: Boolean): State<T> {
     val latest by collectAsStateWithLifecycle()
@@ -175,8 +165,6 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
         }
     }
 
-    // Progressively pre-warm all screens across idle frames right after startup so that
-    // the very first tap on any tab or sub-screen switches in 0ms without dropping frames.
     LaunchedEffect(Unit) {
         withFrameNanos { }
         delay(80L)
@@ -603,3 +591,4 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
         }
     }
 }
+

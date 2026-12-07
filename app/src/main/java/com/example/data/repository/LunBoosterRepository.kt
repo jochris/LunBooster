@@ -105,3 +105,4 @@ class LunBoosterRepository(
     suspend fun addNotifiedNoticeId(noticeId: String) = preferencesRepository.addNotifiedNoticeId(noticeId)
 }
 
+

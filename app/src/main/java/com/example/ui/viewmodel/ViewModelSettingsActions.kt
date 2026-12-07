@@ -357,3 +357,4 @@ fun LunBoosterViewModel.requestPinHomeWidget() {
     }
     _snackbarMessage.value = appContext.getString(R.string.pin_widget_manual_hint)
 }
+

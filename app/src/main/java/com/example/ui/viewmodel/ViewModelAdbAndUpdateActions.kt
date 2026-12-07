@@ -351,3 +351,4 @@ fun LunBoosterViewModel.dismissUpdateBanner() {
     appUpdateManager.dismissUpdateBanner(info.latestVersion)
     _availableUpdate.value = null
 }
+

@@ -49,3 +49,4 @@ data class BoostSessionLogEntity(
     val temperatureAfterC: Float,
     val triggerSource: String
 )
+

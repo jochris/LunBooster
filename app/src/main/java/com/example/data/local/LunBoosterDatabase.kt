@@ -36,3 +36,4 @@ abstract class LunBoosterDatabase : RoomDatabase() {
         }
     }
 }
+

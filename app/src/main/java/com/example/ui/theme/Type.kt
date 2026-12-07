@@ -146,3 +146,4 @@ val TelemetryNumberSmall = TextStyle(
     letterSpacing = 0.4.sp,
     fontFeatureSettings = "tnum"
 )
+
