@@ -111,7 +111,7 @@
             android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.example.ACTION_WIDGET_QUICK_BOOST" />
+                <action android:name="com.jochris.lunbooster.ACTION_WIDGET_QUICK_BOOST" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -122,8 +122,8 @@
             android:name=".system.AdbPairingBroadcastReceiver"
             android:exported="false">
             <intent-filter>
-                <action android:name="com.example.system.ACTION_SUBMIT_ADB_PAIRING" />
-                <action android:name="com.example.system.ACTION_CANCEL_ADB_PAIRING" />
+                <action android:name="com.jochris.lunbooster.system.ACTION_SUBMIT_ADB_PAIRING" />
+                <action android:name="com.jochris.lunbooster.system.ACTION_CANCEL_ADB_PAIRING" />
             </intent-filter>
         </receiver>
 
