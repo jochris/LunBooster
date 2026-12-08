@@ -89,14 +89,18 @@ enum class RecorderResolution(val maxLongEdge: Int, val labelShort: String) {
 
 enum class RecorderFps(val fps: Int) {
     FPS_30(30),
-    FPS_60(60)
+    FPS_60(60),
+    FPS_90(90),
+    FPS_120(120)
 }
 
 enum class RecorderBitrate(val bps: Int, val mbpsLabel: String) {
     BITRATE_4M(4_000_000, "4 Mbps"),
     BITRATE_8M(8_000_000, "8 Mbps"),
     BITRATE_12M(12_000_000, "12 Mbps"),
-    BITRATE_16M(16_000_000, "16 Mbps")
+    BITRATE_16M(16_000_000, "16 Mbps"),
+    BITRATE_24M(24_000_000, "24 Mbps"),
+    BITRATE_32M(32_000_000, "32 Mbps")
 }
 
 @Immutable
