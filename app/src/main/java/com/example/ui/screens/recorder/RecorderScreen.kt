@@ -638,14 +638,16 @@ private fun RecorderVideoSubPanelContent(
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 listOf(
-                    Triple(RecorderFps.FPS_30, "30 FPS", "Standard"),
-                    Triple(RecorderFps.FPS_60, "60 FPS", "Ultra Smooth")
+                    Triple(RecorderFps.FPS_30, "30", "Standard"),
+                    Triple(RecorderFps.FPS_60, "60", "Smooth"),
+                    Triple(RecorderFps.FPS_90, "90", "High"),
+                    Triple(RecorderFps.FPS_120, "120", "Max")
                 ).forEach { (fpsOption, titleText, subText) ->
                     SymmetricalSegmentButton(
-                        title = titleText,
+                        title = "$titleText FPS",
                         subtitle = subText,
                         selected = preferences.recorderFps == fpsOption,
                         onClick = { onSelectFps(fpsOption) },
@@ -679,21 +681,25 @@ private fun RecorderVideoSubPanelContent(
                     color = MaterialTheme.colorScheme.primary
                 )
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                RecorderBitrate.entries.forEach { bitrateOption ->
-                    val mbpsVal = bitrateOption.bps / 1_000_000
-                    SymmetricalSegmentButton(
-                        title = "$mbpsVal",
-                        subtitle = "Mbps",
-                        selected = preferences.recorderBitrate == bitrateOption,
-                        onClick = { onSelectBitrate(bitrateOption) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("recorder_bitrate_$mbpsVal")
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                RecorderBitrate.entries.chunked(3).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        rowItems.forEach { bitrateOption ->
+                            val mbpsVal = bitrateOption.bps / 1_000_000
+                            SymmetricalSegmentButton(
+                                title = "$mbpsVal",
+                                subtitle = "Mbps",
+                                selected = preferences.recorderBitrate == bitrateOption,
+                                onClick = { onSelectBitrate(bitrateOption) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("recorder_bitrate_$mbpsVal")
+                            )
+                        }
+                    }
                 }
             }
         }
