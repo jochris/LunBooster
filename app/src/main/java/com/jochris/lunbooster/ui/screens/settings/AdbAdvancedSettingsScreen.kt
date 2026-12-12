@@ -31,9 +31,12 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.WifiTethering
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
@@ -78,6 +81,8 @@ fun AdbAdvancedSettingsScreen(
     onSubmitManualPairing: (String, Int, Int) -> Unit,
     onDisconnectAdb: () -> Unit,
     onRunOnDemandAdbNow: () -> Unit,
+    onTestAdbConnection: () -> Unit = {},
+    onOpenWirelessDebugging: () -> Unit = {},
     onToggleAdbEngineEnabled: (Boolean) -> Unit,
     onToggleForceStopBackground: (Boolean) -> Unit,
     onToggleGameModePerformance: (Boolean) -> Unit,
@@ -178,6 +183,61 @@ fun AdbAdvancedSettingsScreen(
                 }
             }
 
+            if (!adbState.isWirelessDebuggingEnabled) {
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.85f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("adb_wireless_disabled_banner")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Warning,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.adb_wireless_off_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                                Text(
+                                    text = stringResource(R.string.adb_wireless_off_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                            }
+                        }
+                        FilledTonalButton(
+                            onClick = onOpenWirelessDebugging,
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                            modifier = Modifier.testTag("adb_open_dev_options_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Settings,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.adb_open_dev_options_btn))
+                        }
+                    }
+                }
+            }
+
             Surface(
                 shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -242,20 +302,39 @@ fun AdbAdvancedSettingsScreen(
                     } else {
                         autoLabel
                     }
-                    Text(
-                        text = stringResource(
-                            R.string.adb_port_telemetry_format,
-                            pairPortText,
-                            connectPortText
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                            .testTag("adb_port_telemetry_badge")
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(
+                                R.string.adb_port_telemetry_format,
+                                pairPortText,
+                                connectPortText
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                .testTag("adb_port_telemetry_badge")
+                        )
+                        if (adbState.lastPingLatencyMs > 0L) {
+                            Text(
+                                text = "${adbState.lastPingLatencyMs} ms",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer)
+                                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                                    .testTag("adb_ping_latency_badge")
+                            )
+                        }
+                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -295,6 +374,32 @@ fun AdbAdvancedSettingsScreen(
                                 Text(stringResource(R.string.adb_disconnect_btn))
                             }
                         }
+                    }
+
+                    OutlinedButton(
+                        onClick = onTestAdbConnection,
+                        enabled = !adbState.isTestingConnection && !isExecuting,
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("adb_test_connection_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.NetworkCheck,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (adbState.isTestingConnection) {
+                                stringResource(R.string.adb_test_ping_in_progress)
+                            } else {
+                                stringResource(R.string.adb_test_connection_btn)
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
 
                     Row(

@@ -26,6 +26,7 @@ import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
@@ -54,6 +55,7 @@ import java.nio.ByteBuffer
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.atomic.AtomicBoolean
 
 class OverlayMediaCaptureEngine(
@@ -128,9 +130,13 @@ class OverlayMediaCaptureEngine(
     private val _isRecording = MutableStateFlow(false)
     val isRecording: StateFlow<Boolean> = _isRecording.asStateFlow()
 
+    private val _isPaused = MutableStateFlow(false)
+    val isPaused: StateFlow<Boolean> = _isPaused.asStateFlow()
+
     private val _recordingElapsedSeconds = MutableStateFlow(0)
     val recordingElapsedSeconds: StateFlow<Int> = _recordingElapsedSeconds.asStateFlow()
 
+    private val stopLock = Any()
     private var activeProjection: MediaProjection? = null
     private var activeVirtualDisplay: VirtualDisplay? = null
     private var activeRecorder: MediaRecorder? = null
@@ -138,6 +144,9 @@ class OverlayMediaCaptureEngine(
     private var activeVideoUri: Uri? = null
     private var activeVideoPfd: ParcelFileDescriptor? = null
     private var activeVideoFileName: String? = null
+    private var activeCaptureWidth: Int = 0
+    private var activeCaptureHeight: Int = 0
+    private var activeCaptureScale: Float = 1f
     private var recordingTimerJob: Job? = null
 
     fun formatElapsed(seconds: Int): String {
@@ -352,8 +361,12 @@ class OverlayMediaCaptureEngine(
             projection.registerCallback(object : MediaProjection.Callback() {
                 override fun onStop() {
                     if (_isRecording.value) {
-                        stopRecording()
-                        onStoppedUnexpectedly()
+                        scope.launch(Dispatchers.IO) {
+                            stopRecording()
+                            withContext(Dispatchers.Main) {
+                                onStoppedUnexpectedly()
+                            }
+                        }
                     }
                 }
             }, mainHandler)
@@ -399,6 +412,9 @@ class OverlayMediaCaptureEngine(
                     )
                     activeMuxerEngine = engine
                     activeVirtualDisplay = vd
+                    activeCaptureWidth = prepared.width
+                    activeCaptureHeight = prepared.height
+                    activeCaptureScale = scale
                     startedWithHardwareMuxer = true
                 }.onFailure {
                     runCatching { activeMuxerEngine?.stopAndRelease() }
@@ -430,6 +446,9 @@ class OverlayMediaCaptureEngine(
                 recorder.start()
                 activeRecorder = recorder
                 activeVirtualDisplay = virtualDisplay
+                activeCaptureWidth = requestedW
+                activeCaptureHeight = requestedH
+                activeCaptureScale = scale
             }
 
             activeProjection = projection
@@ -438,13 +457,14 @@ class OverlayMediaCaptureEngine(
             activeVideoFileName = fileName
 
             _recordingElapsedSeconds.value = 0
+            _isPaused.value = false
             _isRecording.value = true
 
             recordingTimerJob?.cancel()
             recordingTimerJob = scope.launch(Dispatchers.Main) {
                 while (isActive && _isRecording.value) {
                     delay(1000)
-                    if (_isRecording.value) {
+                    if (_isRecording.value && !_isPaused.value) {
                         val next = _recordingElapsedSeconds.value + 1
                         _recordingElapsedSeconds.value = next
                         onTick(next)
@@ -467,24 +487,26 @@ class OverlayMediaCaptureEngine(
         enableMicAudio: Boolean
     ): MediaRecorder {
         if (enableMicAudio) {
-            val withAudio = runCatching {
-                buildMediaRecorder().apply {
-                    setAudioSource(MediaRecorder.AudioSource.MIC)
-                    setVideoSource(MediaRecorder.VideoSource.SURFACE)
-                    setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-                    setVideoEncoder(MediaRecorder.VideoEncoder.H264)
-                    setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-                    setAudioChannels(2)
-                    setAudioSamplingRate(48000)
-                    setAudioEncodingBitRate(192_000)
-                    setVideoSize(videoW, videoH)
-                    setVideoFrameRate(videoFps)
-                    setVideoEncodingBitRate(videoBitrate)
-                    setOutputFile(fd)
-                    prepare()
-                }
-            }.getOrNull()
-            if (withAudio != null) return withAudio
+            for (channels in listOf(2, 1)) {
+                val withAudio = runCatching {
+                    buildMediaRecorder().apply {
+                        setAudioSource(MediaRecorder.AudioSource.MIC)
+                        setVideoSource(MediaRecorder.VideoSource.SURFACE)
+                        setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                        setVideoEncoder(MediaRecorder.VideoEncoder.H264)
+                        setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                        setAudioChannels(channels)
+                        setAudioSamplingRate(48000)
+                        setAudioEncodingBitRate(if (channels == 2) 192_000 else 128_000)
+                        setVideoSize(videoW, videoH)
+                        setVideoFrameRate(videoFps)
+                        setVideoEncodingBitRate(videoBitrate)
+                        setOutputFile(fd)
+                        prepare()
+                    }
+                }.getOrNull()
+                if (withAudio != null) return withAudio
+            }
         }
 
         return buildMediaRecorder().apply {
@@ -507,9 +529,51 @@ class OverlayMediaCaptureEngine(
             MediaRecorder()
         }
 
-    fun stopRecording(): String? {
+    fun togglePauseRecording(): Boolean {
+        if (!_isRecording.value) return false
+        val nextPaused = !_isPaused.value
+        val muxer = activeMuxerEngine
+        val recorder = activeRecorder
+        val applied = when {
+            muxer != null -> {
+                muxer.setPaused(nextPaused)
+                true
+            }
+            recorder != null -> {
+                runCatching {
+                    if (nextPaused) recorder.pause() else recorder.resume()
+                    true
+                }.getOrDefault(false)
+            }
+            else -> false
+        }
+        if (applied) {
+            _isPaused.value = nextPaused
+        }
+        return _isPaused.value
+    }
+
+    fun handleOrientationChange() {
+        if (!_isRecording.value) return
+        val vd = activeVirtualDisplay ?: return
+        if (activeCaptureWidth <= 0 || activeCaptureHeight <= 0) return
+        val metrics = resolveRealDisplayMetrics()
+        val updatedDpi = (metrics.densityDpi * activeCaptureScale)
+            .toInt()
+            .coerceIn(120, metrics.densityDpi)
+        runCatching {
+            vd.resize(activeCaptureWidth, activeCaptureHeight, updatedDpi)
+        }
+    }
+
+    suspend fun stopRecordingAsync(): String? = withContext(Dispatchers.IO) {
+        stopRecording()
+    }
+
+    fun stopRecording(): String? = synchronized(stopLock) {
         if (!_isRecording.value && activeRecorder == null && activeMuxerEngine == null) return null
         _isRecording.value = false
+        _isPaused.value = false
         recordingTimerJob?.cancel()
         recordingTimerJob = null
 
@@ -538,6 +602,7 @@ class OverlayMediaCaptureEngine(
 
     private fun cleanupRecordingResources(discardFile: Boolean) {
         _isRecording.value = false
+        _isPaused.value = false
         recordingTimerJob?.cancel()
         recordingTimerJob = null
 
@@ -565,6 +630,8 @@ class OverlayMediaCaptureEngine(
         }
         activeVideoUri = null
         activeVideoFileName = null
+        activeCaptureWidth = 0
+        activeCaptureHeight = 0
     }
 }
 
@@ -590,6 +657,8 @@ private class HardwareMediaMuxerEngine(
     private val audioBitRate = 192_000
 
     private val running = AtomicBoolean(false)
+    private val paused = AtomicBoolean(false)
+    private val awaitingKeyFrameAfterPause = AtomicBoolean(false)
     private val muxerLock = Any()
 
     private var videoCodec: MediaCodec? = null
@@ -597,9 +666,11 @@ private class HardwareMediaMuxerEngine(
     private var inputSurface: Surface? = null
     private var internalAudioRecord: AudioRecord? = null
     private var micAudioRecord: AudioRecord? = null
+    private var micIsMono: Boolean = false
     private var muxer: MediaMuxer? = null
 
     private var audioCaptureThread: Thread? = null
+    private var micCaptureThread: Thread? = null
     private var videoDrainThread: Thread? = null
     private var audioDrainThread: Thread? = null
 
@@ -608,6 +679,19 @@ private class HardwareMediaMuxerEngine(
     private var videoTrackIndex = -1
     private var audioTrackIndex = -1
     private var expectAudioTrack = false
+
+    fun setPaused(isPaused: Boolean) {
+        val prev = paused.getAndSet(isPaused)
+        if (prev && !isPaused) {
+            awaitingKeyFrameAfterPause.set(true)
+            runCatching {
+                val params = Bundle().apply {
+                    putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0)
+                }
+                videoCodec?.setParameters(params)
+            }
+        }
+    }
 
     private fun selectBestHardwareAvcEncoder(): Pair<MediaCodec, MediaCodecInfo.CodecCapabilities?> {
         val codecList = MediaCodecList(MediaCodecList.REGULAR_CODECS)
@@ -827,6 +911,7 @@ private class HardwareMediaMuxerEngine(
             }
 
             if (captureMicAudio) {
+                micIsMono = false
                 micRec = runCatching {
                     AudioRecord(
                         MediaRecorder.AudioSource.MIC,
@@ -836,6 +921,26 @@ private class HardwareMediaMuxerEngine(
                         bufferSize
                     ).takeIf { it.state == AudioRecord.STATE_INITIALIZED }
                 }.getOrNull()
+
+                if (micRec == null) {
+                    val monoMinBuf = AudioRecord.getMinBufferSize(
+                        sampleRate,
+                        AudioFormat.CHANNEL_IN_MONO,
+                        AudioFormat.ENCODING_PCM_16BIT
+                    ).coerceAtLeast(2048)
+                    micRec = runCatching {
+                        AudioRecord(
+                            MediaRecorder.AudioSource.MIC,
+                            sampleRate,
+                            AudioFormat.CHANNEL_IN_MONO,
+                            AudioFormat.ENCODING_PCM_16BIT,
+                            monoMinBuf * 2
+                        ).takeIf { it.state == AudioRecord.STATE_INITIALIZED }
+                    }.getOrNull()
+                    if (micRec != null) {
+                        micIsMono = true
+                    }
+                }
             }
 
             if (internalRec != null || micRec != null) {
@@ -878,16 +983,62 @@ private class HardwareMediaMuxerEngine(
         return PreparedVideoSurface(surface = surface, width = safeW, height = safeH)
     }
 
+    private fun readMicStereoChunk(
+        micRec: AudioRecord,
+        framesPerRead: Int,
+        monoScratch: ShortArray,
+        stereoOut: ShortArray
+    ): Int {
+        return if (micIsMono) {
+            val readMono = micRec.read(monoScratch, 0, framesPerRead, AudioRecord.READ_BLOCKING)
+            if (readMono <= 0) return readMono
+            var dst = 0
+            for (i in 0 until readMono) {
+                val sample = monoScratch[i]
+                stereoOut[dst++] = sample
+                stereoOut[dst++] = sample
+            }
+            readMono * 2
+        } else {
+            micRec.read(stereoOut, 0, framesPerRead * channelCount, AudioRecord.READ_BLOCKING)
+        }
+    }
+
     private fun startAudioCaptureThread(
         aCodec: MediaCodec,
         internalRec: AudioRecord?,
         micRec: AudioRecord?
     ) {
+        val framesPerRead = 1024
+        val samplesPerRead = framesPerRead * channelCount
+        val dualAudioMicQueue: ArrayBlockingQueue<ShortArray>? =
+            if (internalRec != null && micRec != null) ArrayBlockingQueue(8) else null
+
+        if (dualAudioMicQueue != null && micRec != null) {
+            micCaptureThread = Thread({
+                runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO) }
+                val monoScratch = ShortArray(framesPerRead)
+                val stereoScratch = ShortArray(samplesPerRead)
+                while (running.get()) {
+                    val readCount = readMicStereoChunk(micRec, framesPerRead, monoScratch, stereoScratch)
+                    if (readCount <= 0) continue
+                    if (paused.get()) {
+                        dualAudioMicQueue.clear()
+                        continue
+                    }
+                    val chunk = stereoScratch.copyOf(readCount)
+                    if (!dualAudioMicQueue.offer(chunk)) {
+                        dualAudioMicQueue.poll()
+                        dualAudioMicQueue.offer(chunk)
+                    }
+                }
+            }, "LunMicCaptureThread").apply { start() }
+        }
+
         audioCaptureThread = Thread({
             runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO) }
-            val framesPerRead = 1024
-            val samplesPerRead = framesPerRead * channelCount
             val internalShorts = ShortArray(samplesPerRead)
+            val micMonoScratch = ShortArray(framesPerRead)
             val micShorts = ShortArray(samplesPerRead)
             val mixedBytes = ByteArray(samplesPerRead * 2)
             var totalFramesCaptured = 0L
@@ -898,11 +1049,22 @@ private class HardwareMediaMuxerEngine(
                 } else {
                     0
                 }
-                val micRead = if (micRec != null) {
-                    val mode = if (internalRec == null) AudioRecord.READ_BLOCKING else AudioRecord.READ_NON_BLOCKING
-                    micRec.read(micShorts, 0, samplesPerRead, mode)
+
+                val micChunk: ShortArray?
+                val micRead: Int
+                if (dualAudioMicQueue != null) {
+                    micChunk = dualAudioMicQueue.poll()
+                    micRead = micChunk?.size ?: 0
+                } else if (micRec != null) {
+                    micChunk = micShorts
+                    micRead = readMicStereoChunk(micRec, framesPerRead, micMonoScratch, micShorts)
                 } else {
-                    0
+                    micChunk = null
+                    micRead = 0
+                }
+
+                if (paused.get()) {
+                    continue
                 }
 
                 val count = maxOf(intRead.coerceAtLeast(0), micRead.coerceAtLeast(0))
@@ -913,7 +1075,11 @@ private class HardwareMediaMuxerEngine(
                 var byteIdx = 0
                 for (i in 0 until count) {
                     val sInt = if (i < intRead) internalShorts[i].toInt() else 0
-                    val sMic = if (i < micRead) (micShorts[i].toInt() * micGainPercent) / 100 else 0
+                    val sMic = if (micChunk != null && i < micRead) {
+                        (micChunk[i].toInt() * micGainPercent) / 100
+                    } else {
+                        0
+                    }
                     val mixed = (sInt + sMic).coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
                     mixedBytes[byteIdx++] = (mixed and 0xFF).toByte()
                     mixedBytes[byteIdx++] = ((mixed shr 8) and 0xFF).toByte()
@@ -953,6 +1119,8 @@ private class HardwareMediaMuxerEngine(
             val vInfo = MediaCodec.BufferInfo()
             var baseVideoPtsUs = -1L
             var lastVideoPtsUs = -1L
+            var pauseStartRawPtsUs = -1L
+            var totalPausedPtsUs = 0L
             var sawEos = false
 
             while (!sawEos) {
@@ -973,21 +1141,43 @@ private class HardwareMediaMuxerEngine(
                         val encodedData = runCatching { vCodec.getOutputBuffer(outIdx) }.getOrNull()
                         val isConfig = (vInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0
                         val isEos = (vInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
+                        val isKeyFrame = (vInfo.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME) != 0
 
                         if (encodedData != null && !isConfig && vInfo.size > 0 && muxerStarted) {
                             val rawPts = vInfo.presentationTimeUs
-                            if (baseVideoPtsUs < 0L) {
-                                baseVideoPtsUs = rawPts
-                            }
-                            val normalizedPts = (rawPts - baseVideoPtsUs)
-                                .coerceAtLeast(if (lastVideoPtsUs < 0L) 0L else lastVideoPtsUs + 1L)
-                            vInfo.presentationTimeUs = normalizedPts
-                            lastVideoPtsUs = normalizedPts
-                            encodedData.position(vInfo.offset)
-                            encodedData.limit(vInfo.offset + vInfo.size)
-                            synchronized(muxerLock) {
-                                if (muxerStarted && videoTrackIndex >= 0) {
-                                    runCatching { mediaMuxer.writeSampleData(videoTrackIndex, encodedData, vInfo) }
+                            if (paused.get()) {
+                                if (pauseStartRawPtsUs < 0L) {
+                                    pauseStartRawPtsUs = rawPts
+                                }
+                            } else {
+                                var shouldWrite = true
+                                if (awaitingKeyFrameAfterPause.get()) {
+                                    if (isKeyFrame) {
+                                        awaitingKeyFrameAfterPause.set(false)
+                                    } else {
+                                        shouldWrite = false
+                                    }
+                                }
+                                if (shouldWrite) {
+                                    if (pauseStartRawPtsUs >= 0L) {
+                                        val delta = (rawPts - pauseStartRawPtsUs).coerceAtLeast(0L)
+                                        totalPausedPtsUs += delta
+                                        pauseStartRawPtsUs = -1L
+                                    }
+                                    if (baseVideoPtsUs < 0L) {
+                                        baseVideoPtsUs = rawPts
+                                    }
+                                    val normalizedPts = (rawPts - baseVideoPtsUs - totalPausedPtsUs)
+                                        .coerceAtLeast(if (lastVideoPtsUs < 0L) 0L else lastVideoPtsUs + 1L)
+                                    vInfo.presentationTimeUs = normalizedPts
+                                    lastVideoPtsUs = normalizedPts
+                                    encodedData.position(vInfo.offset)
+                                    encodedData.limit(vInfo.offset + vInfo.size)
+                                    synchronized(muxerLock) {
+                                        if (muxerStarted && videoTrackIndex >= 0) {
+                                            runCatching { mediaMuxer.writeSampleData(videoTrackIndex, encodedData, vInfo) }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1072,8 +1262,12 @@ private class HardwareMediaMuxerEngine(
 
     fun stopAndRelease() {
         if (!running.getAndSet(false)) return
+        paused.set(false)
 
         runCatching { videoCodec?.signalEndOfInputStream() }
+
+        runCatching { micCaptureThread?.join(500) }
+        micCaptureThread = null
 
         runCatching { audioCaptureThread?.join(500) }
         audioCaptureThread = null

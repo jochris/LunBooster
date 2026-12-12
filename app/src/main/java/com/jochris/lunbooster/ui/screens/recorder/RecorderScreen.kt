@@ -29,6 +29,8 @@ import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.Videocam
@@ -80,15 +82,18 @@ fun RecorderSettingsSectionCard(
     preferences: UserPreferences,
     permissions: PermissionsStatus,
     isRecording: Boolean,
+    isRecordingPaused: Boolean = false,
     recordingElapsedSeconds: Int,
     recordedVideos: List<RecordedVideoItem>,
     onToggleRecording: () -> Unit,
+    onTogglePauseRecording: () -> Unit = {},
     onTakeScreenshot: () -> Unit,
     onSelectAudioSource: (RecorderAudioSource) -> Unit,
     onChangeMicGain: (Int) -> Unit,
     onSelectResolution: (RecorderResolution) -> Unit,
     onSelectFps: (RecorderFps) -> Unit,
     onSelectBitrate: (RecorderBitrate) -> Unit,
+    onSelectCountdownSeconds: (Int) -> Unit = {},
     onRequestAudioPermission: () -> Unit,
     onPlayVideo: (RecordedVideoItem) -> Unit,
     onShareVideo: (RecordedVideoItem) -> Unit,
@@ -107,7 +112,12 @@ fun RecorderSettingsSectionCard(
     )
 
     val activeRed = Color(0xFFFF2E55)
-    val accentColor = if (isRecording) activeRed else MaterialTheme.colorScheme.primary
+    val pausedAmber = Color(0xFFFFB300)
+    val accentColor = when {
+        isRecording && isRecordingPaused -> pausedAmber
+        isRecording -> activeRed
+        else -> MaterialTheme.colorScheme.primary
+    }
 
     val audioShortLabel = when (preferences.recorderAudioSource) {
         RecorderAudioSource.INTERNAL_AND_MIC -> stringResource(R.string.recorder_audio_both_short)
@@ -167,14 +177,18 @@ fun RecorderSettingsSectionCard(
                             Box(
                                 modifier = Modifier
                                     .clip(TacticalTileShape)
-                                    .background(activeRed)
+                                    .background(if (isRecordingPaused) pausedAmber else activeRed)
                                     .padding(horizontal = 7.dp, vertical = 2.dp)
                             ) {
                                 Text(
-                                    text = "REC ${formatElapsedSeconds(recordingElapsedSeconds)}",
+                                    text = if (isRecordingPaused) {
+                                        "PAUSED ${formatElapsedSeconds(recordingElapsedSeconds)}"
+                                    } else {
+                                        "REC ${formatElapsedSeconds(recordingElapsedSeconds)}"
+                                    },
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = Color.White,
+                                    color = if (isRecordingPaused) Color(0xFF141824) else Color.White,
                                     fontSize = 10.sp
                                 )
                             }
@@ -269,28 +283,56 @@ fun RecorderSettingsSectionCard(
                             )
                         }
 
-                        FilledTonalButton(
-                            onClick = onTakeScreenshot,
-                            shape = TacticalTileShape,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(46.dp)
-                                .testTag("recorder_quick_screenshot_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.CameraAlt,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = stringResource(R.string.overlay_screenshot_btn).uppercase(),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                        if (isRecording) {
+                            FilledTonalButton(
+                                onClick = onTogglePauseRecording,
+                                shape = TacticalTileShape,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(46.dp)
+                                    .testTag("recorder_pause_resume_button")
+                            ) {
+                                Icon(
+                                    imageVector = if (isRecordingPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(
+                                        if (isRecordingPaused) R.string.overlay_record_resume_action else R.string.overlay_record_pause_action
+                                    ).uppercase(),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        } else {
+                            FilledTonalButton(
+                                onClick = onTakeScreenshot,
+                                shape = TacticalTileShape,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(46.dp)
+                                    .testTag("recorder_quick_screenshot_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.CameraAlt,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(R.string.overlay_screenshot_btn).uppercase(),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
 
@@ -328,7 +370,8 @@ fun RecorderSettingsSectionCard(
                             preferences = preferences,
                             onSelectResolution = onSelectResolution,
                             onSelectFps = onSelectFps,
-                            onSelectBitrate = onSelectBitrate
+                            onSelectBitrate = onSelectBitrate,
+                            onSelectCountdownSeconds = onSelectCountdownSeconds
                         )
                     }
 
@@ -594,7 +637,8 @@ private fun RecorderVideoSubPanelContent(
     preferences: UserPreferences,
     onSelectResolution: (RecorderResolution) -> Unit,
     onSelectFps: (RecorderFps) -> Unit,
-    onSelectBitrate: (RecorderBitrate) -> Unit
+    onSelectBitrate: (RecorderBitrate) -> Unit,
+    onSelectCountdownSeconds: (Int) -> Unit
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -700,6 +744,35 @@ private fun RecorderVideoSubPanelContent(
                             )
                         }
                     }
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = stringResource(R.string.recorder_countdown_label).uppercase(),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    Triple(0, stringResource(R.string.recorder_countdown_off), "Instant"),
+                    Triple(3, "3s", "3-2-1"),
+                    Triple(5, "5s", "Prep")
+                ).forEach { (secs, titleText, subText) ->
+                    SymmetricalSegmentButton(
+                        title = titleText,
+                        subtitle = subText,
+                        selected = preferences.recorderCountdownSeconds == secs,
+                        onClick = { onSelectCountdownSeconds(secs) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("recorder_countdown_$secs")
+                    )
                 }
             }
         }

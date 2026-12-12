@@ -1,6 +1,5 @@
 package com.jochris.lunbooster
 
-import android.content.ComponentCallbacks2
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -50,13 +49,6 @@ class MainActivity : ComponentActivity() {
                 attrs.preferredRefreshRate = bestMode.refreshRate
                 window.attributes = attrs
             }
-        }
-    }
-
-    override fun onTrimMemory(level: Int) {
-        super.onTrimMemory(level)
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
-            System.gc()
         }
     }
 }

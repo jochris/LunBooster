@@ -127,6 +127,8 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
 
     val isScreenRecording: StateFlow<Boolean> = FloatingBoosterService.isRecording
 
+    val isRecordingPaused: StateFlow<Boolean> = FloatingBoosterService.isRecordingPaused
+
     val recordingElapsedSeconds: StateFlow<Int> = FloatingBoosterService.recordingElapsedSeconds
 
     internal val _recordedVideos = MutableStateFlow<List<RecordedVideoItem>>(emptyList())
@@ -554,20 +556,26 @@ class LunBoosterViewModel(application: Application) : AndroidViewModel(applicati
                 cleanCache = profile.autoCleanCache,
                 targetFps = profile.targetFps
             )
-            if (currentPrefs.nativePeakRefreshRateLock && boostEngine.hasWriteSettingsPermission()) {
-                boostEngine.setPeakRefreshRateLock(true)
+            val shouldLockRefreshRate = (currentPrefs.nativePeakRefreshRateLock || profile.targetRefreshRateHz > 0) &&
+                profile.lockPeakRefreshRate
+            if (shouldLockRefreshRate && boostEngine.hasWriteSettingsPermission()) {
+                boostEngine.setPeakRefreshRateLock(true, targetHz = profile.targetRefreshRateHz)
             }
             if (currentPrefs.nativeWifiLowLatencyLock || profile.networkPriorityMonitor) {
                 boostEngine.setWifiLowLatencyLock(true)
             }
-            if (currentPrefs.adbEngineEnabled && currentPrefs.adbPaired) {
+            if (currentPrefs.adbEngineEnabled && currentPrefs.adbPaired && profile.enableAdbBoost) {
+                val effectiveAdbPrefs = currentPrefs.copy(
+                    adbForceStopBackground = currentPrefs.adbForceStopBackground && profile.adbForceStopBackground,
+                    adbCompileSpeedProfile = currentPrefs.adbCompileSpeedProfile || profile.adbCompileSpeedProfile
+                )
                 val whitelist = quickChatApps.value
                     .filter { it.isEnabled }
                     .map { it.packageName }
                     .toSet()
                 InternalAdbEngine.executeOnDemandOptimization(
                     context = appContext,
-                    prefs = currentPrefs,
+                    prefs = effectiveAdbPrefs,
                     targetGamePackages = listOf(profile.packageName),
                     whitelistedPackages = whitelist
                 )

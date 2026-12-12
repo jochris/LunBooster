@@ -90,6 +90,7 @@ class LunBoosterRepository(
     suspend fun setRecorderFps(fps: RecorderFps) = preferencesRepository.setRecorderFps(fps)
     suspend fun setRecorderBitrate(bitrate: RecorderBitrate) = preferencesRepository.setRecorderBitrate(bitrate)
     suspend fun setRecorderMicGainPercent(gainPercent: Int) = preferencesRepository.setRecorderMicGainPercent(gainPercent)
+    suspend fun setRecorderCountdownSeconds(seconds: Int) = preferencesRepository.setRecorderCountdownSeconds(seconds)
     suspend fun setAdbEngineEnabled(enabled: Boolean) = preferencesRepository.setAdbEngineEnabled(enabled)
     suspend fun setAdbForceStopBackground(enabled: Boolean) = preferencesRepository.setAdbForceStopBackground(enabled)
     suspend fun setAdbGameModePerformance(enabled: Boolean) = preferencesRepository.setAdbGameModePerformance(enabled)

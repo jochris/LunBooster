@@ -52,6 +52,7 @@ class FloatingBoosterService : Service() {
         const val ACTION_MEDIA_PROJECTION_RESULT = "com.jochris.lunbooster.ACTION_MEDIA_PROJECTION_RESULT"
         const val ACTION_MEDIA_PROJECTION_CANCELLED = "com.jochris.lunbooster.ACTION_MEDIA_PROJECTION_CANCELLED"
         const val ACTION_STOP_RECORDING = "com.jochris.lunbooster.ACTION_STOP_OVERLAY_RECORDING"
+        const val ACTION_TOGGLE_PAUSE_RECORDING = "com.jochris.lunbooster.ACTION_TOGGLE_PAUSE_OVERLAY_RECORDING"
 
         const val EXTRA_RESULT_CODE = "extra_result_code"
         const val EXTRA_RESULT_DATA = "extra_result_data"
@@ -64,6 +65,9 @@ class FloatingBoosterService : Service() {
 
         private val _isRecording = MutableStateFlow(false)
         val isRecording: StateFlow<Boolean> = _isRecording.asStateFlow()
+
+        private val _isRecordingPaused = MutableStateFlow(false)
+        val isRecordingPaused: StateFlow<Boolean> = _isRecordingPaused.asStateFlow()
 
         private val _recordingElapsedSeconds = MutableStateFlow(0)
         val recordingElapsedSeconds: StateFlow<Int> = _recordingElapsedSeconds.asStateFlow()
@@ -90,6 +94,13 @@ class FloatingBoosterService : Service() {
         fun stopActiveRecording(context: Context) {
             val intent = Intent(context, FloatingBoosterService::class.java).apply {
                 action = ACTION_STOP_RECORDING
+            }
+            context.startService(intent)
+        }
+
+        fun togglePauseActiveRecording(context: Context) {
+            val intent = Intent(context, FloatingBoosterService::class.java).apply {
+                action = ACTION_TOGGLE_PAUSE_RECORDING
             }
             context.startService(intent)
         }
@@ -161,6 +172,7 @@ class FloatingBoosterService : Service() {
     internal var headerAdbDotView: View? = null
     internal var headerAdbLabelView: TextView? = null
     internal var headerBatteryTextView: TextView? = null
+    internal var headerRecPausePill: TextView? = null
 
     internal var fpsCellRefs: RogTelemetryCellRefs? = null
     internal var cpuCellRefs: RogTelemetryCellRefs? = null
@@ -227,6 +239,11 @@ class FloatingBoosterService : Service() {
             }
         }
         serviceScope.launch {
+            captureEngine.isPaused.collect { paused ->
+                _isRecordingPaused.value = paused
+            }
+        }
+        serviceScope.launch {
             captureEngine.recordingElapsedSeconds.collect { secs ->
                 _recordingElapsedSeconds.value = secs
             }
@@ -270,33 +287,42 @@ class FloatingBoosterService : Service() {
             ACTION_STOP -> {
                 boostEngine.setManualOverlayEnabled(false)
                 if (captureEngine.isRecording.value) {
-                    captureEngine.stopRecording()
+                    serviceScope.launch {
+                        captureEngine.stopRecordingAsync()
+                        stopOverlayAndSelf()
+                    }
+                } else {
+                    stopOverlayAndSelf()
                 }
-                stopOverlayAndSelf()
                 return START_NOT_STICKY
             }
             ACTION_RESTORE_NORMAL -> {
-                if (captureEngine.isRecording.value) {
-                    captureEngine.stopRecording()
+                serviceScope.launch {
+                    if (captureEngine.isRecording.value) {
+                        captureEngine.stopRecordingAsync()
+                    }
+                    val keepManualOverlay = boostEngine.isManualOverlayEnabled()
+                    boostEngine.restoreNormalMode(stopOverlay = !keepManualOverlay)
+                    savePerformanceMode(PerformanceMode.BALANCED)
+                    Toast.makeText(
+                        applicationContext,
+                        getString(R.string.restore_normal_done),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    if (keepManualOverlay && Settings.canDrawOverlays(this@FloatingBoosterService)) {
+                        showCollapsedHandle()
+                    } else {
+                        stopOverlayAndSelf()
+                    }
                 }
-                val keepManualOverlay = boostEngine.isManualOverlayEnabled()
-                boostEngine.restoreNormalMode(stopOverlay = !keepManualOverlay)
-                savePerformanceMode(PerformanceMode.BALANCED)
-                Toast.makeText(
-                    applicationContext,
-                    getString(R.string.restore_normal_done),
-                    Toast.LENGTH_SHORT
-                ).show()
-                if (keepManualOverlay && Settings.canDrawOverlays(this)) {
-                    serviceScope.launch { showCollapsedHandle() }
-                    return START_STICKY
-                } else {
-                    stopOverlayAndSelf()
-                    return START_NOT_STICKY
-                }
+                return START_NOT_STICKY
             }
             ACTION_STOP_RECORDING -> {
                 handleStopRecordingAction()
+                return START_STICKY
+            }
+            ACTION_TOGGLE_PAUSE_RECORDING -> {
+                handleTogglePauseRecordingAction()
                 return START_STICKY
             }
             ACTION_MEDIA_PROJECTION_CANCELLED -> {
@@ -364,6 +390,9 @@ class FloatingBoosterService : Service() {
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
+        if (::captureEngine.isInitialized && captureEngine.isRecording.value) {
+            captureEngine.handleOrientationChange()
+        }
         if (!_isRunning.value || !Settings.canDrawOverlays(this)) return
         serviceScope.launch {
             val wasExpanded = panelView != null && panelView?.isAttachedToWindow == true
@@ -390,6 +419,7 @@ class FloatingBoosterService : Service() {
     override fun onDestroy() {
         _isRunning.value = false
         _isRecording.value = false
+        _isRecordingPaused.value = false
         _recordingElapsedSeconds.value = 0
         if (captureEngine.isRecording.value) {
             captureEngine.stopRecording()
@@ -491,6 +521,11 @@ class FloatingBoosterService : Service() {
                         _isRunning.value = true
                         showCollapsedHandle()
                     }
+                    val countdownSecs = prefs.recorderCountdownSeconds.coerceIn(0, 10)
+                    if (countdownSecs > 0 && Settings.canDrawOverlays(this@FloatingBoosterService)) {
+                        val (accentColor, _) = paletteColors(prefs.themePalette)
+                        showRecordingCountdown(countdownSecs, accentColor)
+                    }
                     val res = captureEngine.startRecording(
                         resultCode = resultCode,
                         resultData = resultData,
@@ -511,6 +546,7 @@ class FloatingBoosterService : Service() {
                     )
                     res.onSuccess {
                         promoteForegroundNotification(includeMediaProjection = true)
+                        updateRecordingUiState(0)
                         Toast.makeText(
                             applicationContext,
                             getString(R.string.overlay_record_started),
@@ -532,27 +568,43 @@ class FloatingBoosterService : Service() {
         }
     }
 
+    internal fun handleTogglePauseRecordingAction() {
+        if (!captureEngine.isRecording.value) return
+        val nowPaused = captureEngine.togglePauseRecording()
+        promoteForegroundNotification(includeMediaProjection = true)
+        updateRecordingUiState(captureEngine.recordingElapsedSeconds.value)
+        Toast.makeText(
+            applicationContext,
+            getString(
+                if (nowPaused) R.string.overlay_record_paused else R.string.overlay_record_resumed
+            ),
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
     internal fun handleStopRecordingAction() {
-        val savedName = captureEngine.stopRecording()
-        promoteForegroundNotification(includeMediaProjection = false)
-        updateRecordingUiState(0)
-        if (savedName != null) {
-            Toast.makeText(
-                applicationContext,
-                getString(R.string.overlay_record_saved, savedName),
-                Toast.LENGTH_SHORT
-            ).show()
-        }
-        val shouldKeepOverlay = _isRunning.value ||
-            boostEngine.isManualOverlayEnabled() ||
-            boostEngine.getActiveGamingSession()?.overlayStarted == true
-        if (shouldKeepOverlay && Settings.canDrawOverlays(this)) {
-            _isRunning.value = true
-            if (handleView == null && panelView == null) {
-                serviceScope.launch { showCollapsedHandle() }
+        serviceScope.launch {
+            val savedName = captureEngine.stopRecordingAsync()
+            promoteForegroundNotification(includeMediaProjection = false)
+            updateRecordingUiState(0)
+            if (savedName != null) {
+                Toast.makeText(
+                    applicationContext,
+                    getString(R.string.overlay_record_saved, savedName),
+                    Toast.LENGTH_SHORT
+                ).show()
             }
-        } else if (!shouldKeepOverlay) {
-            stopOverlayAndSelf()
+            val shouldKeepOverlay = _isRunning.value ||
+                boostEngine.isManualOverlayEnabled() ||
+                boostEngine.getActiveGamingSession()?.overlayStarted == true
+            if (shouldKeepOverlay && Settings.canDrawOverlays(this@FloatingBoosterService)) {
+                _isRunning.value = true
+                if (handleView == null && panelView == null) {
+                    showCollapsedHandle()
+                }
+            } else if (!shouldKeepOverlay) {
+                stopOverlayAndSelf()
+            }
         }
     }
 
@@ -616,13 +668,12 @@ class FloatingBoosterService : Service() {
         )
 
         val isRec = ::captureEngine.isInitialized && captureEngine.isRecording.value
-        val bodyText = if (isRec) {
-            getString(
-                R.string.overlay_notif_recording_body,
-                captureEngine.formatElapsed(captureEngine.recordingElapsedSeconds.value)
-            )
-        } else {
-            getString(R.string.overlay_notif_body)
+        val isPaused = isRec && captureEngine.isPaused.value
+        val elapsedStr = if (isRec) captureEngine.formatElapsed(captureEngine.recordingElapsedSeconds.value) else "00:00"
+        val bodyText = when {
+            isRec && isPaused -> getString(R.string.overlay_notif_recording_paused_body, elapsedStr)
+            isRec -> getString(R.string.overlay_notif_recording_body, elapsedStr)
+            else -> getString(R.string.overlay_notif_body)
         }
 
         val builder = NotificationCompat.Builder(this, ThermalAlertNotifier.CHANNEL_OVERLAY_ID)
@@ -634,6 +685,17 @@ class FloatingBoosterService : Service() {
             .setContentIntent(openAppIntent)
 
         if (isRec) {
+            val togglePauseIntent = PendingIntent.getService(
+                this,
+                4,
+                Intent(this, FloatingBoosterService::class.java).apply { action = ACTION_TOGGLE_PAUSE_RECORDING },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.addAction(
+                0,
+                getString(if (isPaused) R.string.overlay_record_resume_action else R.string.overlay_record_pause_action),
+                togglePauseIntent
+            )
             val stopRecIntent = PendingIntent.getService(
                 this,
                 3,

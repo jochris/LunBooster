@@ -4,11 +4,14 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -28,6 +31,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -78,6 +82,17 @@ class SmartGameWatcherService : Service() {
     private var homeExitCounter: Int = 0
     private var lastNotifiedStatusText: String = ""
 
+    private val isScreenInteractive = MutableStateFlow(true)
+    private var screenReceiverRegistered = false
+    private val screenStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(ctx: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> isScreenInteractive.value = false
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> isScreenInteractive.value = true
+            }
+        }
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -88,6 +103,10 @@ class SmartGameWatcherService : Service() {
         prefsRepository = UserPreferencesRepository(applicationContext)
         notifier = ThermalAlertNotifier(applicationContext)
         notifier.ensureChannels()
+
+        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+        isScreenInteractive.value = pm?.isInteractive ?: true
+        registerScreenStateReceiver()
 
         _isRunning.value = true
         startForegroundCompat(buildNotification(getString(R.string.watcher_notif_idle)))
@@ -103,6 +122,25 @@ class SmartGameWatcherService : Service() {
         }
 
         startWatchingLoop()
+    }
+
+    private fun registerScreenStateReceiver() {
+        if (screenReceiverRegistered) return
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        runCatching {
+            registerReceiver(screenStateReceiver, filter)
+            screenReceiverRegistered = true
+        }
+    }
+
+    private fun unregisterScreenStateReceiver() {
+        if (!screenReceiverRegistered) return
+        runCatching { unregisterReceiver(screenStateReceiver) }
+        screenReceiverRegistered = false
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -122,6 +160,11 @@ class SmartGameWatcherService : Service() {
         if (watcherJob?.isActive == true) return
         watcherJob = serviceScope.launch {
             while (isActive) {
+                if (!isScreenInteractive.value) {
+                    isScreenInteractive.first { it }
+                    delay(400L)
+                }
+
                 if (!boostEngine.hasUsageStatsPermission()) {
                     delay(4000L)
                     continue
@@ -186,7 +229,45 @@ class SmartGameWatcherService : Service() {
     }
 
     private suspend fun triggerAutoBoostForGame(profile: GameProfileEntity) {
-        val result = boostEngine.performBoost(cleanCache = profile.autoCleanCache)
+        val currentPrefs = withContext(Dispatchers.IO) {
+            prefsRepository.getSnapshot()
+        }
+        val result = boostEngine.performBoost(
+            cleanCache = profile.autoCleanCache,
+            targetFps = profile.targetFps
+        )
+
+        if ((profile.lockPeakRefreshRate || currentPrefs.nativePeakRefreshRateLock) &&
+            profile.lockPeakRefreshRate &&
+            boostEngine.hasWriteSettingsPermission()
+        ) {
+            boostEngine.setPeakRefreshRateLock(true, targetHz = profile.targetRefreshRateHz)
+        }
+        if (currentPrefs.nativeWifiLowLatencyLock || profile.networkPriorityMonitor) {
+            boostEngine.setWifiLowLatencyLock(true)
+        }
+
+        val adbExecuted = if (currentPrefs.adbEngineEnabled &&
+            currentPrefs.adbPaired &&
+            profile.enableAdbBoost
+        ) {
+            val whitelist = withContext(Dispatchers.IO) {
+                database.quickChatAppDao().getEnabledNow().map { it.packageName }.toSet()
+            }
+            val effectivePrefs = currentPrefs.copy(
+                adbForceStopBackground = currentPrefs.adbForceStopBackground && profile.adbForceStopBackground,
+                adbCompileSpeedProfile = currentPrefs.adbCompileSpeedProfile || profile.adbCompileSpeedProfile
+            )
+            InternalAdbEngine.executeOnDemandOptimization(
+                context = applicationContext,
+                prefs = effectivePrefs,
+                targetGamePackages = listOf(profile.packageName),
+                whitelistedPackages = whitelist
+            ).executed
+        } else {
+            false
+        }
+
         withContext(Dispatchers.IO) {
             database.boostSessionLogDao().insertLog(
                 BoostSessionLogEntity(
@@ -194,7 +275,7 @@ class SmartGameWatcherService : Service() {
                     cacheCleanedMb = result.cacheCleanedMb,
                     temperatureBeforeC = result.tempBeforeC,
                     temperatureAfterC = result.tempAfterC,
-                    triggerSource = "Auto • ${profile.displayName}"
+                    triggerSource = if (adbExecuted) "Auto + ADB • ${profile.displayName}" else "Auto • ${profile.displayName}"
                 )
             )
             database.boostSessionLogDao().pruneOldLogs()
@@ -333,6 +414,7 @@ class SmartGameWatcherService : Service() {
     override fun onDestroy() {
         _isRunning.value = false
         _activeDetectedGame.value = null
+        unregisterScreenStateReceiver()
         watcherJob?.cancel()
         serviceScope.cancel()
         super.onDestroy()

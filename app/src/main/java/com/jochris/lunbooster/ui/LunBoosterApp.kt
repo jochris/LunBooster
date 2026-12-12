@@ -37,7 +37,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -63,7 +62,6 @@ import com.jochris.lunbooster.ui.screens.GamesScreen
 import com.jochris.lunbooster.ui.screens.SettingsScreen
 import com.jochris.lunbooster.ui.theme.LunBoosterTheme
 import com.jochris.lunbooster.ui.viewmodel.*
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 
 const val ROUTE_DASHBOARD = "dashboard"
@@ -108,14 +106,6 @@ private val NAV_DESTINATIONS = listOf(
     )
 )
 
-private val PREWARM_ROUTE_ORDER = listOf(
-    ROUTE_GAMES,
-    ROUTE_BATTERY,
-    ROUTE_SETTINGS,
-    ROUTE_SETTINGS_ADDITIONAL,
-    ROUTE_SETTINGS_ADB_ADVANCED
-)
-
 @Composable
 private fun RetainedScreenLayer(
     isActive: () -> Boolean,
@@ -154,32 +144,24 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
 
     val snackbarHostState = remember { SnackbarHostState() }
     var currentRoute by rememberSaveable { mutableStateOf(ROUTE_DASHBOARD) }
-    var mountedRoutes by remember { mutableStateOf(setOf(currentRoute)) }
+    var mountedPrimaryRoutes by remember { mutableStateOf(setOf(ROUTE_DASHBOARD)) }
 
     val navigateTo: (String) -> Unit = remember {
         { route ->
-            if (route !in mountedRoutes) {
-                mountedRoutes = mountedRoutes + route
+            if (route == ROUTE_DASHBOARD || route == ROUTE_GAMES || route == ROUTE_BATTERY || route == ROUTE_SETTINGS) {
+                if (route !in mountedPrimaryRoutes) {
+                    mountedPrimaryRoutes = mountedPrimaryRoutes + route
+                }
             }
             currentRoute = route
         }
     }
 
-    LaunchedEffect(Unit) {
-        withFrameNanos { }
-        delay(80L)
-        for (route in PREWARM_ROUTE_ORDER) {
-            if (route !in mountedRoutes) {
-                withFrameNanos { }
-                mountedRoutes = mountedRoutes + route
-                delay(70L)
-            }
-        }
-    }
-
     LaunchedEffect(currentRoute) {
-        if (currentRoute !in mountedRoutes) {
-            mountedRoutes = mountedRoutes + currentRoute
+        if (currentRoute == ROUTE_DASHBOARD || currentRoute == ROUTE_GAMES || currentRoute == ROUTE_BATTERY || currentRoute == ROUTE_SETTINGS) {
+            if (currentRoute !in mountedPrimaryRoutes) {
+                mountedPrimaryRoutes = mountedPrimaryRoutes + currentRoute
+            }
         }
         viewModel.setCurrentRoute(currentRoute)
     }
@@ -366,7 +348,7 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                     }
 
                     Box(modifier = Modifier.weight(1f).fillMaxSize()) {
-                        if (ROUTE_DASHBOARD in mountedRoutes) {
+                        if (ROUTE_DASHBOARD in mountedPrimaryRoutes) {
                             RetainedScreenLayer(isActive = { currentRoute == ROUTE_DASHBOARD }) {
                                 val isDashboardActive = currentRoute == ROUTE_DASHBOARD
                                 val telemetry by viewModel.telemetry.collectWhenActive(isDashboardActive)
@@ -418,7 +400,7 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                             }
                         }
 
-                        if (ROUTE_GAMES in mountedRoutes) {
+                        if (ROUTE_GAMES in mountedPrimaryRoutes) {
                             RetainedScreenLayer(isActive = { currentRoute == ROUTE_GAMES }) {
                                 val gameProfiles by viewModel.gameProfiles.collectAsStateWithLifecycle()
                                 val installedApps by viewModel.installedApps.collectAsStateWithLifecycle()
@@ -438,7 +420,7 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                             }
                         }
 
-                        if (ROUTE_BATTERY in mountedRoutes) {
+                        if (ROUTE_BATTERY in mountedPrimaryRoutes) {
                             RetainedScreenLayer(isActive = { currentRoute == ROUTE_BATTERY }) {
                                 val isBatteryActive = currentRoute == ROUTE_BATTERY
                                 val telemetry by viewModel.telemetry.collectWhenActive(isBatteryActive)
@@ -457,7 +439,7 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                             }
                         }
 
-                        if (ROUTE_SETTINGS in mountedRoutes) {
+                        if (ROUTE_SETTINGS in mountedPrimaryRoutes) {
                             RetainedScreenLayer(isActive = { currentRoute == ROUTE_SETTINGS }) {
                                 val isSettingsActive = currentRoute == ROUTE_SETTINGS
                                 val permissions by viewModel.permissions.collectAsStateWithLifecycle()
@@ -467,6 +449,7 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                                 val availableUpdate by viewModel.availableUpdate.collectAsStateWithLifecycle()
                                 val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsStateWithLifecycle()
                                 val isScreenRecording by viewModel.isScreenRecording.collectAsStateWithLifecycle()
+                                val isRecordingPaused by viewModel.isRecordingPaused.collectAsStateWithLifecycle()
                                 val recordingElapsedSeconds by viewModel.recordingElapsedSeconds.collectWhenActive(isSettingsActive)
                                 val recordedVideos by viewModel.recordedVideos.collectAsStateWithLifecycle()
                                 val adbRuntimeState by viewModel.adbRuntimeState.collectAsStateWithLifecycle()
@@ -494,15 +477,18 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                                     onSelectCrosshairStyle = remember(viewModel) { { viewModel.setCrosshairStyle(it) } },
                                     onSelectCrosshairColor = remember(viewModel) { { viewModel.setCrosshairColor(it) } },
                                     isScreenRecording = isScreenRecording,
+                                    isRecordingPaused = isRecordingPaused,
                                     recordingElapsedSeconds = recordingElapsedSeconds,
                                     recordedVideos = recordedVideos,
                                     onToggleRecording = remember(viewModel) { { viewModel.toggleScreenRecording() } },
+                                    onTogglePauseRecording = remember(viewModel) { { viewModel.togglePauseScreenRecording() } },
                                     onTakeScreenshot = remember(viewModel) { { viewModel.takeQuickScreenshot() } },
                                     onSelectRecorderAudioSource = remember(viewModel) { { viewModel.setRecorderAudioSource(it) } },
                                     onChangeRecorderMicGain = remember(viewModel) { { viewModel.setRecorderMicGainPercent(it) } },
                                     onSelectRecorderResolution = remember(viewModel) { { viewModel.setRecorderResolution(it) } },
                                     onSelectRecorderFps = remember(viewModel) { { viewModel.setRecorderFps(it) } },
                                     onSelectRecorderBitrate = remember(viewModel) { { viewModel.setRecorderBitrate(it) } },
+                                    onSelectRecorderCountdown = remember(viewModel) { { viewModel.setRecorderCountdownSeconds(it) } },
                                     onRequestAudioPermission = requestAudioPermission,
                                     onPlayRecordedVideo = remember(viewModel) { { viewModel.playRecordedVideo(it) } },
                                     onShareRecordedVideo = remember(viewModel) { { viewModel.shareRecordedVideo(it) } },
@@ -529,61 +515,59 @@ fun LunBoosterApp(viewModel: LunBoosterViewModel) {
                             }
                         }
 
-                        if (ROUTE_SETTINGS_ADDITIONAL in mountedRoutes) {
-                            RetainedScreenLayer(isActive = { currentRoute == ROUTE_SETTINGS_ADDITIONAL }) {
-                                val adbRuntimeState by viewModel.adbRuntimeState.collectAsStateWithLifecycle()
-                                val permissions by viewModel.permissions.collectAsStateWithLifecycle()
+                        if (currentRoute == ROUTE_SETTINGS_ADDITIONAL) {
+                            val adbRuntimeState by viewModel.adbRuntimeState.collectAsStateWithLifecycle()
+                            val permissions by viewModel.permissions.collectAsStateWithLifecycle()
 
-                                AdditionalSettingsScreen(
-                                    preferences = preferences,
-                                    adbState = adbRuntimeState,
-                                    peakRefreshRateHz = viewModel.devicePeakRefreshRateHz,
-                                    hasWriteSettingsPermission = permissions.hasWriteSettingsPermission,
-                                    onTogglePeakRefreshRateLock = remember(viewModel) {
-                                        { viewModel.setNativePeakRefreshRateLock(it) }
-                                    },
-                                    onToggleWifiLowLatencyLock = remember(viewModel) {
-                                        { viewModel.setNativeWifiLowLatencyLock(it) }
-                                    },
-                                    onToggleZeroPollingAutoSleep = remember(viewModel) {
-                                        { viewModel.setNativeZeroPollingAutoSleep(it) }
-                                    },
-                                    onNavigateBack = remember(navigateTo) {
-                                        { navigateTo(ROUTE_SETTINGS) }
-                                    },
-                                    onOpenAdbAdvanced = remember(navigateTo) {
-                                        { navigateTo(ROUTE_SETTINGS_ADB_ADVANCED) }
-                                    }
-                                )
-                            }
+                            AdditionalSettingsScreen(
+                                preferences = preferences,
+                                adbState = adbRuntimeState,
+                                peakRefreshRateHz = viewModel.devicePeakRefreshRateHz,
+                                hasWriteSettingsPermission = permissions.hasWriteSettingsPermission,
+                                onTogglePeakRefreshRateLock = remember(viewModel) {
+                                    { viewModel.setNativePeakRefreshRateLock(it) }
+                                },
+                                onToggleWifiLowLatencyLock = remember(viewModel) {
+                                    { viewModel.setNativeWifiLowLatencyLock(it) }
+                                },
+                                onToggleZeroPollingAutoSleep = remember(viewModel) {
+                                    { viewModel.setNativeZeroPollingAutoSleep(it) }
+                                },
+                                onNavigateBack = remember(navigateTo) {
+                                    { navigateTo(ROUTE_SETTINGS) }
+                                },
+                                onOpenAdbAdvanced = remember(navigateTo) {
+                                    { navigateTo(ROUTE_SETTINGS_ADB_ADVANCED) }
+                                }
+                            )
                         }
 
-                        if (ROUTE_SETTINGS_ADB_ADVANCED in mountedRoutes) {
-                            RetainedScreenLayer(isActive = { currentRoute == ROUTE_SETTINGS_ADB_ADVANCED }) {
-                                val adbRuntimeState by viewModel.adbRuntimeState.collectAsStateWithLifecycle()
+                        if (currentRoute == ROUTE_SETTINGS_ADB_ADVANCED) {
+                            val adbRuntimeState by viewModel.adbRuntimeState.collectAsStateWithLifecycle()
 
-                                AdbAdvancedSettingsScreen(
-                                    preferences = preferences,
-                                    adbState = adbRuntimeState,
-                                    onNavigateBack = remember(navigateTo) {
-                                        { navigateTo(ROUTE_SETTINGS_ADDITIONAL) }
-                                    },
-                                    onStartPortDiscovery = remember(viewModel) { { viewModel.startAdbPortDiscovery() } },
-                                    onStopPortDiscovery = remember(viewModel) { { viewModel.stopAdbPortDiscovery() } },
-                                    onStartNotificationPairing = remember(viewModel) { { viewModel.startAdbNotificationPairing() } },
-                                    onCancelPairing = remember(viewModel) { { viewModel.cancelAdbPairing() } },
-                                    onSubmitManualPairing = remember(viewModel) {
-                                        { code, pPort, cPort -> viewModel.submitManualAdbPairing(code, pPort, cPort) }
-                                    },
-                                    onDisconnectAdb = remember(viewModel) { { viewModel.disconnectAdbEngine() } },
-                                    onRunOnDemandAdbNow = remember(viewModel) { { viewModel.runOnDemandAdbBoostNow() } },
-                                    onToggleAdbEngineEnabled = remember(viewModel) { { viewModel.setAdbEngineEnabled(it) } },
-                                    onToggleForceStopBackground = remember(viewModel) { { viewModel.setAdbForceStopBackground(it) } },
-                                    onToggleGameModePerformance = remember(viewModel) { { viewModel.setAdbGameModePerformance(it) } },
-                                    onToggleTrimSystemCache = remember(viewModel) { { viewModel.setAdbTrimSystemCache(it) } },
-                                    onToggleCompileSpeedProfile = remember(viewModel) { { viewModel.setAdbCompileSpeedProfile(it) } }
-                                )
-                            }
+                            AdbAdvancedSettingsScreen(
+                                preferences = preferences,
+                                adbState = adbRuntimeState,
+                                onNavigateBack = remember(navigateTo) {
+                                    { navigateTo(ROUTE_SETTINGS_ADDITIONAL) }
+                                },
+                                onStartPortDiscovery = remember(viewModel) { { viewModel.startAdbPortDiscovery() } },
+                                onStopPortDiscovery = remember(viewModel) { { viewModel.stopAdbPortDiscovery() } },
+                                onStartNotificationPairing = remember(viewModel) { { viewModel.startAdbNotificationPairing() } },
+                                onCancelPairing = remember(viewModel) { { viewModel.cancelAdbPairing() } },
+                                onSubmitManualPairing = remember(viewModel) {
+                                    { code, pPort, cPort -> viewModel.submitManualAdbPairing(code, pPort, cPort) }
+                                },
+                                onDisconnectAdb = remember(viewModel) { { viewModel.disconnectAdbEngine() } },
+                                onRunOnDemandAdbNow = remember(viewModel) { { viewModel.runOnDemandAdbBoostNow() } },
+                                onTestAdbConnection = remember(viewModel) { { viewModel.testAdbConnectionNow() } },
+                                onOpenWirelessDebugging = remember(viewModel) { { viewModel.openWirelessDebuggingSettings() } },
+                                onToggleAdbEngineEnabled = remember(viewModel) { { viewModel.setAdbEngineEnabled(it) } },
+                                onToggleForceStopBackground = remember(viewModel) { { viewModel.setAdbForceStopBackground(it) } },
+                                onToggleGameModePerformance = remember(viewModel) { { viewModel.setAdbGameModePerformance(it) } },
+                                onToggleTrimSystemCache = remember(viewModel) { { viewModel.setAdbTrimSystemCache(it) } },
+                                onToggleCompileSpeedProfile = remember(viewModel) { { viewModel.setAdbCompileSpeedProfile(it) } }
+                            )
                         }
                     }
                 }

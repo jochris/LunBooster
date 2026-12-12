@@ -123,8 +123,7 @@ class BoostAndFocusEngine(
             }
         }
 
-        System.gc()
-        delay(320)
+        delay(240)
 
         val after = telemetryEngine.captureSnapshot(measureNetworkPing = false)
         val rawFreedMb = (after.ramAvailableMb - before.ramAvailableMb).toInt().coerceAtLeast(0)
@@ -419,12 +418,14 @@ class BoostAndFocusEngine(
         }.getOrDefault(60)
     }
 
-    fun setPeakRefreshRateLock(enabled: Boolean): Boolean {
+    fun setPeakRefreshRateLock(enabled: Boolean, targetHz: Int = 0): Boolean {
         if (!hasWriteSettingsPermission()) return false
         return runCatching {
             val cr = context.contentResolver
             if (enabled) {
-                val peakHz = getDevicePeakRefreshRateHz().toFloat()
+                val devicePeak = getDevicePeakRefreshRateHz()
+                val desiredHz = if (targetHz > 0) targetHz.coerceIn(60, devicePeak) else devicePeak
+                val peakHz = desiredHz.toFloat()
                 if (!sessionPrefs.contains(KEY_PREV_PEAK_REFRESH)) {
                     val prevPeak = runCatching {
                         Settings.System.getFloat(cr, "peak_refresh_rate")
@@ -439,7 +440,7 @@ class BoostAndFocusEngine(
                 }
                 runCatching { Settings.System.putFloat(cr, "peak_refresh_rate", peakHz) }
                 runCatching { Settings.System.putFloat(cr, "min_refresh_rate", peakHz) }
-                runCatching { Settings.System.putInt(cr, "user_refresh_rate", peakHz.roundToInt()) }
+                runCatching { Settings.System.putInt(cr, "user_refresh_rate", desiredHz) }
                 sessionPrefs.edit().putBoolean(KEY_REFRESH_RATE_LOCKED, true).apply()
             } else {
                 if (sessionPrefs.contains(KEY_PREV_PEAK_REFRESH)) {

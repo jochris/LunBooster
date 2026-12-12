@@ -334,6 +334,15 @@ private fun GameProfileCard(
                             stringResource(R.string.badge_brightness_lock, profile.targetBrightnessPercent)
                         )
                     }
+                    if (profile.lockPeakRefreshRate && profile.targetRefreshRateHz > 0) {
+                        MiniFeatureBadge(
+                            R.drawable.ic_lun_bolt,
+                            "${profile.targetRefreshRateHz}Hz"
+                        )
+                    }
+                    if (profile.enableAdbBoost) {
+                        MiniFeatureBadge(R.drawable.ic_lun_cpu_core, "ADB")
+                    }
                     if (profile.autoRestoreOnExit) {
                         MiniFeatureBadge(R.drawable.ic_lun_restore_normal, stringResource(R.string.badge_restore))
                     }

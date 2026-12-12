@@ -313,6 +313,14 @@ fun LunBoosterViewModel.setRecorderMicGainPercent(gainPercent: Int) {
     )
 }
 
+fun LunBoosterViewModel.setRecorderCountdownSeconds(seconds: Int) {
+    val clamped = seconds.coerceIn(0, 10)
+    updatePrefsInstant(
+        transform = { it.copy(recorderCountdownSeconds = clamped) },
+        persist = { repository.setRecorderCountdownSeconds(clamped) }
+    )
+}
+
 fun LunBoosterViewModel.setNativePeakRefreshRateLock(enabled: Boolean) {
     if (enabled && !boostEngine.hasWriteSettingsPermission()) {
         boostEngine.openWriteSettingsPermissionSettings()

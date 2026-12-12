@@ -415,6 +415,30 @@
     <string name="native_opt_autosleep_title">Zero-Polling In-Game Auto-Sleep (0%% CPU)</string>
     <string name="native_opt_autosleep_desc">Automatically suspends background telemetry polling while your game is running and the floating panel is collapsed.</string>
     <string name="adb_modules_locked_notice">Locked — Pair Wireless ADB first to unlock and toggle these optimization modules.</string>
+    <string name="adb_wireless_off_title">Wireless Debugging is OFF</string>
+    <string name="adb_wireless_off_desc">Turn on Wireless Debugging in Developer Options so LunBooster can detect ports and run on-demand ADB boost.</string>
+    <string name="adb_open_dev_options_btn">Open Developer Options</string>
+    <string name="adb_test_connection_btn">Test ADB Connection</string>
+    <string name="adb_test_ping_in_progress">Testing local ADB shell ping...</string>
+    <string name="adb_test_ping_success">ADB Ready • %1$s:%2$d (%3$d ms)</string>
+    <string name="adb_test_ping_failed">ADB test failed (%1$s). Check Wireless Debugging.</string>
+    <string name="overlay_record_paused">Recording paused</string>
+    <string name="overlay_record_resumed">Recording resumed</string>
+    <string name="overlay_notif_recording_paused_body">Recording paused (%1$s) • Tap Resume or Stop</string>
+    <string name="overlay_record_pause_action">Pause</string>
+    <string name="overlay_record_resume_action">Resume</string>
+    <string name="recorder_countdown_label">Start Countdown</string>
+    <string name="recorder_countdown_off">OFF</string>
+    <string name="profile_override_section_title">Display &amp; ADB Override</string>
+    <string name="profile_refresh_lock_toggle">Lock Refresh Rate for this Game</string>
+    <string name="profile_target_hz_label">Target Refresh Rate</string>
+    <string name="profile_hz_auto">Auto Peak</string>
+    <string name="profile_adb_boost_toggle">Enable ADB Boost on Launch</string>
+    <string name="profile_adb_forcestop_toggle">ADB: Force-Stop Background Apps</string>
+    <string name="profile_adb_compile_toggle">ADB: Compile Speed Profile (AOT)</string>
+    <string name="update_downloading_desc">Downloading LunBooster v%1$s...</string>
+    <string name="update_download_queued_toast">Downloading %1$s — check your notification shade.</string>
+    <string name="update_invalid_url_toast">Blocked unsafe update URL (HTTPS required).</string>
 </resources>
 
 

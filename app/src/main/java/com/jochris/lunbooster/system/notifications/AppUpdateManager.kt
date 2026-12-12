@@ -1,9 +1,11 @@
 package com.jochris.lunbooster.system
 
+import android.app.DownloadManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Environment
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.jochris.lunbooster.BuildConfig
@@ -45,6 +47,12 @@ sealed class UpdateCheckResult {
     data class Error(val repo: String, val reason: String) : UpdateCheckResult()
 }
 
+sealed class UpdateDownloadOutcome {
+    data class QueuedInDownloadManager(val fileName: String) : UpdateDownloadOutcome()
+    data object OpenedInBrowser : UpdateDownloadOutcome()
+    data object InvalidUrl : UpdateDownloadOutcome()
+}
+
 class AppUpdateManager(
     private val context: Context,
     private val thermalNotifier: ThermalAlertNotifier
@@ -62,6 +70,14 @@ class AppUpdateManager(
         private const val KEY_DISMISSED_VERSION = "dismissed_version"
         private const val DEFAULT_FALLBACK_REPO = "jochris/LunBooster"
         private const val DEFAULT_DOWNLOAD_URL = "https://github.com/jochris/LunBooster/releases/latest"
+
+        fun isSafeHttpsUrl(rawUrl: String?): Boolean {
+            if (rawUrl.isNullOrBlank()) return false
+            val trimmed = rawUrl.trim()
+            if (trimmed.any { it.isWhitespace() }) return false
+            val parsed = runCatching { URL(trimmed) }.getOrNull() ?: return false
+            return parsed.protocol.equals("https", ignoreCase = true) && !parsed.host.isNullOrBlank()
+        }
     }
 
     fun getGitHubRepo(): String {
@@ -157,9 +173,8 @@ class AppUpdateManager(
             appObj.optString("min_version", "1.0.0")
         )
         val forceUpdate = appObj.optBoolean("force_update", false)
-        val downloadUrl = appObj.optString("download_url", DEFAULT_DOWNLOAD_URL)
-            .trim()
-            .ifBlank { DEFAULT_DOWNLOAD_URL }
+        val rawDownloadUrl = appObj.optString("download_url", DEFAULT_DOWNLOAD_URL).trim()
+        val downloadUrl = if (isSafeHttpsUrl(rawDownloadUrl)) rawDownloadUrl else DEFAULT_DOWNLOAD_URL
 
         val appConfig = RemoteAppConfig(
             latestVersion = latestVersion,
@@ -181,7 +196,8 @@ class AppUpdateManager(
                 val type = item.optString("type", "announcement").trim().lowercase(Locale.ROOT)
                     .ifBlank { "announcement" }
                 val actionLabel = item.optNullableString("action_label")
-                val actionUrl = item.optNullableString("action_url")
+                val rawActionUrl = item.optNullableString("action_url")
+                val actionUrl = rawActionUrl?.takeIf { isSafeHttpsUrl(it) }
                 val notify = item.optBoolean("notify", false)
                 val expiresAt = item.optNullableString("expires_at")
                 val createdAt = item.optNullableString("created_at")
@@ -354,13 +370,46 @@ class AppUpdateManager(
     }
 
     fun openUpdateDownload(url: String) {
-        if (url.isBlank()) return
+        if (!isSafeHttpsUrl(url)) return
         runCatching {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url.trim())).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(intent)
         }
+    }
+
+    fun downloadOrOpenUpdate(info: AppUpdateInfo): UpdateDownloadOutcome {
+        val targetUrl = info.downloadUrl.takeIf { isSafeHttpsUrl(it) }
+            ?: info.releasePageUrl.takeIf { isSafeHttpsUrl(it) }
+            ?: return UpdateDownloadOutcome.InvalidUrl
+
+        val urlPath = runCatching { URL(targetUrl).path.lowercase(Locale.US) }.getOrDefault("")
+        if (urlPath.endsWith(".apk")) {
+            val safeVersion = normalizeVersionTag(info.latestVersion)
+                .replace(Regex("[^A-Za-z0-9._-]"), "_")
+                .ifBlank { "latest" }
+            val fileName = "LunBooster-$safeVersion.apk"
+            val enqueued = runCatching {
+                val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
+                    ?: return@runCatching false
+                val request = DownloadManager.Request(Uri.parse(targetUrl)).apply {
+                    setTitle("LunBooster v$safeVersion")
+                    setDescription(context.getString(R.string.update_downloading_desc, safeVersion))
+                    setMimeType("application/vnd.android.package-archive")
+                    setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+                }
+                dm.enqueue(request)
+                true
+            }.getOrDefault(false)
+            if (enqueued) {
+                return UpdateDownloadOutcome.QueuedInDownloadManager(fileName)
+            }
+        }
+
+        openUpdateDownload(targetUrl)
+        return UpdateDownloadOutcome.OpenedInBrowser
     }
 
     fun openGitHubReleasesPage(repo: String = getGitHubRepo()) {
@@ -372,7 +421,10 @@ class AppUpdateManager(
         if (!thermalNotifier.hasNotificationPermission()) return false
         thermalNotifier.ensureChannels()
 
-        val downloadIntent = Intent(Intent.ACTION_VIEW, Uri.parse(info.downloadUrl)).apply {
+        val safeUrl = info.downloadUrl.takeIf { isSafeHttpsUrl(it) }
+            ?: info.releasePageUrl.takeIf { isSafeHttpsUrl(it) }
+            ?: DEFAULT_DOWNLOAD_URL
+        val downloadIntent = Intent(Intent.ACTION_VIEW, Uri.parse(safeUrl)).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         val pendingIntent = PendingIntent.getActivity(
@@ -414,7 +466,7 @@ class AppUpdateManager(
         val notificationId = ThermalAlertNotifier.ANNOUNCEMENT_BASE_NOTIFICATION_ID +
             (abs(notice.id.hashCode()) % 5000)
 
-        val targetUrl = notice.actionUrl?.trim().orEmpty()
+        val targetUrl = notice.actionUrl?.trim()?.takeIf { isSafeHttpsUrl(it) }.orEmpty()
         val clickIntent = if (targetUrl.isNotBlank()) {
             Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

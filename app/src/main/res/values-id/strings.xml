@@ -415,6 +415,30 @@
     <string name="native_opt_autosleep_title">Auto-Sleep 0%% CPU Saat Bermain</string>
     <string name="native_opt_autosleep_desc">Otomatis menghentikan seluruh pembacaan telemetri latar saat game berjalan dan panel mengambang tertutup.</string>
     <string name="adb_modules_locked_notice">Terkunci — Lakukan Pairing Wireless ADB terlebih dahulu untuk mengaktifkan fitur optimasi ini.</string>
+    <string name="adb_wireless_off_title">Proses Debug Nirkabel Mati</string>
+    <string name="adb_wireless_off_desc">Aktifkan Proses Debug Nirkabel di Opsi Pengembang agar LunBooster bisa mendeteksi port dan menjalankan boost ADB.</string>
+    <string name="adb_open_dev_options_btn">Buka Opsi Pengembang</string>
+    <string name="adb_test_connection_btn">Tes Koneksi ADB</string>
+    <string name="adb_test_ping_in_progress">Menguji ping shell ADB lokal...</string>
+    <string name="adb_test_ping_success">ADB Siap • %1$s:%2$d (%3$d ms)</string>
+    <string name="adb_test_ping_failed">Tes ADB gagal (%1$s). Pastikan Debug Nirkabel aktif.</string>
+    <string name="overlay_record_paused">Rekaman dijeda</string>
+    <string name="overlay_record_resumed">Rekaman dilanjutkan</string>
+    <string name="overlay_notif_recording_paused_body">Rekaman dijeda (%1$s) • Ketuk Lanjut atau Stop</string>
+    <string name="overlay_record_pause_action">Jeda</string>
+    <string name="overlay_record_resume_action">Lanjut</string>
+    <string name="recorder_countdown_label">Hitung Mundur Mulai</string>
+    <string name="recorder_countdown_off">MATI</string>
+    <string name="profile_override_section_title">Override Layar &amp; ADB</string>
+    <string name="profile_refresh_lock_toggle">Kunci Refresh Rate untuk Game Ini</string>
+    <string name="profile_target_hz_label">Target Refresh Rate</string>
+    <string name="profile_hz_auto">Auto Maks</string>
+    <string name="profile_adb_boost_toggle">Aktifkan Boost ADB Saat Buka Game</string>
+    <string name="profile_adb_forcestop_toggle">ADB: Force-Stop Aplikasi Latar</string>
+    <string name="profile_adb_compile_toggle">ADB: Compile Speed Profile (AOT)</string>
+    <string name="update_downloading_desc">Mengunduh LunBooster v%1$s...</string>
+    <string name="update_download_queued_toast">Mengunduh %1$s — cek panel notifikasi.</string>
+    <string name="update_invalid_url_toast">URL pembaruan tidak aman diblokir (wajib HTTPS).</string>
 </resources>
 
 

@@ -13,6 +13,7 @@ import com.jochris.lunbooster.system.InternalAdbEngine
 import com.jochris.lunbooster.system.OverlayMediaCaptureEngine
 import com.jochris.lunbooster.system.ScreenCapturePermissionActivity
 import com.jochris.lunbooster.system.UpdateCheckResult
+import com.jochris.lunbooster.system.UpdateDownloadOutcome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -142,6 +143,20 @@ fun LunBoosterViewModel.runOnDemandAdbBoostNow() {
     }
 }
 
+fun LunBoosterViewModel.testAdbConnectionNow() {
+    viewModelScope.launch {
+        val result = InternalAdbEngine.testAdbConnection(
+            context = appContext,
+            prefs = preferences.value
+        )
+        _snackbarMessage.value = result.detail
+    }
+}
+
+fun LunBoosterViewModel.openWirelessDebuggingSettings() {
+    openDeveloperOptionsForFreeform()
+}
+
 fun LunBoosterViewModel.toggleScreenRecording() {
     if (FloatingBoosterService.isRecording.value) {
         FloatingBoosterService.stopActiveRecording(appContext)
@@ -154,6 +169,12 @@ fun LunBoosterViewModel.toggleScreenRecording() {
             appContext,
             ScreenCapturePermissionActivity.MODE_RECORD
         )
+    }
+}
+
+fun LunBoosterViewModel.togglePauseScreenRecording() {
+    if (FloatingBoosterService.isRecording.value) {
+        FloatingBoosterService.togglePauseActiveRecording(appContext)
     }
 }
 
@@ -339,7 +360,18 @@ fun LunBoosterViewModel.openGitHubReleases() {
 fun LunBoosterViewModel.downloadLatestUpdate() {
     val info = _forceUpdateInfo.value ?: _availableUpdate.value ?: _syncedReleaseInfo.value
     if (info != null) {
-        appUpdateManager.openUpdateDownload(info.downloadUrl)
+        when (val outcome = appUpdateManager.downloadOrOpenUpdate(info)) {
+            is UpdateDownloadOutcome.QueuedInDownloadManager -> {
+                _snackbarMessage.value = appContext.getString(
+                    R.string.update_download_queued_toast,
+                    outcome.fileName
+                )
+            }
+            UpdateDownloadOutcome.OpenedInBrowser -> Unit
+            UpdateDownloadOutcome.InvalidUrl -> {
+                _snackbarMessage.value = appContext.getString(R.string.update_invalid_url_toast)
+            }
+        }
     } else {
         appUpdateManager.openGitHubReleasesPage(appUpdateManager.getGitHubRepo())
     }

@@ -33,14 +33,17 @@ internal fun FloatingBoosterService.updateRecordingUiState(
     @Suppress("UNUSED_PARAMETER") emeraldNeon: Int = OverlayThemeHelper.COLOR_TEMP_GREEN
 ) {
     val isRec = captureEngine.isRecording.value
+    val isPaused = isRec && captureEngine.isPaused.value
+    val amberPaused = Color.rgb(255, 193, 7)
     val timeStr = captureEngine.formatElapsed(elapsedSeconds)
 
     recTileRefs?.let { refs ->
         if (isRec) {
-            refs.badgeView.applyState(isActive = true, newAccentColor = crimsonRecord)
-            refs.badgeView.alpha = if (elapsedSeconds % 2 == 0) 1.0f else 0.65f
-            refs.labelView.text = timeStr
-            refs.labelView.setTextColor(Color.WHITE)
+            val activeTint = if (isPaused) amberPaused else crimsonRecord
+            refs.badgeView.applyState(isActive = true, newAccentColor = activeTint)
+            refs.badgeView.alpha = if (isPaused || elapsedSeconds % 2 == 0) 1.0f else 0.65f
+            refs.labelView.text = if (isPaused) "PAUSED" else timeStr
+            refs.labelView.setTextColor(if (isPaused) amberPaused else Color.WHITE)
         } else {
             refs.badgeView.alpha = 1.0f
             refs.labelView.text = "Record"
@@ -53,7 +56,34 @@ internal fun FloatingBoosterService.updateRecordingUiState(
         }
     }
 
-    val statusDotColor = if (isRec) crimsonRecord else accentColor
+    headerRecPausePill?.let { pill ->
+        if (isRec) {
+            pill.visibility = android.view.View.VISIBLE
+            pill.text = if (isPaused) "RESUME" else "PAUSE"
+            val pillColor = if (isPaused) amberPaused else crimsonRecord
+            pill.setTextColor(Color.WHITE)
+            pill.background = TacticalChamferBoxDrawable(
+                context = this,
+                fillColor = OverlayThemeHelper.withAlpha(pillColor, 0x38),
+                strokeColor = pillColor,
+                bracketColor = pillColor,
+                cutDp = 5f,
+                otherCutDp = 2f,
+                showBrackets = true,
+                strokeWidthDp = 1.0f,
+                bracketStrokeDp = 1.4f,
+                bracketArmDp = 4.5f
+            )
+        } else {
+            pill.visibility = android.view.View.GONE
+        }
+    }
+
+    val statusDotColor = when {
+        isPaused -> amberPaused
+        isRec -> crimsonRecord
+        else -> accentColor
+    }
     headerStatusDotView?.background = TacticalChamferBoxDrawable(
         context = this,
         fillColor = statusDotColor,
@@ -63,6 +93,75 @@ internal fun FloatingBoosterService.updateRecordingUiState(
         showBrackets = false,
         strokeWidthDp = 0.5f
     )
+}
+
+internal suspend fun FloatingBoosterService.showRecordingCountdown(
+    seconds: Int,
+    accentColor: Int
+) {
+    if (seconds <= 0) return
+    val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+    } else {
+        @Suppress("DEPRECATION")
+        WindowManager.LayoutParams.TYPE_PHONE
+    }
+    val params = WindowManager.LayoutParams(
+        dp(104),
+        dp(104),
+        overlayType,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+        PixelFormat.TRANSLUCENT
+    ).apply {
+        gravity = Gravity.CENTER
+    }
+    val badge = TextView(this).apply {
+        gravity = Gravity.CENTER
+        text = seconds.toString()
+        setTextColor(Color.WHITE)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 42f)
+        typeface = orbitronTypeface
+        setShadowLayer(dp(10).toFloat(), 0f, 0f, accentColor)
+        background = TacticalChamferBoxDrawable(
+            context = this@showRecordingCountdown,
+            fillColor = Color.argb(228, 12, 16, 26),
+            strokeColor = accentColor,
+            bracketColor = accentColor,
+            cutDp = 14f,
+            otherCutDp = 5f,
+            showBrackets = true,
+            strokeWidthDp = 2.0f,
+            bracketStrokeDp = 2.6f,
+            bracketArmDp = 10f
+        )
+    }
+
+    val added = runCatching {
+        windowManager.addView(badge, params)
+        true
+    }.getOrDefault(false)
+    if (!added) return
+
+    try {
+        for (tick in seconds downTo 1) {
+            badge.text = tick.toString()
+            badge.scaleX = 1.24f
+            badge.scaleY = 1.24f
+            badge.alpha = 0.4f
+            badge.animate()
+                .scaleX(1.0f)
+                .scaleY(1.0f)
+                .alpha(1.0f)
+                .setDuration(240L)
+                .start()
+            delay(850L)
+        }
+    } finally {
+        detachViewSafely(badge)
+        delay(80L)
+    }
 }
 
 internal fun FloatingBoosterService.refreshPerformanceModeButtons(accentColor: Int = currentPanelAccentColor) {
@@ -460,6 +559,7 @@ internal fun FloatingBoosterService.removeViews() {
     headerAdbDotView = null
     headerAdbLabelView = null
     headerBatteryTextView = null
+    headerRecPausePill = null
     fpsCellRefs = null
     cpuCellRefs = null
     ramCellRefs = null

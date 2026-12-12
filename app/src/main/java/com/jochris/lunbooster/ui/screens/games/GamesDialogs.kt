@@ -24,6 +24,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -263,6 +264,62 @@ internal fun GameProfileEditorSheet(
                     value = draft.targetBrightnessPercent.toFloat(),
                     onValueChange = { draft = draft.copy(targetBrightnessPercent = it.toInt()) },
                     valueRange = 30f..100f
+                )
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+            Text(
+                text = stringResource(R.string.profile_override_section_title),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+
+            ProfileSwitchRow(
+                label = stringResource(R.string.profile_refresh_lock_toggle),
+                checked = draft.lockPeakRefreshRate,
+                onCheckedChange = { draft = draft.copy(lockPeakRefreshRate = it) }
+            )
+
+            if (draft.lockPeakRefreshRate) {
+                Text(
+                    text = stringResource(R.string.profile_target_hz_label),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        0 to stringResource(R.string.profile_hz_auto),
+                        60 to "60 Hz",
+                        90 to "90 Hz",
+                        120 to "120 Hz"
+                    ).forEach { (hz, label) ->
+                        FilterChip(
+                            selected = draft.targetRefreshRateHz == hz,
+                            onClick = { draft = draft.copy(targetRefreshRateHz = hz) },
+                            label = { Text(label) },
+                            modifier = Modifier.testTag("profile_hz_chip_$hz")
+                        )
+                    }
+                }
+            }
+
+            ProfileSwitchRow(
+                label = stringResource(R.string.profile_adb_boost_toggle),
+                checked = draft.enableAdbBoost,
+                onCheckedChange = { draft = draft.copy(enableAdbBoost = it) }
+            )
+
+            if (draft.enableAdbBoost) {
+                ProfileSwitchRow(
+                    label = stringResource(R.string.profile_adb_forcestop_toggle),
+                    checked = draft.adbForceStopBackground,
+                    onCheckedChange = { draft = draft.copy(adbForceStopBackground = it) }
+                )
+                ProfileSwitchRow(
+                    label = stringResource(R.string.profile_adb_compile_toggle),
+                    checked = draft.adbCompileSpeedProfile,
+                    onCheckedChange = { draft = draft.copy(adbCompileSpeedProfile = it) }
                 )
             }
 

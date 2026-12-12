@@ -508,6 +508,27 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         headerAdbDotView = adbDot
         headerAdbLabelView = adbLabel
 
+        val recPausePill = TextView(this).apply {
+            text = if (captureEngine.isPaused.value) "RESUME" else "PAUSE"
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f)
+            typeface = monoTypeface
+            letterSpacing = 0.04f
+            setPadding(dp(7), dp(3), dp(7), dp(3))
+            visibility = if (captureEngine.isRecording.value) View.VISIBLE else View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                marginEnd = dp(6)
+            }
+            setOnClickListener { v ->
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                handleTogglePauseRecordingAction()
+            }
+        }
+        headerRecPausePill = recPausePill
+
         val closeBtn = OverlayThemeHelper.createRogCloseButton(
             context = this,
             accentColor = accentColor,
@@ -520,6 +541,7 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
         headerRow.addView(gameTitleView)
         headerRow.addView(clockView)
         headerRow.addView(batteryBox)
+        headerRow.addView(recPausePill)
         headerRow.addView(adbPill)
         headerRow.addView(closeBtn)
         stickyHeaderColumn.addView(headerRow)
@@ -1042,18 +1064,20 @@ internal suspend fun FloatingBoosterService.showExpandedPanel(animateDrop: Boole
             addView(icon)
             setOnClickListener { v ->
                 v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                if (captureEngine.isRecording.value) {
-                    captureEngine.stopRecording()
-                }
                 detachViewSafely(scrimWrapper)
-                boostEngine.restoreNormalMode(stopOverlay = false)
-                savePerformanceMode(PerformanceMode.BALANCED)
-                Toast.makeText(
-                    applicationContext,
-                    getString(R.string.restore_normal_done),
-                    Toast.LENGTH_SHORT
-                ).show()
-                stopOverlayAndSelf()
+                serviceScope.launch {
+                    if (captureEngine.isRecording.value) {
+                        captureEngine.stopRecordingAsync()
+                    }
+                    boostEngine.restoreNormalMode(stopOverlay = false)
+                    savePerformanceMode(PerformanceMode.BALANCED)
+                    Toast.makeText(
+                        applicationContext,
+                        getString(R.string.restore_normal_done),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    stopOverlayAndSelf()
+                }
             }
         }
 

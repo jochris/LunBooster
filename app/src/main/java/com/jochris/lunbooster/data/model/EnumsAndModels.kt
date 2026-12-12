@@ -154,7 +154,9 @@ data class AdbEngineRuntimeState(
     val isWirelessDebuggingEnabled: Boolean = false,
     val lastExecutionSummary: String = "",
     val lastExecutionTimestampMs: Long = 0L,
-    val statusDetail: String = ""
+    val statusDetail: String = "",
+    val lastPingLatencyMs: Long = 0L,
+    val isTestingConnection: Boolean = false
 )
 
 @Immutable
@@ -177,6 +179,7 @@ data class UserPreferences(
     val recorderFps: RecorderFps = RecorderFps.FPS_60,
     val recorderBitrate: RecorderBitrate = RecorderBitrate.BITRATE_8M,
     val recorderMicGainPercent: Int = 100,
+    val recorderCountdownSeconds: Int = 3,
     val adbEngineEnabled: Boolean = true,
     val adbForceStopBackground: Boolean = true,
     val adbGameModePerformance: Boolean = true,

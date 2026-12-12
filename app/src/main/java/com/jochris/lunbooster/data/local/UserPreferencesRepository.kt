@@ -51,6 +51,7 @@ class UserPreferencesRepository(private val context: Context) {
         val RECORDER_FPS = stringPreferencesKey("recorder_fps")
         val RECORDER_BITRATE = stringPreferencesKey("recorder_bitrate")
         val RECORDER_MIC_GAIN = intPreferencesKey("recorder_mic_gain_percent")
+        val RECORDER_COUNTDOWN_SECONDS = intPreferencesKey("recorder_countdown_seconds")
         val ADB_ENGINE_ENABLED = booleanPreferencesKey("adb_engine_enabled")
         val ADB_FORCE_STOP_BG = booleanPreferencesKey("adb_force_stop_bg")
         val ADB_GAME_MODE_PERF = booleanPreferencesKey("adb_game_mode_perf")
@@ -97,6 +98,7 @@ class UserPreferencesRepository(private val context: Context) {
             recorderBitrate = prefs[Keys.RECORDER_BITRATE]?.let { runCatching { RecorderBitrate.valueOf(it) }.getOrNull() }
                 ?: RecorderBitrate.BITRATE_8M,
             recorderMicGainPercent = (prefs[Keys.RECORDER_MIC_GAIN] ?: 100).coerceIn(50, 150),
+            recorderCountdownSeconds = (prefs[Keys.RECORDER_COUNTDOWN_SECONDS] ?: 3).coerceIn(0, 10),
             adbEngineEnabled = prefs[Keys.ADB_ENGINE_ENABLED] ?: true,
             adbForceStopBackground = prefs[Keys.ADB_FORCE_STOP_BG] ?: true,
             adbGameModePerformance = prefs[Keys.ADB_GAME_MODE_PERF] ?: true,
@@ -188,6 +190,12 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun setRecorderMicGainPercent(gainPercent: Int) {
         context.lunBoosterDataStore.edit {
             it[Keys.RECORDER_MIC_GAIN] = gainPercent.coerceIn(50, 150)
+        }
+    }
+
+    suspend fun setRecorderCountdownSeconds(seconds: Int) {
+        context.lunBoosterDataStore.edit {
+            it[Keys.RECORDER_COUNTDOWN_SECONDS] = seconds.coerceIn(0, 10)
         }
     }
 

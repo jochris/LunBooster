@@ -43,6 +43,15 @@ data class AdbOptimizationBatchResult(
     val summaryText: String
 )
 
+data class AdbConnectionTestResult(
+    val success: Boolean,
+    val host: String,
+    val port: Int,
+    val latencyMs: Long,
+    val wirelessDebuggingEnabled: Boolean,
+    val detail: String
+)
+
 internal data class ParsedPairingInput(
     val pairingCode: String?,
     val pairingPort: Int,
@@ -982,6 +991,117 @@ object InternalAdbEngine {
                 } else {
                     current
                 }
+            }
+        }
+    }
+
+    suspend fun testAdbConnection(
+        context: Context,
+        prefs: UserPreferences
+    ): AdbConnectionTestResult = withContext(Dispatchers.IO) {
+        val appCtx = context.applicationContext
+        val startMs = System.currentTimeMillis()
+        val wirelessOn = isWirelessDebuggingSettingEnabled(appCtx)
+
+        _runtimeState.update {
+            it.copy(
+                isTestingConnection = true,
+                isWirelessDebuggingEnabled = wirelessOn,
+                statusDetail = appCtx.getString(R.string.adb_test_ping_in_progress)
+            )
+        }
+
+        try {
+            val stateSnap = _runtimeState.value
+            var targetPort = when {
+                stateSnap.detectedConnectPort in 1024..65535 &&
+                    AdbProtocolClient.probeLocalPort(stateSnap.detectedConnectPort, timeoutMs = 350) ->
+                    stateSnap.detectedConnectPort
+                stateSnap.activePort in 1024..65535 &&
+                    AdbProtocolClient.probeLocalPort(stateSnap.activePort, timeoutMs = 350) ->
+                    stateSnap.activePort
+                prefs.adbLastConnectPort in 1024..65535 &&
+                    AdbProtocolClient.probeLocalPort(prefs.adbLastConnectPort, timeoutMs = 350) ->
+                    prefs.adbLastConnectPort
+                else -> 0
+            }
+
+            if (targetPort !in 1024..65535) {
+                targetPort = discoverPortWithTimeout(
+                    appCtx = appCtx,
+                    needPairingPort = false,
+                    timeoutMs = 2400L
+                )
+            }
+
+            val shellResult = AdbProtocolClient.executeEphemeralShell(
+                context = appCtx,
+                preferredHost = _runtimeState.value.detectedHost.ifBlank { null },
+                preferredPort = targetPort,
+                shellCommand = "echo lun_ok",
+                allowAutoConnectFallback = true
+            )
+
+            val latencyMs = (System.currentTimeMillis() - startMs).coerceAtLeast(1L)
+            val liveWireless = isWirelessDebuggingSettingEnabled(appCtx) || shellResult.executed
+            val usedPort = shellResult.port.takeIf { it in 1024..65535 } ?: targetPort
+            val usedHost = shellResult.host.ifBlank { _runtimeState.value.detectedHost.ifBlank { "127.0.0.1" } }
+
+            if (shellResult.executed) {
+                if (usedPort in 1024..65535) {
+                    UserPreferencesRepository(appCtx).setAdbLastConnectPort(usedPort)
+                }
+                val detail = appCtx.getString(
+                    R.string.adb_test_ping_success,
+                    usedHost,
+                    usedPort,
+                    latencyMs
+                )
+                _runtimeState.update {
+                    it.copy(
+                        status = if (prefs.adbPaired) AdbConnectionStatus.CONNECTED_READY else it.status,
+                        activePort = if (usedPort in 1024..65535) usedPort else it.activePort,
+                        detectedConnectPort = if (usedPort in 1024..65535) usedPort else it.detectedConnectPort,
+                        detectedHost = usedHost,
+                        isWirelessDebuggingEnabled = true,
+                        lastPingLatencyMs = latencyMs,
+                        statusDetail = detail,
+                        isTestingConnection = false
+                    )
+                }
+                AdbConnectionTestResult(
+                    success = true,
+                    host = usedHost,
+                    port = usedPort,
+                    latencyMs = latencyMs,
+                    wirelessDebuggingEnabled = true,
+                    detail = detail
+                )
+            } else {
+                val reason = shellResult.errorMessage.orEmpty().ifBlank {
+                    if (!liveWireless) "Wireless Debugging OFF" else "Port unreachable"
+                }
+                val detail = appCtx.getString(R.string.adb_test_ping_failed, reason)
+                _runtimeState.update {
+                    it.copy(
+                        isWirelessDebuggingEnabled = liveWireless,
+                        lastPingLatencyMs = 0L,
+                        statusDetail = detail,
+                        isTestingConnection = false
+                    )
+                }
+                AdbConnectionTestResult(
+                    success = false,
+                    host = usedHost,
+                    port = usedPort,
+                    latencyMs = latencyMs,
+                    wirelessDebuggingEnabled = liveWireless,
+                    detail = detail
+                )
+            }
+        } finally {
+            _runtimeState.update {
+                if (it.isTestingConnection) it.copy(isTestingConnection = false) else it
             }
         }
     }
