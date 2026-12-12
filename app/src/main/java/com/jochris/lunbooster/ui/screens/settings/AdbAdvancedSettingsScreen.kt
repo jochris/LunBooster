@@ -104,9 +104,9 @@ fun AdbAdvancedSettingsScreen(
     var manualConnectPort by rememberSaveable(adbState.detectedConnectPort, preferences.adbLastConnectPort) {
         mutableStateOf(
             when {
-                adbState.detectedConnectPort > 0 -> adbState.detectedConnectPort.toString()
-                preferences.adbLastConnectPort > 0 -> preferences.adbLastConnectPort.toString()
-                else -> "5555"
+                adbState.detectedConnectPort in 1024..65535 -> adbState.detectedConnectPort.toString()
+                preferences.adbLastConnectPort in 1024..65535 -> preferences.adbLastConnectPort.toString()
+                else -> ""
             }
         )
     }
@@ -225,6 +225,38 @@ fun AdbAdvancedSettingsScreen(
                         }
                     }
 
+                    val autoLabel = stringResource(R.string.adb_port_auto_label)
+                    val pairPortText = if (adbState.detectedPairingPort in 1024..65535) {
+                        adbState.detectedPairingPort.toString()
+                    } else {
+                        autoLabel
+                    }
+                    val connectPortNumber = when {
+                        adbState.detectedConnectPort in 1024..65535 -> adbState.detectedConnectPort
+                        adbState.activePort in 1024..65535 -> adbState.activePort
+                        preferences.adbLastConnectPort in 1024..65535 -> preferences.adbLastConnectPort
+                        else -> 0
+                    }
+                    val connectPortText = if (connectPortNumber > 0) {
+                        connectPortNumber.toString()
+                    } else {
+                        autoLabel
+                    }
+                    Text(
+                        text = stringResource(
+                            R.string.adb_port_telemetry_format,
+                            pairPortText,
+                            connectPortText
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .testTag("adb_port_telemetry_badge")
+                    )
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -341,6 +373,7 @@ fun AdbAdvancedSettingsScreen(
                                         manualConnectPort = input.filter { it.isDigit() }.take(5)
                                     },
                                     label = { Text(stringResource(R.string.adb_manual_connect_port_label)) },
+                                    placeholder = { Text(stringResource(R.string.adb_manual_connect_port_placeholder)) },
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     modifier = Modifier
@@ -350,7 +383,7 @@ fun AdbAdvancedSettingsScreen(
                                 FilledTonalButton(
                                     onClick = {
                                         val pPort = manualPairingPort.toIntOrNull() ?: 0
-                                        val cPort = manualConnectPort.toIntOrNull() ?: 5555
+                                        val cPort = manualConnectPort.toIntOrNull() ?: 0
                                         onSubmitManualPairing(manualCode, pPort, cPort)
                                     },
                                     shape = RoundedCornerShape(12.dp),

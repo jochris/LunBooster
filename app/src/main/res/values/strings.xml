@@ -357,7 +357,7 @@
     <string name="adb_status_disconnected_detail">Internal ADB disconnected. Standard Boost remains active.</string>
     <string name="adb_status_cancelled_detail">Pairing notification cancelled.</string>
     <string name="adb_port_auto_label">Auto NSD</string>
-    <string name="adb_port_telemetry_format">PAIR PORT: %1$s  •  LOCAL PORT: %2$d</string>
+    <string name="adb_port_telemetry_format">PAIR PORT: %1$s  •  CONNECT PORT: %2$s</string>
     <string name="adb_zero_load_pill">0% BG LOAD</string>
     <string name="adb_guide_header">QUICK NOTIFICATION PAIRING STEPS (ANDROID 11+)</string>
     <string name="adb_guide_step_1">1. Tap the button below to show the pairing notification &amp; open Developer Options.</string>
@@ -399,7 +399,13 @@
     <string name="adb_pairing_invalid_code">Please enter a valid 6-digit numeric pairing code.</string>
     <string name="adb_pairing_in_progress_detail">Verifying pairing code %1$s on local loopback...</string>
     <string name="adb_pairing_success_live">Connected to local Wireless ADB (Port %1$d) • 0%% background load</string>
+    <string name="adb_pairing_success_auto">Paired with Wireless ADB (Auto NSD Port) • 0%% background load</string>
     <string name="adb_pairing_success_on_demand">On-Demand ADB profile linked (Port %1$d) • Zero-Daemon Standby</string>
+    <string name="adb_pairing_port_not_found">Pairing port not detected. Keep \"Pair device with pairing code\" open or enter code + port (e.g. 123456 37891).</string>
+    <string name="adb_pairing_failed_detail">Pairing failed on port %1$d (%2$s). Check the 6-digit code &amp; keep the pairing dialog open.</string>
+    <string name="adb_exec_failed_detail">ADB not reachable (%1$s). Make sure Wireless Debugging is ON in Developer Options.</string>
+    <string name="adb_exec_no_modules_enabled">Enable at least one ADB optimization module first.</string>
+    <string name="adb_manual_connect_port_placeholder">Auto (NSD)</string>
     <string name="adb_execution_summary_format">ADB On-Demand: %1$d Apps Force-Stopped • %2$d GameMode • Cache %3$s • %4$d Speed-Profile (%5$d ms)</string>
     <string name="section_native_builtin_opt">BUILT-IN NATIVE OPTIMIZATION (NO ADB REQUIRED)</string>
     <string name="native_opt_refresh_title">Peak Refresh Rate Lock (%1$dHz)</string>

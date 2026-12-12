@@ -22,9 +22,13 @@ class AdbPairingBroadcastReceiver : BroadcastReceiver() {
                     ?.toString()
                     ?.trim()
                     .orEmpty()
+                val pendingResult = goAsync()
                 InternalAdbEngine.processPairingInputAsync(
                     context = context.applicationContext,
-                    rawInput = rawInput
+                    rawInput = rawInput,
+                    onComplete = { _, _ ->
+                        runCatching { pendingResult.finish() }
+                    }
                 )
             }
             ACTION_CANCEL_PAIRING -> {
@@ -33,4 +37,3 @@ class AdbPairingBroadcastReceiver : BroadcastReceiver() {
         }
     }
 }
-

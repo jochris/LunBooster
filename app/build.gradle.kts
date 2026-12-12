@@ -92,6 +92,8 @@ dependencies {
   implementation(libs.androidx.room.runtime)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
+  implementation(libs.libadb.android)
+  implementation(libs.conscrypt.android)
   implementation(platform(libs.firebase.bom))
   implementation(libs.firebase.messaging)
   testImplementation(libs.androidx.compose.ui.test.junit4)

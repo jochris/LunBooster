@@ -103,7 +103,7 @@ class UserPreferencesRepository(private val context: Context) {
             adbTrimSystemCache = prefs[Keys.ADB_TRIM_SYSTEM_CACHE] ?: true,
             adbCompileSpeedProfile = prefs[Keys.ADB_COMPILE_SPEED_PROFILE] ?: false,
             adbPaired = prefs[Keys.ADB_PAIRED] ?: false,
-            adbLastConnectPort = (prefs[Keys.ADB_LAST_CONNECT_PORT] ?: 5555).coerceIn(1024, 65535),
+            adbLastConnectPort = (prefs[Keys.ADB_LAST_CONNECT_PORT] ?: 0).coerceIn(0, 65535),
             adbLastPairingPort = (prefs[Keys.ADB_LAST_PAIRING_PORT] ?: 0).coerceIn(0, 65535),
             nativePeakRefreshRateLock = prefs[Keys.NATIVE_PEAK_REFRESH_LOCK] ?: true,
             nativeWifiLowLatencyLock = prefs[Keys.NATIVE_WIFI_LOW_LATENCY] ?: true,
@@ -217,7 +217,7 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setAdbLastConnectPort(port: Int) {
         context.lunBoosterDataStore.edit {
-            it[Keys.ADB_LAST_CONNECT_PORT] = port.coerceIn(1024, 65535)
+            it[Keys.ADB_LAST_CONNECT_PORT] = port.coerceIn(0, 65535)
         }
     }
 

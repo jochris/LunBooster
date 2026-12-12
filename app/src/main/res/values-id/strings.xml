@@ -357,7 +357,7 @@
     <string name="adb_status_disconnected_detail">Koneksi ADB internal diputus. Mode Boost Standar tetap aktif.</string>
     <string name="adb_status_cancelled_detail">Proses pairing notifikasi dibatalkan.</string>
     <string name="adb_port_auto_label">Otomatis</string>
-    <string name="adb_port_telemetry_format">PORT PAIRING: %1$s  •  PORT KONEKSI: %2$d</string>
+    <string name="adb_port_telemetry_format">PORT PAIRING: %1$s  •  PORT KONEKSI: %2$s</string>
     <string name="adb_zero_load_pill">0% BEBAN HP</string>
     <string name="adb_guide_header">CARA PAIRING CEPAT LEWAT NOTIFIKASI (ANDROID 11+)</string>
     <string name="adb_guide_step_1">1. Tekan tombol di bawah untuk memunculkan Notifikasi Pairing &amp; membuka Opsi Pengembang.</string>
@@ -399,7 +399,13 @@
     <string name="adb_pairing_invalid_code">Masukkan 6 digit angka kode pairing yang valid.</string>
     <string name="adb_pairing_in_progress_detail">Memverifikasi kode pairing %1$s pada port lokal...</string>
     <string name="adb_pairing_success_live">Terhubung ke Wireless ADB Lokal (Port %1$d) • 0%% beban latar</string>
+    <string name="adb_pairing_success_auto">Berhasil pairing Wireless ADB (Port Otomatis NSD) • 0%% beban latar</string>
     <string name="adb_pairing_success_on_demand">Profil On-Demand ADB aktif (Port %1$d) • Mode Tidur Otomatis Siap</string>
+    <string name="adb_pairing_port_not_found">Port pairing tidak terdeteksi. Biarkan dialog \"Sambungkan dengan kode penyambungan\" tetap terbuka atau isi kode + port (contoh: 123456 37891).</string>
+    <string name="adb_pairing_failed_detail">Pairing gagal di port %1$d (%2$s). Pastikan 6 digit kode benar &amp; dialog pairing masih terbuka.</string>
+    <string name="adb_exec_failed_detail">ADB tidak dapat dijangkau (%1$s). Pastikan Proses Debug Nirkabel aktif di Opsi Pengembang.</string>
+    <string name="adb_exec_no_modules_enabled">Aktifkan minimal satu modul optimasi ADB terlebih dahulu.</string>
+    <string name="adb_manual_connect_port_placeholder">Otomatis (NSD)</string>
     <string name="adb_execution_summary_format">ADB On-Demand: %1$d App Force-Stop • %2$d GameMode • Cache %3$s • %4$d Speed-Profile (%5$d ms)</string>
     <string name="section_native_builtin_opt">OPTIMASI BAWAAN LANGSUNG (TANPA PAIRING ADB)</string>
     <string name="native_opt_refresh_title">Kunci Refresh Rate Layar Maksimal (%1$dHz)</string>
